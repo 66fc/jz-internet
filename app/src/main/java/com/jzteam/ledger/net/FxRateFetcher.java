@@ -1,0 +1,139 @@
+package com.jzteam.ledger.net;
+
+import android.content.Context;
+import android.os.Handler;
+import android.os.Looper;
+import android.util.Log;
+
+import com.jzteam.ledger.util.FxRateStore;
+
+import org.json.JSONObject;
+
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
+import java.util.Map;
+
+/**
+ * 汇率拉取：只用 HttpURLConnection + org.json，不引第三方库。
+ * <p>
+ * 完整链路（答辩要能顺下来）：
+ * 子线程 new URL → openConnection → set 超时/请求头 → connect → 判断 responseCode
+ * → getInputStream 按 UTF-8 读成字符串 → org.json 解析 rates → 换算成「1 外币 = ? CNY」
+ * → 写 SharedPreferences 缓存 → Handler 切回主线程回调刷新 UI。
+ * <p>
+ * 两个必须注意的点：
+ * 1）网络请求不能在主线程，否则 NetworkOnMainThreadException；
+ * 2）UI 更新不能在子线程，所以回调统一 post 到主线程。
+ */
+public final class FxRateFetcher {
+
+    private static final String TAG = "FxRateFetcher";
+
+    /** 免费接口，base=CNY：返回 1 CNY 能换多少外币 */
+    public static final String ENDPOINT = "https://open.er-api.com/v6/latest/CNY";
+
+    /** 只取常用的几种，接口返回几十种没必要全存 */
+    public static final String[] CURRENCIES = {"USD", "HKD", "JPY", "EUR", "GBP"};
+
+    private static final int TIMEOUT_MS = 6000;
+
+    public interface Callback {
+        /**
+         * @param ok      true 表示这次是从网络刷新的；false 表示失败（调用方应改用缓存）
+         * @param message 给用户看的短句，或失败原因（日志用）
+         */
+        void onResult(boolean ok, String message);
+    }
+
+    private FxRateFetcher() {
+    }
+
+    /** 异步拉取；调用方在主线程直接调，内部自己开线程 */
+    public static void fetchAsync(Context context, Callback callback) {
+        final Context app = context.getApplicationContext();
+        final Handler main = new Handler(Looper.getMainLooper());
+        new Thread(() -> {
+            boolean ok;
+            String message;
+            try {
+                Map<String, Double> rates = fetchCnyPerUnit();
+                FxRateStore.save(app, rates, System.currentTimeMillis());
+                ok = true;
+                message = "汇率已更新（" + rates.size() + " 个币种）";
+            } catch (Exception e) {
+                Log.w(TAG, "拉取汇率失败，改用本地缓存", e);
+                ok = false;
+                message = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+            }
+            final boolean resultOk = ok;
+            final String resultMsg = message;
+            main.post(() -> callback.onResult(resultOk, resultMsg));
+        }, "fx-fetch").start();
+    }
+
+    /** 子线程执行：发请求 + 解析 + 换算，返回「1 外币 = ? CNY」 */
+    static Map<String, Double> fetchCnyPerUnit() throws IOException {
+        HttpURLConnection conn = null;
+        try {
+            conn = (HttpURLConnection) new URL(ENDPOINT).openConnection();
+            conn.setRequestMethod("GET");
+            conn.setConnectTimeout(TIMEOUT_MS);
+            conn.setReadTimeout(TIMEOUT_MS);
+            conn.setRequestProperty("Accept", "application/json");
+            conn.connect();
+
+            int code = conn.getResponseCode();
+            if (code != HttpURLConnection.HTTP_OK) {
+                throw new IOException("HTTP " + code);
+            }
+
+            String body = readAll(conn.getInputStream());
+            JSONObject root = new JSONObject(body);
+            String result = root.optString("result", "");
+            if (!result.isEmpty() && !"success".equals(result)) {
+                throw new IOException("接口返回失败: " + root.optString("error-type"));
+            }
+            JSONObject table = root.optJSONObject("rates");
+            if (table == null) {
+                throw new IOException("响应里没有 rates");
+            }
+
+            // rates[USD] = 1 CNY 能换多少 USD，取倒数才是「1 USD = ? CNY」
+            Map<String, Double> cnyPerUnit = new HashMap<>();
+            for (String currency : CURRENCIES) {
+                double perCny = table.optDouble(currency, 0d);
+                if (perCny > 0) {
+                    cnyPerUnit.put(currency, 1d / perCny);
+                }
+            }
+            if (cnyPerUnit.isEmpty()) {
+                throw new IOException("没有可用币种");
+            }
+            return cnyPerUnit;
+        } catch (org.json.JSONException e) {
+            throw new IOException("JSON 解析失败: " + e.getMessage(), e);
+        } finally {
+            if (conn != null) {
+                conn.disconnect();
+            }
+        }
+    }
+
+    private static String readAll(InputStream in) throws IOException {
+        StringBuilder sb = new StringBuilder();
+        try (BufferedReader reader =
+                     new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8))) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                sb.append(line);
+            }
+        }
+        return sb.toString();
+    }
+}

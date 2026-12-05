@@ -10,6 +10,8 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- 前台服务 + 常驻通知（Android 9 起 startForeground 需要该权限） -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <!-- 外币记账：拉取汇率（HttpURLConnection 走 https） -->
+    <uses-permission android:name="android.permission.INTERNET" />
 
     <application
         android:allowBackup="true"
@@ -71,6 +73,17 @@
                 <action android:name="android.intent.action.QUICKBOOT_POWERON" />
             </intent-filter>
         </receiver>
+        <!-- CSV 导出分享：把 files 目录受控地暴露成 content:// URI，
+             不写这个 provider 就只能用 file://，Android 7.0+ 会抛 FileUriExposedException -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
     </application>
 
 </manifest>

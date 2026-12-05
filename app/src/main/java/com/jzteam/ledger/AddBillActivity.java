@@ -3,7 +3,9 @@ package com.jzteam.ledger;
 import android.app.AlertDialog;
 import android.app.DatePickerDialog;
 import android.os.Bundle;
+import android.text.Editable;
 import android.text.TextUtils;
+import android.text.TextWatcher;
 import android.view.View;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
@@ -20,17 +22,22 @@ import androidx.appcompat.app.AppCompatActivity;
 
 import com.jzteam.ledger.db.Bill;
 import com.jzteam.ledger.db.BillDao;
+import com.jzteam.ledger.net.FxRateFetcher;
 import com.jzteam.ledger.util.Category;
 import com.jzteam.ledger.util.DateUtil;
+import com.jzteam.ledger.util.FxRateStore;
 import com.jzteam.ledger.util.MoneyUtil;
 import com.jzteam.ledger.util.Prefs;
 import com.google.android.material.button.MaterialButton;
 
+import java.text.SimpleDateFormat;
 import java.util.Calendar;
+import java.util.Date;
+import java.util.Locale;
 
 /**
  * 记一笔 / 编辑账单。
- * 顶部支出收入切换、Spinner 选类别、大号金额输入、日期选择、SeekBar 设本月预算。
+ * 顶部支出收入切换、大号金额输入、币种（可选外币折算）、Spinner 选类别、日期选择、SeekBar 设本月预算。
  */
 public class AddBillActivity extends AppCompatActivity {
 
@@ -38,6 +45,11 @@ public class AddBillActivity extends AppCompatActivity {
 
     private static final int BUDGET_STEP_YUAN = 10; // 每格 10 元
     private static final int BUDGET_MAX_STEP = 200; // 最多 2000 元
+    private static final int NOTE_MAX_LEN = 20;
+
+    /** 币种代码，顺序与 {@link #currencyLabels()} 一一对应 */
+    private static final String[] CURRENCY_CODES = {"CNY", "USD", "HKD", "JPY", "EUR", "GBP"};
+    private static final String CURRENCY_CNY = "CNY";
 
     private RadioGroup rgType;
     private RadioButton rbExpense;
@@ -45,8 +57,10 @@ public class AddBillActivity extends AppCompatActivity {
     private EditText etAmount;
     private EditText etNote;
     private Spinner spCategory;
+    private Spinner spCurrency;
     private TextView tvDate;
     private TextView tvBudgetValue;
+    private TextView tvFxHint;
     private SeekBar seekBudget;
     private MaterialButton btnSave;
     private MaterialButton btnDelete;
@@ -57,6 +71,13 @@ public class AddBillActivity extends AppCompatActivity {
     private long billId = -1;
     private String date;
     private String[] categories;
+
+    /** 当前币种代码，默认人民币 */
+    private String currency = CURRENCY_CNY;
+    /** 是否正在请求汇率，防重复请求 */
+    private boolean fxFetching;
+    /** 本次会话是否拿到过网络汇率（true 显示「刚更新」，false 显示「用上次汇率」） */
+    private boolean fxFromNetwork;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -74,14 +95,33 @@ public class AddBillActivity extends AppCompatActivity {
         etAmount = findViewById(R.id.et_amount);
         etNote = findViewById(R.id.et_note);
         spCategory = findViewById(R.id.sp_category);
+        spCurrency = findViewById(R.id.sp_currency);
         tvDate = findViewById(R.id.tv_date);
         tvBudgetValue = findViewById(R.id.tv_budget_value);
+        tvFxHint = findViewById(R.id.tv_fx_hint);
         seekBudget = findViewById(R.id.seek_budget);
         btnSave = findViewById(R.id.btn_save);
         btnDelete = findViewById(R.id.btn_delete);
         TextView tvTitle = findViewById(R.id.tv_add_title);
 
         tvDate.setText(date);
+
+        bindCurrencies();
+        etAmount.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {
+            }
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
+            }
+
+            @Override
+            public void afterTextChanged(Editable s) {
+                updateFxHint();
+            }
+        });
+        updateFxHint();
 
         rgType.setOnCheckedChangeListener((group, checkedId) -> {
             type = checkedId == R.id.rb_income ? Bill.TYPE_INCOME : Bill.TYPE_EXPENSE;
@@ -149,6 +189,85 @@ public class AddBillActivity extends AppCompatActivity {
         });
     }
 
+    // ===================== 币种 / 汇率折算 =====================
+
+    private void bindCurrencies() {
+        int[] resIds = {R.string.currency_cny, R.string.currency_usd, R.string.currency_hkd,
+                R.string.currency_jpy, R.string.currency_eur, R.string.currency_gbp};
+        String[] labels = new String[resIds.length];
+        for (int i = 0; i < resIds.length; i++) {
+            labels[i] = getString(resIds[i]);
+        }
+        ArrayAdapter<String> adapter = new ArrayAdapter<>(
+                this, android.R.layout.simple_spinner_item, labels);
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        spCurrency.setAdapter(adapter);
+        spCurrency.setSelection(0);
+        spCurrency.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            @Override
+            public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
+                currency = CURRENCY_CODES[position];
+                updateFxHint();
+            }
+
+            @Override
+            public void onNothingSelected(AdapterView<?> parent) {
+            }
+        });
+    }
+
+    /**
+     * 需要汇率时拉一次：有缓存就不重复请求，正在请求也不重复发。
+     * 网络失败不影响记账——直接退回缓存（见 {@link FxRateStore}）。
+     */
+    private void ensureRate() {
+        if (CURRENCY_CNY.equals(currency) || fxFetching || fxFromNetwork) {
+            return;
+        }
+        fxFetching = true;
+        FxRateFetcher.fetchAsync(this, (ok, message) -> {
+            fxFetching = false;
+            if (ok) {
+                fxFromNetwork = true;
+            }
+            if (!isFinishing() && !isDestroyed()) {
+                updateFxHint();
+            }
+        });
+    }
+
+    /** 折算提示：金额 × (1 外币 = ? CNY) = 人民币 */
+    private void updateFxHint() {
+        if (tvFxHint == null) {
+            return;
+        }
+        if (CURRENCY_CNY.equals(currency)) {
+            tvFxHint.setText(R.string.fx_hint_cny);
+            return;
+        }
+        double rate = FxRateStore.cnyPerUnit(this, currency);
+        if (rate <= 0) {
+            ensureRate();
+            tvFxHint.setText(fxFetching
+                    ? getString(R.string.fx_hint_loading, currency)
+                    : getString(R.string.fx_hint_no_rate, currency));
+            return;
+        }
+        long fen = MoneyUtil.yuan2fen(
+                etAmount.getText() == null ? "" : etAmount.getText().toString());
+        if (fen <= 0) {
+            tvFxHint.setText(R.string.fx_hint_need_amount);
+            return;
+        }
+        long cnyFen = Math.round(fen * rate);
+        String when = new SimpleDateFormat("MM-dd HH:mm", Locale.CHINA)
+                .format(new Date(FxRateStore.updatedAt(this)));
+        tvFxHint.setText(getString(
+                fxFromNetwork ? R.string.fx_hint_ready : R.string.fx_hint_cached,
+                MoneyUtil.format(cnyFen), currency,
+                String.format(Locale.CHINA, "%.4f", rate), when));
+    }
+
     private void pickDate() {
         Calendar c = Calendar.getInstance();
         String[] parts = date.split("-");
@@ -207,6 +326,22 @@ public class AddBillActivity extends AppCompatActivity {
         String note = etNote.getText() == null ? "" : etNote.getText().toString().trim();
         if (TextUtils.isEmpty(note)) {
             note = null;
+        }
+
+        // 外币：先按汇率折成人民币再入库，备注里保留原币金额（数据库模型完全不变）
+        if (!CURRENCY_CNY.equals(currency)) {
+            double rate = FxRateStore.cnyPerUnit(this, currency);
+            if (rate > 0) {
+                String originalAmount = MoneyUtil.fen2yuan(fen);
+                fen = Math.round(fen * rate);
+                String suffix = getString(R.string.fx_note_suffix, currency, originalAmount);
+                note = (note == null ? "" : note) + suffix;
+                if (note.length() > NOTE_MAX_LEN) {
+                    note = note.substring(0, NOTE_MAX_LEN);
+                }
+            } else {
+                Toast.makeText(this, R.string.fx_toast_no_rate, Toast.LENGTH_LONG).show();
+            }
         }
 
         Bill bill = new Bill(type, categories[position], fen, date, note, System.currentTimeMillis());

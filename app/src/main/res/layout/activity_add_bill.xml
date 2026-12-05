@@ -87,6 +87,42 @@
                 android:textSize="34sp" />
         </LinearLayout>
 
+        <!-- 币种：选非 CNY 时按汇率折算成人民币写入数据库 -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:background="@drawable/bg_card"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="16dp"
+            android:paddingEnd="8dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/add_currency"
+                android:textColor="@color/text_main"
+                android:textSize="14sp" />
+
+            <Spinner
+                android:id="@+id/sp_currency"
+                android:layout_width="0dp"
+                android:layout_height="52dp"
+                android:layout_weight="1"
+                android:gravity="end"
+                android:paddingEnd="8dp" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/tv_fx_hint"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="4dp"
+            android:layout_marginTop="6dp"
+            android:textColor="@color/text_sub"
+            android:textSize="12sp" />
+
         <!-- 类别 -->
         <TextView
             android:layout_width="wrap_content"

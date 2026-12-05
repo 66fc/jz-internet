@@ -111,4 +111,34 @@
     <string name="exact_alarm_message">Android 12 起，要在指定的分钟准时提醒，需要「闹钟和提醒」权限。\n当前已降级为不精确的重复闹钟，可能延迟几分钟。可以到系统设置里打开该权限。</string>
     <string name="exact_alarm_open">去开启</string>
     <string name="exact_alarm_later">先用着</string>
+
+    <!-- 外币记账 -->
+    <string name="add_currency">币种</string>
+    <string name="currency_cny">人民币 CNY</string>
+    <string name="currency_usd">美元 USD</string>
+    <string name="currency_hkd">港币 HKD</string>
+    <string name="currency_jpy">日元 JPY</string>
+    <string name="currency_eur">欧元 EUR</string>
+    <string name="currency_gbp">英镑 GBP</string>
+    <string name="fx_hint_cny">按人民币记账，不需要换算</string>
+    <string name="fx_hint_need_amount">输入金额后显示折算结果</string>
+    <string name="fx_hint_loading">正在获取 %1$s 汇率…</string>
+    <string name="fx_hint_ready">≈ %1$s（1 %2$s = %3$s CNY · %4$s 更新）</string>
+    <string name="fx_hint_cached">≈ %1$s（1 %2$s = %3$s CNY · 用上次汇率，%4$s）</string>
+    <string name="fx_hint_no_rate">暂无 %1$s 汇率，保存时按原金额记账</string>
+    <string name="fx_toast_no_rate">没有可用汇率，已按原金额记录</string>
+    <string name="fx_note_suffix">（%1$s %2$s）</string>
+
+    <!-- CSV 导出 -->
+    <string name="stats_export_csv">导出本月 CSV</string>
+    <string name="csv_header">日期,类型,分类,金额(元),备注</string>
+    <string name="csv_type_expense">支出</string>
+    <string name="csv_type_income">收入</string>
+    <string name="csv_export_empty">本月还没有账单可导出</string>
+    <string name="csv_export_doing">正在导出…</string>
+    <string name="csv_export_done">已导出 %1$s</string>
+    <string name="csv_export_failed">导出失败：%1$s</string>
+    <string name="csv_share_title">分享账单 CSV</string>
+    <string name="csv_share_subject">%1$s 账单明细</string>
+    <string name="csv_share_text">小账本 %1$s 的账单明细，CSV 可直接用 Excel 打开</string>
 </resources>

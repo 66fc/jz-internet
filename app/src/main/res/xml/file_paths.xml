@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  FileProvider 的可共享目录白名单：只有这里列出的路径才能生成 content:// URI。
+  故意只开放「导出目录」，不给整个存储空间开口子。
+-->
+<paths>
+    <!-- getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS) -->
+    <external-files-path
+        name="documents"
+        path="Documents/" />
+    <!-- 外置存储不可用时的兜底目录 getFilesDir()/documents -->
+    <files-path
+        name="internal_documents"
+        path="documents/" />
+</paths>

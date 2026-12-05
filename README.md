@@ -7,6 +7,8 @@
 | 月度统计后台计算 | started service + 前台服务通知 + SharedPreferences | 首页右上角「⋮」→ 立即统计 |
 | 每日记账提醒 | Notification（渠道）+ AlarmManager + 开机恢复 | 首页右上角「⋮」→ 提醒时间 |
 | 每月 1 号自动统计（进阶） | JobScheduler（一次性 Job 链式重排） | 首页右上角「⋮」→ 每月 1 号自动统计 |
+| CSV 导出与分享 | File 存储 + FileProvider + ACTION_SEND | 统计页底部「导出本月 CSV」 |
+| 外币记账辅助 | HttpURLConnection + org.json + 主线程回刷 + 缓存兜底 | 记一笔 → 币种 Spinner |
 
 包名 `com.jzteam.ledger`，`compileSdk/targetSdk 32`、`minSdk 21`、AGP 7.1.3 / Gradle 7.2。
 
@@ -49,8 +51,12 @@ app/src/main/java/com/jzteam/ledger/
 ├── reminder/ReminderScheduler.java   每日闹钟注册/取消/精确权限降级
 ├── reminder/ReminderReceiver.java    收广播 → 发通知 → 排明天
 ├── reminder/BootReceiver.java        开机/升级后恢复
+├── export/CsvExporter.java           CSV 生成 + FileProvider 分享
+├── net/FxRateFetcher.java            汇率请求与 JSON 解析（子线程 + 主线程回调）
+├── util/FxRateStore.java             汇率缓存（断网兜底）
 └── util/Notifications.java           通知渠道 + 通知构建
 docs/后台任务-实现与答辩说明.md        原理、验收步骤、排错清单、答辩问答
+docs/CSV导出与外币折算-实现说明.md     FileProvider、UTF-8 BOM、汇率换算方向与线程
 ```
 
 详细设计（started vs bound、Android 8.0 限制、通知渠道、闹钟类型、精确闹钟权限、重启恢复、口径一致性校验）

@@ -15,15 +15,18 @@ import android.view.ViewGroup;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.core.content.ContextCompat;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
+import androidx.fragment.app.FragmentActivity;
 
 import com.jzteam.ledger.R;
 import com.jzteam.ledger.db.Bill;
 import com.jzteam.ledger.db.BillDao;
+import com.jzteam.ledger.export.CsvExporter;
 import com.jzteam.ledger.service.StatsService;
 import com.jzteam.ledger.stats.MonthStats;
 import com.jzteam.ledger.stats.StatsStore;
@@ -41,7 +44,9 @@ import com.github.mikephil.charting.data.PieData;
 import com.github.mikephil.charting.data.PieDataSet;
 import com.github.mikephil.charting.data.PieEntry;
 import com.github.mikephil.charting.formatter.ValueFormatter;
+import com.google.android.material.button.MaterialButton;
 
+import java.io.File;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
@@ -66,6 +71,7 @@ public class StatsFragment extends Fragment {
     private TextView tvServiceStats;
     private TextView tvServiceCompare;
     private TextView tvServiceMeta;
+    private MaterialButton btnExportCsv;
 
     private BillDao dao;
     private Prefs prefs;
@@ -97,6 +103,8 @@ public class StatsFragment extends Fragment {
         tvServiceStats = root.findViewById(R.id.tv_service_stats);
         tvServiceCompare = root.findViewById(R.id.tv_service_compare);
         tvServiceMeta = root.findViewById(R.id.tv_service_meta);
+        btnExportCsv = root.findViewById(R.id.btn_export_csv);
+        btnExportCsv.setOnClickListener(v -> exportCsv());
         return root;
     }
 
@@ -175,6 +183,50 @@ public class StatsFragment extends Fragment {
                 new SimpleDateFormat("MM-dd HH:mm", Locale.CHINA).format(new Date(stats.updatedAt)),
                 StatsStore.keyOf(stats.ym),
                 getString(same ? R.string.stats_service_consistent : R.string.stats_service_stale)));
+    }
+
+    /**
+     * 导出本月 CSV：查库 + 写文件放子线程（别在主线程碰 IO），
+     * 写完后回到主线程弹系统分享面板（FileProvider 给的 content:// URI）。
+     */
+    private void exportCsv() {
+        final String ym = DateUtil.currentMonth();
+        final FragmentActivity activity = requireActivity();
+        final Context app = activity.getApplicationContext();
+
+        btnExportCsv.setEnabled(false);
+        Toast.makeText(activity, R.string.csv_export_doing, Toast.LENGTH_SHORT).show();
+
+        new Thread(() -> {
+            File file = null;
+            String error = null;
+            try {
+                file = CsvExporter.export(app, ym);
+            } catch (Exception e) {
+                error = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+            }
+            final File resultFile = file;
+            final String resultError = error;
+
+            activity.runOnUiThread(() -> {
+                if (!isAdded()) {
+                    return;
+                }
+                btnExportCsv.setEnabled(true);
+                if (resultError != null) {
+                    Toast.makeText(activity,
+                            getString(R.string.csv_export_failed, resultError),
+                            Toast.LENGTH_LONG).show();
+                } else if (resultFile == null) {
+                    Toast.makeText(activity, R.string.csv_export_empty, Toast.LENGTH_SHORT).show();
+                } else {
+                    Toast.makeText(activity,
+                            getString(R.string.csv_export_done, resultFile.getName()),
+                            Toast.LENGTH_SHORT).show();
+                    CsvExporter.share(requireContext(), ym, resultFile);
+                }
+            });
+        }, "csv-export").start();
     }
 
     private void setupPie(String ym) {
