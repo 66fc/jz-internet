@@ -38,6 +38,10 @@ public class PayNotificationService extends NotificationListenerService {
 
     private static String lastKey;
     private static long lastAt;
+    /** 提醒通知的 id 基数：每笔支付一条，不再互相覆盖 */
+    private static final int NOTIFY_ID_BASE = 1001;
+    private static final int NOTIFY_ID_SPAN = 1000;
+    private static int notifySeq;
 
     @Override
     public void onNotificationPosted(StatusBarNotification sbn) {
@@ -46,6 +50,12 @@ public class PayNotificationService extends NotificationListenerService {
         }
         String pkg = sbn.getPackageName();
         if (!PKG_WECHAT.equals(pkg) && !PKG_ALIPAY.equals(pkg)) {
+            return;
+        }
+        // 常驻通知（ongoing）与微信的 summary 通知不是单笔交易，
+        // 不滤掉会对同一笔支付反复提醒
+        if (sbn.isOngoing() || (sbn.getNotification().flags
+                & Notification.FLAG_GROUP_SUMMARY) != 0) {
             return;
         }
 
@@ -71,7 +81,11 @@ public class PayNotificationService extends NotificationListenerService {
                 || content.contains("退款")
                 || content.contains("收入");
 
-        String key = amount + "|" + income;
+        // 去重 key 必须带上通知自身的标识：
+        // 原来只用「金额|是否收入」，用户连着付两笔 25 元，第二笔会被当成重复丢掉。
+        // sbn.getKey() 是系统给每条通知的唯一 key，同一条通知被系统重发（更新内容）时
+        // key 不变，仍能正确去重；两笔不同的支付 key 不同，不会误杀。
+        String key = sbn.getKey() + "|" + amount + "|" + income;
         long now = System.currentTimeMillis();
         if (key.equals(lastKey) && now - lastAt < 60_000L) {
             return;
@@ -112,7 +126,10 @@ public class PayNotificationService extends NotificationListenerService {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             flags |= PendingIntent.FLAG_IMMUTABLE;
         }
-        PendingIntent pending = PendingIntent.getActivity(this, 1, intent, flags);
+        // 每笔支付一条独立通知：原来固定用 1001，多笔支付会互相覆盖，
+        // 用户只看得见最新一条，前面的提醒直接丢了
+        int notifyId = NOTIFY_ID_BASE + (notifySeq++ % NOTIFY_ID_SPAN);
+        PendingIntent pending = PendingIntent.getActivity(this, notifyId, intent, flags);
 
         Notification notification = new NotificationCompat.Builder(this, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_row_notify)
@@ -124,7 +141,7 @@ public class PayNotificationService extends NotificationListenerService {
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .build();
 
-        manager.notify(1001, notification);
+        manager.notify(notifyId, notification);
     }
 
     private String text(CharSequence cs) {

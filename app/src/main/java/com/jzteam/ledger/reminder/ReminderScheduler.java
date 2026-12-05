@@ -63,7 +63,9 @@ public final class ReminderScheduler {
     /** 按 Prefs 当前状态恢复闹钟（开机 / 升级 / 进首页时都可以调，幂等） */
     public static void applyFromPrefs(Context context) {
         Prefs prefs = new Prefs(context);
-        if (!prefs.isReminderEnabled()) {
+        // 未登录不恢复：提醒文案带「本月还剩 ¥xxx」，退出登录后还响就是泄露账单金额。
+        // 开机广播（BootReceiver）会走到这里，不挡住的话登出时取消的闹钟又被排回来。
+        if (!prefs.isReminderEnabled() || !prefs.isLoggedIn()) {
             cancel(context);
             return;
         }

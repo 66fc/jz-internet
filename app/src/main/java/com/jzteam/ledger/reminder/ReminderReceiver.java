@@ -31,19 +31,33 @@ public class ReminderReceiver extends BroadcastReceiver {
         final Context app = context.getApplicationContext();
         final PendingResult pending = goAsync();
         new Thread(() -> {
+            Prefs prefs = new Prefs(app);
             try {
                 // 关掉开关之后，残留的闹钟还可能响一次，这里再挡一道
-                Prefs prefs = new Prefs(app);
                 if (!prefs.isReminderEnabled()) {
                     Log.i(TAG, "提醒已关闭，忽略本次闹钟");
                     return;
                 }
+                // 未登录不发：提醒文案里带「本月还剩 ¥xxx」，退出登录后还推等于
+                // 把账单金额泄露到锁屏通知栏（logout 已取消闹钟，这里防的是
+                // 取消之前就已经排进去的那一次，以及其它异常路径）
+                if (!prefs.isLoggedIn()) {
+                    Log.i(TAG, "未登录，忽略本次提醒");
+                    return;
+                }
                 Notifications.showReminder(app);
-                ReminderScheduler.scheduleDaily(app, prefs.getReminderHour(), prefs.getReminderMinute());
-                Log.i(TAG, "已发送每日提醒并排下一次");
+                Log.i(TAG, "已发送每日提醒");
             } catch (Exception e) {
                 Log.e(TAG, "发送提醒失败", e);
             } finally {
+                // 重排必须放 finally：原来放在 try 末尾，showReminder 一抛异常
+                // 就再也不会排下一天的闹钟，提醒从此只响一次就哑了
+                try {
+                    ReminderScheduler.scheduleDaily(app,
+                            prefs.getReminderHour(), prefs.getReminderMinute());
+                } catch (Exception e) {
+                    Log.e(TAG, "重排次日提醒失败", e);
+                }
                 pending.finish();
             }
         }, "reminder-worker").start();

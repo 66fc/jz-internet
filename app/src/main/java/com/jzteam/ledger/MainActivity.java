@@ -38,6 +38,7 @@ import com.jzteam.ledger.db.BillDao;
 import com.jzteam.ledger.fragment.BillListFragment;
 import com.jzteam.ledger.fragment.StatsFragment;
 import com.jzteam.ledger.reminder.ReminderScheduler;
+import com.jzteam.ledger.service.StatsJobScheduler;
 import com.jzteam.ledger.util.BillImporter;
 import com.jzteam.ledger.util.Category;
 import com.jzteam.ledger.util.DateUtil;
@@ -283,6 +284,15 @@ public class MainActivity extends AppCompatActivity {
         showConfirmSheet(R.string.account_logout, R.string.account_logout_confirm,
                 R.string.account_logout_yes, true, () -> {
                     prefs.logout();
+                    // 退出登录必须把每日提醒与月度统计 Job 一起停掉：
+                    // 闹钟只认 isReminderEnabled()，不认登录态——不取消的话，
+                    // 之后每天仍会把「本月还剩 ¥xxx」推到锁屏通知栏，
+                    // 多用户共用设备时等于泄露账单金额，而且此时点通知也进不去首页。
+                    ReminderScheduler.disable(this);
+                    // Job 同理；开关也一起关掉，否则重新登录后 UI 显示「已开启」
+                    // 而 Job 早已被取消，状态对不上
+                    prefs.setMonthlyJobEnabled(false);
+                    StatsJobScheduler.cancel(this);
                     Intent intent = new Intent(MainActivity.this, LoginActivity.class);
                     intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
                     startActivity(intent);

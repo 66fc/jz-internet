@@ -122,9 +122,9 @@ public class StatsService extends Service {
         final Handler mainRef = main;
         try {
             MonthStats stats = StatsCalculator.computeAndSave(this, ym);
-            Log.i(TAG, "统计完成 " + stats.ym
-                    + " 支出=" + stats.expense + "分 收入=" + stats.income + "分"
-                    + " 上月支出=" + stats.prevExpense + "分");
+            // 只记月份，不记金额：logcat 里任何应用都能读，
+            // 把收支金额打出来等于把账单数据公开到日志里
+            Log.i(TAG, "统计完成 " + stats.ym + "（金额不落日志）");
 
             Intent done = new Intent(ACTION_STATS_UPDATED).setPackage(getPackageName());
             done.putExtra(EXTRA_YM, stats.ym);
