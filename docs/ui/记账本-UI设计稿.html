@@ -1,0 +1,879 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>小账本 · UI 设计稿</title>
+<style>
+  :root{
+    --brand:#1F6F5C;
+    --brand-dark:#14503F;
+    --accent:#F2A93B;
+    --bg:#F7F7F4;
+    --card:#FFFFFF;
+    --text:#1F2421;
+    --text-sub:#6B716D;
+    --divider:#E6E6E0;
+    --expense:#D9534F;
+    --income:#2E9E6B;
+    --cat1:#EF8A7B; --cat2:#6FA8DC; --cat3:#F2A93B; --cat4:#7BC47F;
+    --cat5:#B58BD8; --cat6:#E57373; --cat7:#4DB6AC; --cat8:#A0A0A0;
+    --radius-card:16px; --radius-btn:14px;
+    --shadow:0 2px 10px rgba(31,36,33,.06);
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  html,body{height:100%;}
+  body{
+    background:#EDEDE7;
+    font-family:"PingFang SC","Microsoft YaHei","Noto Sans SC",-apple-system,sans-serif;
+    color:var(--text);
+    padding:40px 64px 32px;
+    -webkit-font-smoothing:antialiased;
+  }
+  .board-head{display:flex;align-items:flex-end;justify-content:space-between;margin-bottom:28px;}
+  .board-head h1{font-size:26px;font-weight:700;letter-spacing:-.3px;}
+  .board-head .sub{font-size:13px;color:#6B716D;margin-top:6px;letter-spacing:.2px;}
+  .board-head .tag{
+    font-size:12px;color:var(--brand);background:rgba(31,111,92,.08);
+    border:1px solid rgba(31,111,92,.18);border-radius:999px;padding:7px 14px;
+  }
+  .row{display:flex;gap:32px;align-items:flex-start;}
+
+  /* ---------- 手机外框 ---------- */
+  .phone{
+    width:375px;flex:0 0 375px;height:812px;background:#fff;border-radius:36px;
+    overflow:hidden;position:relative;
+    box-shadow:0 12px 40px rgba(31,36,33,.14), 0 2px 6px rgba(31,36,33,.06);
+    border:1px solid rgba(0,0,0,.06);
+  }
+  .caption{
+    margin-top:14px;font-size:12px;color:#7A807C;text-align:center;letter-spacing:.3px;
+    line-height:1.6;
+  }
+  .caption b{color:var(--text);font-weight:600;}
+
+  .statusbar{
+    height:36px;display:flex;align-items:center;justify-content:space-between;
+    padding:0 22px 0 26px;font-size:11px;font-weight:600;letter-spacing:.3px;
+    position:relative;z-index:9;
+  }
+  .sb-right{display:flex;align-items:center;gap:5px;}
+  .bar{width:3px;border-radius:1px;background:currentColor;}
+  .screen{height:calc(812px - 36px);position:relative;overflow:hidden;display:flex;flex-direction:column;}
+
+  svg{display:block;}
+  .icon{width:22px;height:22px;stroke:currentColor;stroke-width:1.75;fill:none;stroke-linecap:round;stroke-linejoin:round;}
+
+  /* ---------- 通用控件 ---------- */
+  .btn{
+    height:50px;border-radius:var(--radius-btn);font-size:16px;font-weight:600;
+    display:flex;align-items:center;justify-content:center;gap:8px;
+    border:none;width:100%;letter-spacing:.3px;font-family:inherit;
+  }
+  .btn-primary{background:var(--brand);color:#fff;box-shadow:0 6px 16px rgba(31,111,92,.22);}
+  .btn-ghost{background:transparent;color:var(--brand);border:1.5px solid rgba(31,111,92,.35);}
+  .btn-accent{background:var(--accent);color:#3A2A05;box-shadow:0 6px 16px rgba(242,169,59,.28);}
+
+  /* ---------- 1 登录 ---------- */
+  .login{
+    background:linear-gradient(180deg,#F3F6F2 0%, #F7F7F4 44%, #F7F7F4 100%);
+    padding:0 24px;
+  }
+  .login::before{
+    content:"";position:absolute;width:280px;height:280px;border-radius:50%;
+    background:radial-gradient(circle at 30% 30%, rgba(242,169,59,.16), rgba(242,169,59,0) 68%);
+    top:-90px;right:-90px;
+  }
+  .login-top{padding:44px 0 0;position:relative;}
+  .logo{
+    width:56px;height:56px;border-radius:18px;background:var(--brand);color:#fff;
+    display:flex;align-items:center;justify-content:center;
+    font-size:26px;font-weight:700;letter-spacing:0;
+    box-shadow:0 8px 20px rgba(31,111,92,.25);
+  }
+  .login-top h2{font-size:30px;font-weight:700;margin-top:22px;letter-spacing:-.5px;}
+  .login-top p{font-size:14px;color:var(--text-sub);margin-top:8px;letter-spacing:.3px;}
+
+  .form-card{
+    margin-top:34px;background:#fff;border-radius:20px;padding:22px 20px 20px;
+    box-shadow:var(--shadow);
+  }
+  .field{margin-bottom:16px;}
+  .field label{display:block;font-size:12px;color:var(--text-sub);margin-bottom:7px;letter-spacing:.4px;font-weight:500;}
+  .input{
+    height:48px;border-radius:12px;background:#F4F6F3;border:1.5px solid transparent;
+    display:flex;align-items:center;gap:10px;padding:0 14px;color:var(--text);
+  }
+  .input .ph{font-size:15px;color:#9AA09C;flex:1;}
+  .input .icon{width:18px;height:18px;color:#8C938E;flex:0 0 18px;}
+  .input.focus{background:#fff;border-color:var(--brand);}
+  .input.focus .ph{color:var(--text);}
+  .input .val{font-size:15px;flex:1;}
+  .caret{width:2px;height:18px;background:var(--brand);border-radius:2px;}
+  .form-card .btn-primary{margin-top:6px;}
+  .form-card .btn-ghost{margin-top:10px;}
+
+  .footnote{
+    margin-top:auto;padding-bottom:30px;text-align:center;font-size:11.5px;
+    color:#8F958F;line-height:1.8;letter-spacing:.2px;
+  }
+  .footnote .lock{display:inline-flex;align-items:center;gap:4px;}
+
+  /* ---------- 2 首页 ---------- */
+  .home-head{
+    background:var(--brand);color:#fff;padding:6px 20px 22px;
+    border-radius:0 0 26px 26px;position:relative;
+  }
+  .home-head .top{display:flex;align-items:center;justify-content:space-between;height:34px;}
+  .home-head .greet{font-size:12px;color:rgba(255,255,255,.72);letter-spacing:.4px;}
+  .home-head .month{
+    display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;
+    background:rgba(255,255,255,.14);border-radius:999px;padding:5px 12px;
+  }
+  .home-head .month .icon{width:14px;height:14px;color:#fff;}
+  .total-label{font-size:12px;color:rgba(255,255,255,.72);margin-top:14px;letter-spacing:.5px;}
+  .total-num{
+    font-size:36px;font-weight:700;margin-top:2px;letter-spacing:-1px;
+    font-variant-numeric:tabular-nums;
+  }
+  .total-num small{font-size:20px;font-weight:500;margin-right:2px;opacity:.85;}
+  .head-cols{display:flex;margin-top:14px;gap:8px;}
+  .head-col{flex:1;}
+  .head-col .k{font-size:11px;color:rgba(255,255,255,.66);letter-spacing:.4px;}
+  .head-col .v{font-size:16px;font-weight:600;margin-top:3px;font-variant-numeric:tabular-nums;}
+  .head-col .v.accent{color:var(--accent);}
+
+  .budget{
+    margin-top:16px;background:rgba(255,255,255,.12);border-radius:12px;padding:10px 12px;
+  }
+  .budget .line{display:flex;justify-content:space-between;font-size:11px;color:rgba(255,255,255,.8);letter-spacing:.3px;}
+  .track{height:5px;border-radius:999px;background:rgba(255,255,255,.2);margin-top:8px;overflow:hidden;}
+  .track > i{display:block;height:100%;width:43%;border-radius:999px;background:var(--accent);}
+
+  .subtabs{display:flex;gap:8px;padding:16px 20px 10px;}
+  .subtab{
+    height:32px;padding:0 16px;border-radius:999px;font-size:13px;font-weight:600;
+    display:flex;align-items:center;color:var(--text-sub);background:#EBEDE8;letter-spacing:.3px;
+  }
+  .subtab.active{background:var(--brand);color:#fff;}
+
+  .list{padding:0 20px;overflow:hidden;}
+  .day-label{font-size:11px;color:var(--text-sub);margin:6px 0 8px;letter-spacing:.6px;display:flex;justify-content:space-between;}
+  .bill{
+    display:flex;align-items:center;gap:12px;background:#fff;border-radius:14px;
+    padding:12px;margin-bottom:10px;box-shadow:var(--shadow);
+  }
+  .cat-ico{
+    width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;flex:0 0 40px;
+  }
+  .cat-ico .icon{width:20px;height:20px;stroke-width:1.6;}
+  .bill .mid{flex:1;min-width:0;}
+  .bill .name{font-size:14.5px;font-weight:600;letter-spacing:.2px;}
+  .bill .note{font-size:11.5px;color:var(--text-sub);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .bill .amt{font-size:16px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.2px;}
+  .amt.exp{color:var(--expense);}
+  .amt.inc{color:var(--income);}
+
+  .fab{
+    position:absolute;right:20px;bottom:26px;width:56px;height:56px;border-radius:20px;
+    background:var(--accent);display:flex;align-items:center;justify-content:center;
+    box-shadow:0 10px 24px rgba(242,169,59,.36);
+  }
+  .fab .icon{width:26px;height:26px;color:#fff;stroke-width:2;}
+
+  /* ---------- 3 记一笔 ---------- */
+  .nav{
+    height:52px;display:flex;align-items:center;justify-content:space-between;
+    padding:0 20px;background:#fff;border-bottom:1px solid var(--divider);
+  }
+  .nav .t{font-size:16px;font-weight:600;letter-spacing:.3px;}
+  .nav .act{font-size:14px;font-weight:600;color:var(--brand);}
+  .nav .icon{color:var(--text);}
+
+  .seg{
+    display:flex;background:#EBEDE8;border-radius:12px;padding:4px;margin:18px 20px 0;
+  }
+  .seg div{
+    flex:1;height:36px;border-radius:9px;display:flex;align-items:center;justify-content:center;
+    font-size:14px;font-weight:600;color:var(--text-sub);letter-spacing:.4px;
+  }
+  .seg div.active{background:#fff;color:var(--text);box-shadow:0 1px 4px rgba(31,36,33,.10);}
+
+  .amount-block{padding:22px 24px 18px;border-bottom:1px solid var(--divider);}
+  .amount-block .k{font-size:12px;color:var(--text-sub);letter-spacing:.4px;}
+  .amount-line{display:flex;align-items:baseline;gap:6px;margin-top:6px;}
+  .amount-line .cur{font-size:22px;font-weight:600;color:var(--text);}
+  .amount-line .num{font-size:40px;font-weight:700;letter-spacing:-1.5px;font-variant-numeric:tabular-nums;}
+  .amount-line .caret{height:34px;width:2px;background:var(--brand);margin-left:2px;}
+  .amount-hint{font-size:11.5px;color:#9AA09C;margin-top:8px;}
+
+  .grid-title{font-size:12px;color:var(--text-sub);padding:18px 20px 10px;letter-spacing:.6px;}
+  .cats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:0 20px;}
+  .cat{
+    display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 0;border-radius:12px;
+  }
+  .cat .cico{
+    width:44px;height:44px;border-radius:14px;background:#F1F3EF;display:flex;align-items:center;justify-content:center;
+  }
+  .cat .cico .icon{width:21px;height:21px;color:#5F6662;stroke-width:1.7;}
+  .cat span{font-size:11.5px;color:var(--text-sub);}
+  .cat.on{background:#EEF4F1;}
+  .cat.on .cico{background:var(--brand);box-shadow:0 6px 14px rgba(31,111,92,.22);}
+  .cat.on .cico .icon{color:#fff;}
+  .cat.on span{color:var(--brand);font-weight:600;}
+
+  .rows{padding:6px 20px 0;}
+  .frow{
+    height:48px;display:flex;align-items:center;gap:10px;border-bottom:1px solid #F0F1EC;
+  }
+  .frow .icon{width:19px;height:19px;color:#8C938E;}
+  .frow .lbl{font-size:13px;color:var(--text-sub);width:44px;}
+  .frow .val{font-size:14px;flex:1;}
+  .frow .val.ph{color:#9AA09C;}
+  .frow .chev{width:16px;height:16px;color:#BFC4BF;}
+
+  .bottom-bar{padding:12px 20px 24px;margin-top:auto;background:linear-gradient(180deg,rgba(247,247,244,0),#F7F7F4 26%);}
+
+  /* ---------- 4 统计 ---------- */
+  .stats-body{background:var(--bg);padding-bottom:8px;overflow:hidden;}
+  .month-bar{display:flex;align-items:center;justify-content:center;gap:18px;height:48px;background:#fff;border-bottom:1px solid var(--divider);}
+  .month-bar .m{font-size:15px;font-weight:600;letter-spacing:.4px;}
+  .month-bar .icon{width:18px;height:18px;color:#8C938E;}
+
+  .donut-card{margin:14px 16px 0;background:#fff;border-radius:var(--radius-card);padding:18px 16px 14px;box-shadow:var(--shadow);}
+  .donut-wrap{display:flex;align-items:center;gap:18px;}
+  .donut{
+    width:132px;height:132px;border-radius:50%;flex:0 0 132px;position:relative;
+    background:conic-gradient(var(--cat1) 0 34%, var(--cat3) 34% 57%, var(--cat2) 57% 74%, var(--cat4) 74% 88%, var(--cat5) 88% 100%);
+  }
+  .donut::after{
+    content:"";position:absolute;inset:26px;border-radius:50%;background:#fff;
+  }
+  .donut-center{
+    position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:2;
+  }
+  .donut-center .n{font-size:19px;font-weight:700;letter-spacing:-.6px;font-variant-numeric:tabular-nums;}
+  .donut-center .k{font-size:10.5px;color:var(--text-sub);margin-top:2px;letter-spacing:.4px;}
+  .legend{flex:1;}
+  .legend .li{display:flex;align-items:center;gap:7px;font-size:12px;padding:4px 0;}
+  .dot{width:8px;height:8px;border-radius:3px;flex:0 0 8px;}
+  .legend .li .nm{flex:1;color:var(--text);}
+  .legend .li .pc{color:var(--text-sub);font-variant-numeric:tabular-nums;}
+
+  .rank-card{margin:12px 16px 0;background:#fff;border-radius:var(--radius-card);padding:14px 16px 6px;box-shadow:var(--shadow);}
+  .card-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;}
+  .card-h .h{font-size:13px;font-weight:600;letter-spacing:.3px;}
+  .card-h .more{font-size:11px;color:var(--text-sub);}
+  .rank{display:flex;align-items:center;gap:10px;padding:8px 0;}
+  .rank .nm{font-size:12.5px;width:44px;color:var(--text);}
+  .rank .track2{flex:1;height:6px;border-radius:999px;background:#F0F1EC;overflow:hidden;}
+  .rank .track2 > i{display:block;height:100%;border-radius:999px;}
+  .rank .mny{font-size:12px;font-weight:600;width:64px;text-align:right;font-variant-numeric:tabular-nums;}
+
+  .trend-card{margin:12px 16px 0;background:#fff;border-radius:var(--radius-card);padding:14px 16px 12px;box-shadow:var(--shadow);}
+  .bars{display:flex;align-items:flex-end;gap:10px;height:78px;margin-top:6px;}
+  .bars .b{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;justify-content:flex-end;}
+  .bars .b > i{width:100%;border-radius:6px 6px 3px 3px;background:#DCE6E1;}
+  .bars .b.cur > i{background:var(--brand);}
+  .bars .b span{font-size:9.5px;color:var(--text-sub);}
+
+  .budget-card{
+    margin:12px 16px 0;background:var(--brand);border-radius:var(--radius-card);padding:16px;color:#fff;
+    box-shadow:0 8px 20px rgba(31,111,92,.18);
+  }
+  .budget-card .r1{display:flex;justify-content:space-between;align-items:baseline;}
+  .budget-card .r1 .k{font-size:11.5px;color:rgba(255,255,255,.75);letter-spacing:.4px;}
+  .budget-card .r1 .v{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;}
+  .budget-card .v em{font-style:normal;font-size:12px;color:rgba(255,255,255,.75);margin-left:3px;}
+  .budget-card .track3{height:6px;border-radius:999px;background:rgba(255,255,255,.2);margin-top:10px;overflow:hidden;}
+  .budget-card .track3 > i{display:block;height:100%;width:57%;background:var(--accent);border-radius:999px;}
+  .budget-card .r2{display:flex;justify-content:space-between;font-size:10.5px;color:rgba(255,255,255,.72);margin-top:8px;}
+
+  /* ---------- 5 空状态 ---------- */
+  .empty{
+    flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    padding:0 40px;text-align:center;
+  }
+  .empty .art{width:168px;height:168px;margin-bottom:26px;}
+  .empty h3{font-size:17px;font-weight:600;letter-spacing:.2px;}
+  .empty p{font-size:13px;color:var(--text-sub);line-height:1.8;margin-top:10px;}
+  .empty .btn{width:auto;padding:0 26px;height:46px;margin-top:26px;}
+  .empty-foot{font-size:11px;color:#A6ABA6;padding-bottom:28px;text-align:center;letter-spacing:.3px;}
+
+  /* ---------- 6 深色 ---------- */
+  .dark{background:#12161A;color:#EDF1EE;}
+  .dark .statusbar{color:#EDF1EE;}
+  .dark .home-head{background:#1B2228;border-radius:0 0 26px 26px;box-shadow:0 1px 0 rgba(255,255,255,.06);}
+  .dark .home-head .month{background:rgba(255,255,255,.10);}
+  .dark .total-num{color:#fff;}
+  .dark .budget{background:rgba(255,255,255,.07);}
+  .dark .budget .track{background:rgba(255,255,255,.16);}
+  .dark .subtab{background:#1E252B;color:#9AA5A0;}
+  .dark .subtab.active{background:#2F8A73;color:#fff;}
+  .dark .day-label{color:#8B968F;}
+  .dark .bill{background:#1B2127;box-shadow:none;border:1px solid rgba(255,255,255,.06);}
+  .dark .bill .name{color:#EDF1EE;}
+  .dark .bill .note{color:#8B968F;}
+  .dark .cat-ico{background:#232B31 !important;}
+  .dark .fab{background:var(--accent);}
+
+  /* ---------- 规范区 ---------- */
+  .spec{
+    margin-top:34px;background:#fff;border-radius:20px;padding:24px 26px;
+    box-shadow:var(--shadow);display:grid;grid-template-columns:1fr 1fr 1fr;gap:26px 40px;
+  }
+  .spec h4{font-size:12px;letter-spacing:1.2px;color:#9AA09C;font-weight:600;margin-bottom:14px;text-transform:uppercase;}
+  .swatches{display:flex;flex-wrap:wrap;gap:10px;}
+  .sw{width:62px;}
+  .sw i{display:block;height:40px;border-radius:9px;border:1px solid rgba(0,0,0,.05);}
+  .sw b{display:block;font-size:10px;font-weight:600;margin-top:5px;letter-spacing:.2px;}
+  .sw span{display:block;font-size:9.5px;color:#9AA09C;font-variant-numeric:tabular-nums;}
+  .typescale > div{display:flex;align-items:baseline;gap:10px;padding:5px 0;border-bottom:1px dashed #F0F1EC;}
+  .typescale .size{font-size:10px;color:#9AA09C;width:34px;flex:0 0 34px;font-variant-numeric:tabular-nums;}
+  .typescale .demo{color:var(--text);}
+  .rules{font-size:11.5px;line-height:1.9;color:#5F6662;}
+  .rules b{color:var(--text);}
+  .rules .kbd{background:#F1F3EF;border-radius:4px;padding:1px 5px;font-size:10.5px;color:#3E4541;font-variant-numeric:tabular-nums;}
+</style>
+</head>
+<body>
+
+<div class="board-head">
+  <div>
+    <h1>小账本 · UI 设计稿</h1>
+    <div class="sub">jz-internet / 记账 App · 6 屏高保真 · 375×812 · 浅色为主，深色已出 token</div>
+  </div>
+  <div class="tag">品牌色沿用：墨绿 #1F6F5C + 琥珀 #F2A93B</div>
+</div>
+
+<div class="row">
+
+  <!-- ================= 1 登录 ================= -->
+  <div>
+    <div class="phone">
+      <div class="statusbar">
+        <span>9:41</span>
+        <span class="sb-right">
+          <span class="bar" style="height:5px"></span><span class="bar" style="height:8px"></span><span class="bar" style="height:11px"></span><span class="bar" style="height:14px;opacity:.35"></span>
+          <svg class="icon" style="width:14px;height:14px;margin-left:3px" viewBox="0 0 24 24"><path d="M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M12 19.5h.01"/></svg>
+          <svg class="icon" style="width:18px;height:18px" viewBox="0 0 24 24"><rect x="2" y="7" width="17" height="10" rx="3"/><path d="M22 11v2"/><rect x="4" y="9" width="12" height="6" rx="1.5" fill="currentColor" stroke="none"/></svg>
+        </span>
+      </div>
+      <div class="screen login">
+        <div class="login-top">
+          <div class="logo">账</div>
+          <h2>小账本</h2>
+          <p>记清每一笔，月底不慌</p>
+        </div>
+
+        <div class="form-card">
+          <div class="field">
+            <label>用户名</label>
+            <div class="input focus">
+              <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></svg>
+              <span class="val">leoplod</span>
+              <span class="caret"></span>
+            </div>
+          </div>
+          <div class="field">
+            <label>密码</label>
+            <div class="input">
+              <svg class="icon" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+              <span class="val">••••••••</span>
+              <svg class="icon" viewBox="0 0 24 24" style="width:18px;height:18px"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+            </div>
+          </div>
+          <button class="btn btn-primary">登录</button>
+          <button class="btn btn-ghost">注册新账号</button>
+        </div>
+
+        <div class="footnote">
+          <span class="lock">
+            <svg class="icon" style="width:11px;height:11px;color:#9AA09C" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+            账号与账单只保存在本机
+          </span>
+          <br>密码以随机盐 + SHA-256 存哈希，不上传
+        </div>
+      </div>
+    </div>
+    <div class="caption"><b>① 登录 / 注册</b><br>主按钮墨绿 · 注册为描边次按钮</div>
+  </div>
+
+  <!-- ================= 2 首页 ================= -->
+  <div>
+    <div class="phone">
+      <div class="statusbar">
+        <span>9:41</span>
+        <span class="sb-right">
+          <span class="bar" style="height:5px"></span><span class="bar" style="height:8px"></span><span class="bar" style="height:11px"></span><span class="bar" style="height:14px;opacity:.35"></span>
+          <svg class="icon" style="width:14px;height:14px;margin-left:3px" viewBox="0 0 24 24"><path d="M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M12 19.5h.01"/></svg>
+          <svg class="icon" style="width:18px;height:18px" viewBox="0 0 24 24"><rect x="2" y="7" width="17" height="10" rx="3"/><path d="M22 11v2"/><rect x="4" y="9" width="12" height="6" rx="1.5" fill="currentColor" stroke="none"/></svg>
+        </span>
+      </div>
+      <div class="screen" style="background:var(--bg)">
+        <div class="home-head">
+          <div class="top">
+            <div>
+              <div class="greet">晚上好</div>
+              <div style="font-size:14px;font-weight:600;margin-top:1px;letter-spacing:.2px">leoplod</div>
+            </div>
+            <div class="month">
+              <svg class="icon" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/></svg>
+              2026年12月
+            </div>
+          </div>
+
+          <div class="total-label">本月支出</div>
+          <div class="total-num"><small>¥</small>1,286.40</div>
+
+          <div class="head-cols">
+            <div class="head-col">
+              <div class="k">收入</div>
+              <div class="v">3,200.00</div>
+            </div>
+            <div class="head-col">
+              <div class="k">结余</div>
+              <div class="v accent">1,913.60</div>
+            </div>
+          </div>
+
+          <div class="budget">
+            <div class="line"><span>预算 ¥3,000.00</span><span>剩余 ¥1,713.60</span></div>
+            <div class="track"><i></i></div>
+          </div>
+        </div>
+
+        <div class="subtabs">
+          <div class="subtab active">账单</div>
+          <div class="subtab">统计</div>
+        </div>
+
+        <div class="list">
+          <div class="day-label"><span>今天 · 12月5日</span><span>支出 ¥86.00</span></div>
+
+          <div class="bill">
+            <div class="cat-ico" style="background:rgba(239,138,123,.16)">
+              <svg class="icon" style="color:#D4695A" viewBox="0 0 24 24"><path d="M4 3v18M4 4h11a3 3 0 0 1 0 6H4"/><path d="M15 10v11M15 11h3a3 3 0 0 1 0 6h-3"/></svg>
+            </div>
+            <div class="mid">
+              <div class="name">餐饮</div>
+              <div class="note">午饭 · 一食堂</div>
+            </div>
+            <div class="amt exp">-28.00</div>
+          </div>
+
+          <div class="bill">
+            <div class="cat-ico" style="background:rgba(111,168,220,.16)">
+              <svg class="icon" style="color:#4C86BC" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 11h18M7 16h4"/></svg>
+            </div>
+            <div class="mid">
+              <div class="name">交通</div>
+              <div class="note">地铁往返</div>
+            </div>
+            <div class="amt exp">-8.00</div>
+          </div>
+
+          <div class="bill">
+            <div class="cat-ico" style="background:rgba(242,169,59,.18)">
+              <svg class="icon" style="color:#C0821F" viewBox="0 0 24 24"><path d="M6 8h12l-1 12H7L6 8Z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>
+            </div>
+            <div class="mid">
+              <div class="name">购物</div>
+              <div class="note">数据线</div>
+            </div>
+            <div class="amt exp">-50.00</div>
+          </div>
+
+          <div class="day-label" style="margin-top:14px"><span>昨天 · 12月4日</span><span>支出 ¥42.50</span></div>
+          <div class="bill">
+            <div class="cat-ico" style="background:rgba(46,158,107,.14)">
+              <svg class="icon" style="color:#2E9E6B" viewBox="0 0 24 24"><path d="M12 3v18M17 7H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+            </div>
+            <div class="mid">
+              <div class="name">兼职收入</div>
+              <div class="note">勤工助学</div>
+            </div>
+            <div class="amt inc">+42.50</div>
+          </div>
+        </div>
+
+        <div class="fab">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+        </div>
+      </div>
+    </div>
+    <div class="caption"><b>② 首页</b><br>墨绿汇总头部 · 预算进度 · 账单流</div>
+  </div>
+
+  <!-- ================= 3 记一笔 ================= -->
+  <div>
+    <div class="phone">
+      <div class="statusbar">
+        <span>9:41</span>
+        <span class="sb-right">
+          <span class="bar" style="height:5px"></span><span class="bar" style="height:8px"></span><span class="bar" style="height:11px"></span><span class="bar" style="height:14px;opacity:.35"></span>
+          <svg class="icon" style="width:14px;height:14px;margin-left:3px" viewBox="0 0 24 24"><path d="M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M12 19.5h.01"/></svg>
+          <svg class="icon" style="width:18px;height:18px" viewBox="0 0 24 24"><rect x="2" y="7" width="17" height="10" rx="3"/><path d="M22 11v2"/><rect x="4" y="9" width="12" height="6" rx="1.5" fill="currentColor" stroke="none"/></svg>
+        </span>
+      </div>
+      <div class="screen" style="background:var(--bg)">
+        <div class="nav">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+          <div class="t">记一笔</div>
+          <div class="act">保存</div>
+        </div>
+
+        <div class="seg">
+          <div class="active">支出</div>
+          <div>收入</div>
+        </div>
+
+        <div class="amount-block">
+          <div class="k">金额</div>
+          <div class="amount-line">
+            <span class="cur">¥</span>
+            <span class="num">28.00</span>
+            <span class="caret"></span>
+          </div>
+          <div class="amount-hint">最多两位小数，保存时自动补齐</div>
+        </div>
+
+        <div class="grid-title">分类</div>
+        <div class="cats">
+          <div class="cat on">
+            <div class="cico"><svg class="icon" viewBox="0 0 24 24"><path d="M4 3v18M4 4h11a3 3 0 0 1 0 6H4"/><path d="M15 10v11M15 11h3a3 3 0 0 1 0 6h-3"/></svg></div>
+            <span>餐饮</span>
+          </div>
+          <div class="cat">
+            <div class="cico"><svg class="icon" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 11h18M7 16h4"/></svg></div>
+            <span>交通</span>
+          </div>
+          <div class="cat">
+            <div class="cico"><svg class="icon" viewBox="0 0 24 24"><path d="M6 8h12l-1 12H7L6 8Z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg></div>
+            <span>购物</span>
+          </div>
+          <div class="cat">
+            <div class="cico"><svg class="icon" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-9Z"/><path d="M10 21v-6h4v6"/></svg></div>
+            <span>居住</span>
+          </div>
+          <div class="cat">
+            <div class="cico"><svg class="icon" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9.5l5 2.5-5 2.5v-5Z"/></svg></div>
+            <span>娱乐</span>
+          </div>
+          <div class="cat">
+            <div class="cico"><svg class="icon" viewBox="0 0 24 24"><path d="M12 21s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 5.5-7 10-7 10Z"/></svg></div>
+            <span>医疗</span>
+          </div>
+          <div class="cat">
+            <div class="cico"><svg class="icon" viewBox="0 0 24 24"><path d="M4 5h7a3 3 0 0 1 3 3v11a2.5 2.5 0 0 0-2.5-2.5H4V5Z"/><path d="M20 5h-7a3 3 0 0 0-3 3v11a2.5 2.5 0 0 1 2.5-2.5H20V5Z"/></svg></div>
+            <span>学习</span>
+          </div>
+          <div class="cat">
+            <div class="cico"><svg class="icon" viewBox="0 0 24 24"><circle cx="6" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="18" cy="12" r="1.6"/></svg></div>
+            <span>其他</span>
+          </div>
+        </div>
+
+        <div class="rows">
+          <div class="frow">
+            <svg class="icon" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/></svg>
+            <div class="lbl">日期</div>
+            <div class="val">今天 · 12月5日</div>
+            <svg class="icon chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>
+          </div>
+          <div class="frow" style="border-bottom:none">
+            <svg class="icon" viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h7"/></svg>
+            <div class="lbl">备注</div>
+            <div class="val ph">选填，如“午饭 · 一食堂”</div>
+          </div>
+        </div>
+
+        <div class="bottom-bar">
+          <button class="btn btn-primary">保存这笔</button>
+        </div>
+      </div>
+    </div>
+    <div class="caption"><b>③ 记一笔</b><br>金额优先 · 分类一格一图标 · 保存常驻底部</div>
+  </div>
+
+  <!-- ================= 4 统计 ================= -->
+  <div>
+    <div class="phone">
+      <div class="statusbar">
+        <span>9:41</span>
+        <span class="sb-right">
+          <span class="bar" style="height:5px"></span><span class="bar" style="height:8px"></span><span class="bar" style="height:11px"></span><span class="bar" style="height:14px;opacity:.35"></span>
+          <svg class="icon" style="width:14px;height:14px;margin-left:3px" viewBox="0 0 24 24"><path d="M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M12 19.5h.01"/></svg>
+          <svg class="icon" style="width:18px;height:18px" viewBox="0 0 24 24"><rect x="2" y="7" width="17" height="10" rx="3"/><path d="M22 11v2"/><rect x="4" y="9" width="12" height="6" rx="1.5" fill="currentColor" stroke="none"/></svg>
+        </span>
+      </div>
+      <div class="screen stats-body">
+        <div class="month-bar">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg>
+          <div class="m">2026年12月</div>
+          <svg class="icon" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>
+        </div>
+
+        <div class="donut-card">
+          <div class="donut-wrap">
+            <div class="donut">
+              <div class="donut-center">
+                <div class="n">1,286.40</div>
+                <div class="k">本月支出</div>
+              </div>
+            </div>
+            <div class="legend">
+              <div class="li"><span class="dot" style="background:var(--cat1)"></span><span class="nm">餐饮</span><span class="pc">34%</span></div>
+              <div class="li"><span class="dot" style="background:var(--cat3)"></span><span class="nm">居住</span><span class="pc">23%</span></div>
+              <div class="li"><span class="dot" style="background:var(--cat2)"></span><span class="nm">交通</span><span class="pc">17%</span></div>
+              <div class="li"><span class="dot" style="background:var(--cat4)"></span><span class="nm">购物</span><span class="pc">14%</span></div>
+              <div class="li"><span class="dot" style="background:var(--cat5)"></span><span class="nm">其他</span><span class="pc">12%</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="rank-card">
+          <div class="card-h"><div class="h">分类明细</div><div class="more">按金额</div></div>
+          <div class="rank"><div class="nm">餐饮</div><div class="track2"><i style="width:100%;background:var(--cat1)"></i></div><div class="mny">¥437.4</div></div>
+          <div class="rank"><div class="nm">居住</div><div class="track2"><i style="width:68%;background:var(--cat3)"></i></div><div class="mny">¥296.0</div></div>
+          <div class="rank"><div class="nm">交通</div><div class="track2"><i style="width:50%;background:var(--cat2)"></i></div><div class="mny">¥219.0</div></div>
+        </div>
+
+        <div class="trend-card">
+          <div class="card-h"><div class="h">近 6 个月支出</div><div class="more">单位：元</div></div>
+          <div class="bars">
+            <div class="b"><i style="height:42%"></i><span>7月</span></div>
+            <div class="b"><i style="height:58%"></i><span>8月</span></div>
+            <div class="b"><i style="height:36%"></i><span>9月</span></div>
+            <div class="b"><i style="height:70%"></i><span>10月</span></div>
+            <div class="b"><i style="height:52%"></i><span>11月</span></div>
+            <div class="b cur"><i style="height:86%"></i><span>12月</span></div>
+          </div>
+        </div>
+
+        <div class="budget-card">
+          <div class="r1">
+            <div>
+              <div class="k">本月预算剩余</div>
+              <div class="v">¥1,713.60</div>
+            </div>
+            <div style="text-align:right">
+              <div class="k">已用</div>
+              <div class="v">43<em>%</em></div>
+            </div>
+          </div>
+          <div class="track3"><i></i></div>
+          <div class="r2"><span>已花 ¥1,286.40</span><span>预算 ¥3,000.00</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="caption"><b>④ 统计</b><br>环图看结构 · 排行看明细 · 柱图看趋势</div>
+  </div>
+
+  <!-- ================= 5 空状态 ================= -->
+  <div>
+    <div class="phone">
+      <div class="statusbar">
+        <span>9:41</span>
+        <span class="sb-right">
+          <span class="bar" style="height:5px"></span><span class="bar" style="height:8px"></span><span class="bar" style="height:11px"></span><span class="bar" style="height:14px;opacity:.35"></span>
+          <svg class="icon" style="width:14px;height:14px;margin-left:3px" viewBox="0 0 24 24"><path d="M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M12 19.5h.01"/></svg>
+          <svg class="icon" style="width:18px;height:18px" viewBox="0 0 24 24"><rect x="2" y="7" width="17" height="10" rx="3"/><path d="M22 11v2"/><rect x="4" y="9" width="12" height="6" rx="1.5" fill="currentColor" stroke="none"/></svg>
+        </span>
+      </div>
+      <div class="screen" style="background:var(--bg)">
+        <div class="home-head" style="padding-bottom:18px">
+          <div class="top">
+            <div>
+              <div class="greet">晚上好</div>
+              <div style="font-size:14px;font-weight:600;margin-top:1px">leoplod</div>
+            </div>
+            <div class="month">
+              <svg class="icon" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/></svg>
+              2026年12月
+            </div>
+          </div>
+          <div class="total-label">本月支出</div>
+          <div class="total-num"><small>¥</small>0.00</div>
+        </div>
+
+        <div class="subtabs">
+          <div class="subtab active">账单</div>
+          <div class="subtab">统计</div>
+        </div>
+
+        <div class="empty">
+          <svg class="art" viewBox="0 0 168 168" fill="none">
+            <circle cx="84" cy="84" r="66" fill="#EEF2EE"/>
+            <rect x="46" y="42" width="72" height="86" rx="8" stroke="#1F6F5C" stroke-width="2.5" fill="#fff"/>
+            <path d="M46 58h72" stroke="#1F6F5C" stroke-width="2.5"/>
+            <path d="M60 74h30M60 86h44M60 98h22" stroke="#CBD6D0" stroke-width="3" stroke-linecap="round"/>
+            <circle cx="118" cy="112" r="22" fill="#F2A93B"/>
+            <path d="M118 103v18M109 112h18" stroke="#fff" stroke-width="3.2" stroke-linecap="round"/>
+          </svg>
+          <h3>这个月还没有记账</h3>
+          <p>点右下角的「+」或下面的按钮<br>记下第一笔，统计才会开始有数</p>
+          <button class="btn btn-accent">记一笔</button>
+        </div>
+
+        <div class="empty-foot">数据只在本机，换手机不会自动同步</div>
+      </div>
+    </div>
+    <div class="caption"><b>⑤ 空状态</b><br>图标不用 emoji · 一句话说清下一步</div>
+  </div>
+
+  <!-- ================= 6 深色 ================= -->
+  <div>
+    <div class="phone" style="background:#12161A">
+      <div class="statusbar" style="color:#EDF1EE">
+        <span>9:41</span>
+        <span class="sb-right">
+          <span class="bar" style="height:5px"></span><span class="bar" style="height:8px"></span><span class="bar" style="height:11px"></span><span class="bar" style="height:14px;opacity:.35"></span>
+          <svg class="icon" style="width:14px;height:14px;margin-left:3px" viewBox="0 0 24 24"><path d="M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M12 19.5h.01"/></svg>
+          <svg class="icon" style="width:18px;height:18px" viewBox="0 0 24 24"><rect x="2" y="7" width="17" height="10" rx="3"/><path d="M22 11v2"/><rect x="4" y="9" width="12" height="6" rx="1.5" fill="currentColor" stroke="none"/></svg>
+        </span>
+      </div>
+      <div class="screen dark">
+        <div class="home-head">
+          <div class="top">
+            <div>
+              <div class="greet" style="color:#93A09A">晚上好</div>
+              <div style="font-size:14px;font-weight:600;margin-top:1px">leoplod</div>
+            </div>
+            <div class="month">
+              <svg class="icon" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/></svg>
+              2026年12月
+            </div>
+          </div>
+          <div class="total-label" style="color:#93A09A">本月支出</div>
+          <div class="total-num"><small>¥</small>1,286.40</div>
+
+          <div class="head-cols">
+            <div class="head-col">
+              <div class="k" style="color:#93A09A">收入</div>
+              <div class="v">3,200.00</div>
+            </div>
+            <div class="head-col">
+              <div class="k" style="color:#93A09A">结余</div>
+              <div class="v accent">1,913.60</div>
+            </div>
+          </div>
+
+          <div class="budget">
+            <div class="line" style="color:#B9C4BE"><span>预算 ¥3,000.00</span><span>剩余 ¥1,713.60</span></div>
+            <div class="track"><i></i></div>
+          </div>
+        </div>
+
+        <div class="subtabs">
+          <div class="subtab active">账单</div>
+          <div class="subtab">统计</div>
+        </div>
+
+        <div class="list">
+          <div class="day-label"><span>今天 · 12月5日</span><span>支出 ¥86.00</span></div>
+
+          <div class="bill">
+            <div class="cat-ico" style="background:#2B2321">
+              <svg class="icon" style="color:#E58A7C" viewBox="0 0 24 24"><path d="M4 3v18M4 4h11a3 3 0 0 1 0 6H4"/><path d="M15 10v11M15 11h3a3 3 0 0 1 0 6h-3"/></svg>
+            </div>
+            <div class="mid">
+              <div class="name">餐饮</div>
+              <div class="note">午饭 · 一食堂</div>
+            </div>
+            <div class="amt exp" style="color:#F08A84">-28.00</div>
+          </div>
+
+          <div class="bill">
+            <div class="cat-ico" style="background:#1F2830">
+              <svg class="icon" style="color:#7FB6E0" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 11h18M7 16h4"/></svg>
+            </div>
+            <div class="mid">
+              <div class="name">交通</div>
+              <div class="note">地铁往返</div>
+            </div>
+            <div class="amt exp" style="color:#F08A84">-8.00</div>
+          </div>
+
+          <div class="bill">
+            <div class="cat-ico" style="background:#2A2418">
+              <svg class="icon" style="color:#E8B45F" viewBox="0 0 24 24"><path d="M6 8h12l-1 12H7L6 8Z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>
+            </div>
+            <div class="mid">
+              <div class="name">购物</div>
+              <div class="note">数据线</div>
+            </div>
+            <div class="amt exp" style="color:#F08A84">-50.00</div>
+          </div>
+
+          <div class="day-label" style="margin-top:14px"><span>昨天 · 12月4日</span><span>支出 ¥42.50</span></div>
+          <div class="bill">
+            <div class="cat-ico" style="background:#1D2A24">
+              <svg class="icon" style="color:#5CC08F" viewBox="0 0 24 24"><path d="M12 3v18M17 7H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+            </div>
+            <div class="mid">
+              <div class="name">兼职收入</div>
+              <div class="note">勤工助学</div>
+            </div>
+            <div class="amt inc" style="color:#5CC08F">+42.50</div>
+          </div>
+        </div>
+
+        <div class="fab">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+        </div>
+      </div>
+    </div>
+    <div class="caption"><b>⑥ 深色模式</b><br>深灰而非纯黑 · 金额与图标同步提亮</div>
+  </div>
+
+</div>
+
+<!-- ================= 规范 ================= -->
+<div class="spec">
+  <div>
+    <h4>色板 / Color tokens</h4>
+    <div class="swatches">
+      <div class="sw"><i style="background:#1F6F5C"></i><b>brand</b><span>#1F6F5C</span></div>
+      <div class="sw"><i style="background:#14503F"></i><b>brand-dark</b><span>#14503F</span></div>
+      <div class="sw"><i style="background:#F2A93B"></i><b>accent</b><span>#F2A93B</span></div>
+      <div class="sw"><i style="background:#F7F7F4"></i><b>bg-page</b><span>#F7F7F4</span></div>
+      <div class="sw"><i style="background:#1F2421"></i><b>text-main</b><span>#1F2421</span></div>
+      <div class="sw"><i style="background:#6B716D"></i><b>text-sub</b><span>#6B716D</span></div>
+      <div class="sw"><i style="background:#D9534F"></i><b>expense</b><span>#D9534F</span></div>
+      <div class="sw"><i style="background:#2E9E6B"></i><b>income</b><span>#2E9E6B</span></div>
+    </div>
+    <div class="rules" style="margin-top:12px">
+      支出红 / 收入绿只用于金额，不做背景大面积铺色。<br>
+      分类色固定 8 色，不随机，同一分类永远同色。
+    </div>
+  </div>
+
+  <div>
+    <h4>字阶 / Type scale</h4>
+    <div class="typescale">
+      <div><span class="size">36</span><span class="demo" style="font-size:26px;font-weight:700">1,286.40</span></div>
+      <div><span class="size">22</span><span class="demo" style="font-size:18px;font-weight:600">本月支出</span></div>
+      <div><span class="size">17</span><span class="demo" style="font-size:15px;font-weight:600">标题 / 分类名</span></div>
+      <div><span class="size">15</span><span class="demo" style="font-size:14px">正文 / 输入值</span></div>
+      <div><span class="size">13</span><span class="demo" style="font-size:12px;color:#6B716D">辅助说明 / 备注</span></div>
+      <div><span class="size">11</span><span class="demo" style="font-size:10.5px;color:#6B716D">日期标签 / 角标</span></div>
+    </div>
+    <div class="rules" style="margin-top:8px">
+      正文字号不低于 <b>13sp</b>；金额统一 <b>tabular-nums</b> 等宽数字，避免跳动。
+    </div>
+  </div>
+
+  <div>
+    <h4>间距 · 圆角 · 触控</h4>
+    <div class="rules">
+      间距只用 <span class="kbd">4 / 8 / 12 / 16 / 20 / 24 / 32</span>，页面左右留 <b>20dp</b>。<br>
+      圆角：卡片 <b>16dp</b>、按钮 <b>14dp</b>、输入框 <b>12dp</b>、分类图标 <b>14dp</b>、标签 <b>999</b>。<br>
+      触控区一律 ≥ <b>48×48dp</b>，图标 22dp 视觉、外扩到 48dp 热区。<br>
+      卡片阴影只一层：<span class="kbd">0 2 10 rgba(31,36,33,.06)</span>，不做多层堆叠。<br>
+      深色底色 <b>#12161A</b>、卡片 <b>#1B2127</b>、主文字 <b>#EDF1EE</b>，不用纯黑 #000。
+    </div>
+  </div>
+</div>
+
+</body>
+</html>
