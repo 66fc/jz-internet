@@ -27,6 +27,11 @@ public class BillDao {
 
     public long insert(Bill bill) {
         SQLiteDatabase db = helper.getWritableDatabase();
+        // 新增数据一律打脏标：不管调用方有没有传，都要保证下次同步时推上去
+        bill.dirty = true;
+        if (bill.updatedAt <= 0) {
+            bill.updatedAt = System.currentTimeMillis();
+        }
         return db.insert(DbHelper.TABLE_BILL, null, toValues(bill));
     }
 
@@ -53,6 +58,11 @@ public class BillDao {
         db.beginTransaction();
         try {
             for (Bill bill : bills) {
+                // 导入也是新增路径，统一打脏标（与 insert 一致）
+                bill.dirty = true;
+                if (bill.updatedAt <= 0) {
+                    bill.updatedAt = System.currentTimeMillis();
+                }
                 long rowId = db.insertWithOnConflict(DbHelper.TABLE_BILL, null,
                         toValues(bill), SQLiteDatabase.CONFLICT_IGNORE);
                 if (rowId > 0) {
@@ -78,6 +88,17 @@ public class BillDao {
         if (bill.extId != null) {
             cv.put(DbHelper.COL_EXT_ID, bill.extId);
         }
+        // 云同步字段：导入器等路径用无参构造建对象，这里统一兜底，
+        // 否则导入的账单没有 UUID、也不带脏标，同步时推不上去
+        if (bill.syncUuid == null || bill.syncUuid.isEmpty()) {
+            bill.syncUuid = java.util.UUID.randomUUID().toString();
+        }
+        if (bill.updatedAt <= 0) {
+            bill.updatedAt = System.currentTimeMillis();
+        }
+        cv.put(DbHelper.COL_SYNC_UUID, bill.syncUuid);
+        cv.put(DbHelper.COL_UPDATED_AT, bill.updatedAt);
+        cv.put(DbHelper.COL_DIRTY, bill.dirty ? 1 : 0);
         return cv;
     }
 
@@ -92,14 +113,68 @@ public class BillDao {
         if (bill.extId != null) {
             cv.put(DbHelper.COL_EXT_ID, bill.extId);
         }
+        // 云同步：改过的账单必须打脏标 + 刷新 updatedAt，否则同步时不会推、
+        // 服务端还会因为 updatedAt 没变而认为本地版本更旧，把这次修改丢掉
+        bill.updatedAt = System.currentTimeMillis();
+        bill.dirty = true;
+        cv.put(DbHelper.COL_UPDATED_AT, bill.updatedAt);
+        cv.put(DbHelper.COL_DIRTY, 1);
         return db.update(DbHelper.TABLE_BILL, cv,
                 DbHelper.COL_ID + "=?", new String[]{String.valueOf(bill.id)});
     }
 
     public int delete(long id) {
         SQLiteDatabase db = helper.getWritableDatabase();
+        // 先记墓碑再删：云端还留着这条，不推墓碑的话换设备会把它拉回来（数据复活）
+        Bill bill = findById(id);
+        if (bill != null && bill.syncUuid != null && !bill.syncUuid.isEmpty()) {
+            recordTombstone(bill.syncUuid);
+        }
         return db.delete(DbHelper.TABLE_BILL,
                 DbHelper.COL_ID + "=?", new String[]{String.valueOf(id)});
+    }
+
+    /** 记录删除墓碑（已存在则更新时间） */
+    private void recordTombstone(String uuid) {
+        SQLiteDatabase db = helper.getWritableDatabase();
+        android.content.ContentValues cv = new android.content.ContentValues();
+        cv.put(DbHelper.COL_TOMB_UUID, uuid);
+        cv.put(DbHelper.COL_TOMB_DELETED_AT, System.currentTimeMillis());
+        db.insertWithOnConflict(DbHelper.TABLE_TOMBSTONE, null, cv,
+                SQLiteDatabase.CONFLICT_REPLACE);
+    }
+
+    /** 待推给云端的删除墓碑 UUID */
+    public List<String> queryTombstones() {
+        SQLiteDatabase db = helper.getReadableDatabase();
+        List<String> list = new ArrayList<>();
+        try (Cursor c = db.query(DbHelper.TABLE_TOMBSTONE, new String[]{DbHelper.COL_TOMB_UUID},
+                null, null, null, null, null)) {
+            while (c.moveToNext()) {
+                list.add(c.getString(0));
+            }
+        }
+        return list;
+    }
+
+    /** 墓碑推成功后清掉 */
+    public int clearTombstones(List<String> uuids) {
+        if (uuids == null || uuids.isEmpty()) {
+            return 0;
+        }
+        SQLiteDatabase db = helper.getWritableDatabase();
+        int cleared = 0;
+        db.beginTransaction();
+        try {
+            for (String uuid : uuids) {
+                cleared += db.delete(DbHelper.TABLE_TOMBSTONE,
+                        DbHelper.COL_TOMB_UUID + "=?", new String[]{uuid});
+            }
+            db.setTransactionSuccessful();
+        } finally {
+            db.endTransaction();
+        }
+        return cleared;
     }
 
     public Bill findById(long id) {
@@ -164,6 +239,131 @@ public class BillDao {
         }
     }
 
+    // ==================== 云同步专用 ====================
+
+    /** 本地改过、尚未推云端的账单 */
+    public List<Bill> queryDirty() {
+        SQLiteDatabase db = helper.getReadableDatabase();
+        List<Bill> list = new ArrayList<>();
+        try (Cursor c = db.query(DbHelper.TABLE_BILL, null,
+                DbHelper.COL_DIRTY + "=1", null, null, null, null)) {
+            while (c.moveToNext()) {
+                list.add(read(c));
+            }
+        }
+        return list;
+    }
+
+    /** 按 sync_uuid 找本地行（同步落库时判断更新还是插入） */
+    public Bill findByUuid(String uuid) {
+        if (uuid == null) {
+            return null;
+        }
+        SQLiteDatabase db = helper.getReadableDatabase();
+        try (Cursor c = db.query(DbHelper.TABLE_BILL, null,
+                DbHelper.COL_SYNC_UUID + "=?", new String[]{uuid}, null, null, null)) {
+            return c.moveToFirst() ? read(c) : null;
+        }
+    }
+
+    /**
+     * 云端数据落库（单事务）：按 UUID 存在则按 updatedAt 覆盖，不存在则插入。
+     * <p>
+     * 清脏标不能在拉取时无条件做——服务端回传的可能是本地刚推上去又原样回来的数据，
+     * 只有确实由云端胜出（云端 updatedAt 更大）的行才覆盖本地，避免本地新改动被旧数据冲掉。
+     *
+     * @return 实际写入（新增或更新）的条数
+     */
+    /**
+     * 云端数据落库（单事务）：按 UUID 存在则按 updatedAt 覆盖，不存在则插入。
+     * <p>
+     * 两道保护，避免丢用户改动：
+     * 1. 云端版本必须比本地新（updatedAt 更大）才覆盖，否则保留本地；
+     * 2. 本地仍是脏行（用户改过、还没推成功）时不覆盖——宁可本地留着，下次同步再推，
+     *    也不能用服务端的旧值把用户刚做的修改冲掉。
+     *
+     * @param remote    云端回传的账单
+     * @param justPushed 本次刚推上去的 UUID 集合：这些行服务端回传的就是本地上传的内容，
+     *                   不需要再写一遍（写也是同样数据，纯属多余开销）
+     * @return 实际写入（新增或更新）的条数
+     */
+    public int applyRemote(List<Bill> remote, java.util.Set<String> justPushed) {
+        if (remote == null || remote.isEmpty()) {
+            return 0;
+        }
+        SQLiteDatabase db = helper.getWritableDatabase();
+        int applied = 0;
+        db.beginTransaction();
+        try {
+            for (Bill bill : remote) {
+                if (justPushed != null && justPushed.contains(bill.syncUuid)) {
+                    continue; // 自己刚推上去的，不用回写
+                }
+                Bill local = findByUuid(bill.syncUuid);
+                if (bill.remoteDeleted) {
+                    // 云端说这条已删：本地也删掉（本地没有就无事发生）
+                    if (local != null) {
+                        db.delete(DbHelper.TABLE_BILL,
+                                DbHelper.COL_ID + "=?", new String[]{String.valueOf(local.id)});
+                        applied++;
+                    }
+                    continue;
+                }
+                if (local == null) {
+                    bill.dirty = false;  // 云端来的数据已经是干净的
+                    // CONFLICT_IGNORE：即使有历史重复单号也跳过，不中断整批同步
+                    long row = db.insertWithOnConflict(DbHelper.TABLE_BILL, null,
+                            toValues(bill), SQLiteDatabase.CONFLICT_IGNORE);
+                    if (row > 0) {
+                        applied++;
+                    }
+                } else if (!local.dirty && bill.updatedAt > local.updatedAt) {
+                    // 上面 !local.dirty 是关键：本地脏行一律不动
+                    bill.id = local.id;
+                    bill.dirty = false;
+                    db.update(DbHelper.TABLE_BILL, toValues(bill),
+                            DbHelper.COL_ID + "=?", new String[]{String.valueOf(local.id)});
+                    applied++;
+                }
+                // 否则本地更新或本地有未推改动，忽略云端旧版本
+            }
+            db.setTransactionSuccessful();
+        } finally {
+            db.endTransaction();
+        }
+        return applied;
+    }
+
+    /**
+     * 同步成功后清掉脏标。
+     * <p>
+     * 只清「推送时刻之前改过」的行：同步是耗时操作，期间用户可能又改了某笔账单
+     * （updatedAt 会刷新成更新的时间）。如果只按 UUID 清脏标，这次新改动会被一起清掉，
+     * 永远推不上去——所以用 beforeSync 时间戳做保护。
+     */
+    public int clearDirty(List<String> uuids, long beforeSync) {
+        if (uuids == null || uuids.isEmpty()) {
+            return 0;
+        }
+        SQLiteDatabase db = helper.getWritableDatabase();
+        int cleared = 0;
+        db.beginTransaction();
+        try {
+            android.content.ContentValues cv = new android.content.ContentValues();
+            cv.put(DbHelper.COL_DIRTY, 0);
+            for (String uuid : uuids) {
+                cleared += db.update(DbHelper.TABLE_BILL, cv,
+                        DbHelper.COL_SYNC_UUID + "=? AND " + DbHelper.COL_DIRTY + "=1"
+                                + " AND " + DbHelper.COL_UPDATED_AT + "<=?",
+                        new String[]{uuid, String.valueOf(beforeSync)});
+            }
+            db.setTransactionSuccessful();
+        } finally {
+            db.endTransaction();
+        }
+        return cleared;
+    }
+
     /** 已存在的外部交易单号集合，导入前用来去重 */
     public Set<String> allExtIds() {
         SQLiteDatabase db = helper.getReadableDatabase();
@@ -182,7 +382,29 @@ public class BillDao {
 
     /** 清空全部账单，返回删除条数 */
     public int deleteAll() {
-        return helper.getWritableDatabase().delete(DbHelper.TABLE_BILL, null, null);
+        SQLiteDatabase db = helper.getWritableDatabase();
+        // 逐条记墓碑：否则云端数据会在下次同步时全量拉回来，清空等于没清
+        List<String> uuids = new ArrayList<>();
+        try (Cursor c = db.query(DbHelper.TABLE_BILL, new String[]{DbHelper.COL_SYNC_UUID},
+                DbHelper.COL_SYNC_UUID + " IS NOT NULL", null, null, null, null)) {
+            while (c.moveToNext()) {
+                uuids.add(c.getString(0));
+            }
+        }
+        db.beginTransaction();
+        try {
+            for (String uuid : uuids) {
+                android.content.ContentValues cv = new android.content.ContentValues();
+                cv.put(DbHelper.COL_TOMB_UUID, uuid);
+                cv.put(DbHelper.COL_TOMB_DELETED_AT, System.currentTimeMillis());
+                db.insertWithOnConflict(DbHelper.TABLE_TOMBSTONE, null, cv,
+                        SQLiteDatabase.CONFLICT_REPLACE);
+            }
+            db.setTransactionSuccessful();
+        } finally {
+            db.endTransaction();
+        }
+        return db.delete(DbHelper.TABLE_BILL, null, null);
     }
 
     /**
@@ -204,6 +426,9 @@ public class BillDao {
         }
         ContentValues cv = new ContentValues();
         cv.put(DbHelper.COL_CATEGORY, newName);
+        // 分类改名同样是一次数据变更，必须让这些账单在下次同步时推上去
+        cv.put(DbHelper.COL_UPDATED_AT, System.currentTimeMillis());
+        cv.put(DbHelper.COL_DIRTY, 1);
         return helper.getWritableDatabase().update(DbHelper.TABLE_BILL, cv,
                 DbHelper.COL_CATEGORY + "=? AND " + DbHelper.COL_TYPE + "=?",
                 new String[]{oldName, String.valueOf(type)});
@@ -275,6 +500,12 @@ public class BillDao {
         bill.createdAt = c.getLong(c.getColumnIndexOrThrow(DbHelper.COL_CREATED_AT));
         int extIndex = c.getColumnIndex(DbHelper.COL_EXT_ID);
         bill.extId = extIndex >= 0 ? c.getString(extIndex) : null;
+        int uuidIndex = c.getColumnIndex(DbHelper.COL_SYNC_UUID);
+        bill.syncUuid = uuidIndex >= 0 ? c.getString(uuidIndex) : null;
+        int updatedIndex = c.getColumnIndex(DbHelper.COL_UPDATED_AT);
+        bill.updatedAt = updatedIndex >= 0 ? c.getLong(updatedIndex) : 0;
+        int dirtyIndex = c.getColumnIndex(DbHelper.COL_DIRTY);
+        bill.dirty = dirtyIndex >= 0 && c.getInt(dirtyIndex) == 1;
         return bill;
     }
 

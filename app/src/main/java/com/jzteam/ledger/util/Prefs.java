@@ -143,6 +143,11 @@ public class Prefs {
                 .remove(KEY_CLOUD_TOKEN)
                 .remove(KEY_CLOUD_UID)
                 .remove(KEY_CLOUD_EXPIRES)
+                // since 是按账号算的增量游标，换账号后必须清掉，
+                // 否则新账号第一次同步只会拉到「旧账号游标之后」的数据
+                .remove(KEY_LAST_SYNC)
+                .remove(KEY_LAST_SYNC_AT)
+                .remove(KEY_LAST_SYNC_ERROR)
                 .apply();
     }
 
@@ -321,5 +326,39 @@ public class Prefs {
 
     public void setMonthlyJobEnabled(boolean enabled) {
         sp.edit().putBoolean(KEY_MONTHLY_JOB, enabled).apply();
+    }
+
+    // ---------------- 云同步 ----------------
+
+    /** 上次同步拿到的 serverTime，下次作为 since 回传；换账号时必须清掉 */
+    private static final String KEY_LAST_SYNC = "cloud_last_sync";
+    /** 上次同步完成的本地时间（毫秒），只用于界面显示与节流 */
+    private static final String KEY_LAST_SYNC_AT = "cloud_last_sync_at";
+    /** 上次同步失败原因，成功后清空 */
+    private static final String KEY_LAST_SYNC_ERROR = "cloud_last_sync_error";
+
+    public long getLastSync() {
+        return sp.getLong(KEY_LAST_SYNC, 0L);
+    }
+
+    public void setLastSync(long serverTime) {
+        sp.edit().putLong(KEY_LAST_SYNC, serverTime).apply();
+    }
+
+    public long getLastSyncAt() {
+        return sp.getLong(KEY_LAST_SYNC_AT, 0L);
+    }
+
+    public void setLastSyncAt(long millis) {
+        sp.edit().putLong(KEY_LAST_SYNC_AT, millis).apply();
+    }
+
+    public String getLastSyncError() {
+        String s = sp.getString(KEY_LAST_SYNC_ERROR, "");
+        return s == null ? "" : s;
+    }
+
+    public void setLastSyncError(String message) {
+        sp.edit().putString(KEY_LAST_SYNC_ERROR, message == null ? "" : message).apply();
     }
 }

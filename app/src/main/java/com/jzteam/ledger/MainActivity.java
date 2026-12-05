@@ -40,6 +40,8 @@ import com.jzteam.ledger.fragment.BillListFragment;
 import com.jzteam.ledger.fragment.StatsFragment;
 import com.jzteam.ledger.reminder.ReminderScheduler;
 import com.jzteam.ledger.service.StatsJobScheduler;
+import com.jzteam.ledger.service.SyncJobScheduler;
+import com.jzteam.ledger.sync.SyncManager;
 import com.jzteam.ledger.util.BillImporter;
 import com.jzteam.ledger.util.Category;
 import com.jzteam.ledger.util.DateFormat;
@@ -105,11 +107,26 @@ public class MainActivity extends AppCompatActivity {
     private TextView tvProfileCategoryCount;
     private TextView tvProfileNotifyState;
     private TextView tvProfileReminderState;
+    private TextView tvProfileCloudState;
 
     private BillDao dao;
     private Prefs prefs;
     private String currentMonth;
     private int currentSection = R.id.nav_home;
+
+    /**
+     * 自动同步拉回新数据时刷新界面。
+     * 只在 onResume~onPause 之间注册，避免 SyncManager（单例）长期持有 Activity。
+     */
+    private final SyncManager.Callback syncObserver = result -> {
+        if (isFinishing() || isDestroyed()) {
+            return;
+        }
+        refreshAll();
+        if (profilePage != null && profilePage.getVisibility() == View.VISIBLE) {
+            bindProfile();
+        }
+    };
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -119,6 +136,8 @@ public class MainActivity extends AppCompatActivity {
         Category.refresh(this);
         // 开机/升级后闹钟会丢，进应用时按 Prefs 恢复一次（幂等）
         ReminderScheduler.applyFromPrefs(this);
+        // 云同步的周期任务（每 2 小时、有网时）：幂等，重复排期只会覆盖同一个 JobId
+        SyncJobScheduler.schedule(this);
         // 外观：用户手动设过就按设置，没设过跟随系统
         boolean night = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
                 == Configuration.UI_MODE_NIGHT_YES;
@@ -170,6 +189,7 @@ public class MainActivity extends AppCompatActivity {
         tvProfileCategoryCount = profilePage.findViewById(R.id.tv_profile_category_count);
         tvProfileNotifyState = profilePage.findViewById(R.id.tv_profile_notify_state);
         tvProfileReminderState = profilePage.findViewById(R.id.tv_profile_reminder_state);
+        tvProfileCloudState = profilePage.findViewById(R.id.tv_profile_cloud_state);
 
         viewPager.setAdapter(new HomePagerAdapter(this));
         new TabLayoutMediator(tabLayout, viewPager, (tab, position) ->
@@ -188,6 +208,8 @@ public class MainActivity extends AppCompatActivity {
                 .setOnClickListener(v -> showReminderSheet());
         profilePage.findViewById(R.id.row_profile_import)
                 .setOnClickListener(v -> importCsv());
+        profilePage.findViewById(R.id.row_profile_cloud_sync)
+                .setOnClickListener(v -> syncNowFromProfile());
         profilePage.findViewById(R.id.row_profile_notify)
                 .setOnClickListener(v -> showNotifyDialog());
         profilePage.findViewById(R.id.row_profile_privacy)
@@ -294,6 +316,55 @@ public class MainActivity extends AppCompatActivity {
         tvProfileReminderState.setText(prefs.isReminderEnabled()
                 ? getString(R.string.reminder_on, timeText(prefs.getReminderHour(), prefs.getReminderMinute()))
                 : getString(R.string.profile_notify_off));
+        tvProfileCloudState.setText(cloudStateText());
+    }
+
+    // ==================== 云同步 ====================
+
+    /** 「我的」页右上角那行小字：没登录 / 同步中 / 几点同步过 / 失败 */
+    private String cloudStateText() {
+        if (!prefs.hasValidCloudToken()) {
+            return getString(R.string.cloud_state_off);
+        }
+        String error = prefs.getLastSyncError();
+        long at = prefs.getLastSyncAt();
+        if (!error.isEmpty() && at == 0) {
+            return getString(R.string.cloud_state_failed);
+        }
+        if (at <= 0) {
+            return getString(R.string.cloud_state_never);
+        }
+        String time = new java.text.SimpleDateFormat("HH:mm", Locale.CHINA)
+                .format(new java.util.Date(at));
+        return !error.isEmpty()
+                ? getString(R.string.cloud_state_failed)
+                : getString(R.string.cloud_state_done, time);
+    }
+
+    /** 点「云同步」：立刻同步一次，结果用 Toast 告诉用户 */
+    private void syncNowFromProfile() {
+        if (!prefs.hasValidCloudToken()) {
+            Toast.makeText(this, R.string.cloud_sync_need_login, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        tvProfileCloudState.setText(R.string.cloud_state_syncing);
+        Toast.makeText(this, R.string.cloud_sync_running, Toast.LENGTH_SHORT).show();
+        SyncManager.get(this).syncNow(result -> {
+            if (isFinishing() || isDestroyed()) {
+                return;
+            }
+            if (result.ok) {
+                String msg = result.applied > 0
+                        ? getString(R.string.cloud_sync_done, result.pushed, result.applied)
+                        : getString(R.string.cloud_sync_up_to_date, result.pushed);
+                Toast.makeText(this, msg, Toast.LENGTH_SHORT).show();
+                refreshAll();
+            } else {
+                Toast.makeText(this, getString(R.string.cloud_sync_failed, result.message),
+                        Toast.LENGTH_LONG).show();
+            }
+            tvProfileCloudState.setText(cloudStateText());
+        });
     }
 
     private void confirmLogout() {
@@ -309,6 +380,8 @@ public class MainActivity extends AppCompatActivity {
                     // 而 Job 早已被取消，状态对不上
                     prefs.setMonthlyJobEnabled(false);
                     StatsJobScheduler.cancel(this);
+                    // 云同步的周期任务也要停：没令牌时它每次都会立刻失败，白唤醒
+                    SyncJobScheduler.cancel(this);
                     Intent intent = new Intent(MainActivity.this, LoginActivity.class);
                     intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
                     startActivity(intent);
@@ -594,6 +667,8 @@ public class MainActivity extends AppCompatActivity {
                             Toast.LENGTH_SHORT).show();
                     refreshAll();
                     bindProfile();
+                    // 导入的几十上百条不该等用户手动同步
+                    SyncManager.get(this).requestSync();
                 });
             });
         });
@@ -722,6 +797,8 @@ public class MainActivity extends AppCompatActivity {
                             Toast.LENGTH_SHORT).show();
                     refreshAll();
                     bindProfile();
+                    // 清空也要同步：deleteAll 记的是墓碑，推上去云端才会一起清掉
+                    SyncManager.get(this).requestSync();
                 });
     }
 
@@ -734,6 +811,16 @@ public class MainActivity extends AppCompatActivity {
         if (profilePage.getVisibility() == View.VISIBLE) {
             bindProfile();
         }
+        // 回到前台补一次云同步：5 分钟内不重复拉，失败不弹窗（状态显示在「我的」页）
+        SyncManager.get(this).syncIfStale();
+        // 自动同步是后台发生的，没有等待者；注册观察者，拉回数据后立刻刷新界面
+        SyncManager.get(this).addObserver(syncObserver);
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        SyncManager.get(this).removeObserver(syncObserver);
     }
 
     public String getCurrentMonth() {

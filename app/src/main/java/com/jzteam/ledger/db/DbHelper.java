@@ -15,15 +15,18 @@ import androidx.annotation.Nullable;
  * v2 补 (date, type) 复合索引（批次 5 的性能优化）；
  * v3 补 ext_id 列（账单导入去重用的外部交易单号）；
  * v4 给 ext_id 加唯一部分索引（!17，导入去重的 DB 层兜底）；
- * v5 删掉被复合索引覆盖的冗余 idx_bill_date（!21）。
+ * v5 删掉被复合索引覆盖的冗余 idx_bill_date（!21）；
+ * v6 加云同步三列 sync_uuid / updated_at / dirty（客户端同步）；
+ * v7 给 v6 已有的空 UUID 账单回填（v6 只加了列，存量行没 UUID 导致同步被服务端丢弃）；
+ * v8 补建删除墓碑表（v7 那一版漏建，已升到 v7 的设备必须在这里补上）。
  * <p>
  * 注意：!17 与 !21 都动了 DB_VERSION，合入顺序上 !17 先合（v4）、!21 后合（v5）。
- * 本合流分支已把两段迁移逻辑都保留，v1→v5 一次升级到位。
+ * 本合流分支已把各段迁移逻辑都保留，v1→v8 一次升级到位。
  */
 public class DbHelper extends SQLiteOpenHelper {
 
     private static final String DB_NAME = "xiaozhangben.db";
-    private static final int DB_VERSION = 5;
+    private static final int DB_VERSION = 8;
 
     public static final String TABLE_BILL = "bill";
     public static final String COL_ID = "id";
@@ -35,6 +38,12 @@ public class DbHelper extends SQLiteOpenHelper {
     public static final String COL_CREATED_AT = "created_at";
     /** 外部账单的交易单号，用于导入去重；手记账单为 null */
     public static final String COL_EXT_ID = "ext_id";
+    /** 云同步用的稳定 UUID：客户端生成，服务端按它做业务唯一键 */
+    public static final String COL_SYNC_UUID = "sync_uuid";
+    /** 最后修改时间（毫秒），同步冲突判断用「最后写入优先」 */
+    public static final String COL_UPDATED_AT = "updated_at";
+    /** 脏标记：1=本地改过尚未推到云端，同步成功后清 0 */
+    public static final String COL_DIRTY = "dirty";
 
     private static final String SQL_CREATE_BILL =
             "CREATE TABLE " + TABLE_BILL + " (" +
@@ -45,7 +54,10 @@ public class DbHelper extends SQLiteOpenHelper {
                     COL_DATE + " TEXT NOT NULL, " +
                     COL_NOTE + " TEXT, " +
                     COL_CREATED_AT + " INTEGER NOT NULL, " +
-                    COL_EXT_ID + " TEXT)";
+                    COL_EXT_ID + " TEXT, " +
+                    COL_SYNC_UUID + " TEXT, " +
+                    COL_UPDATED_AT + " INTEGER NOT NULL DEFAULT 0, " +
+                    COL_DIRTY + " INTEGER NOT NULL DEFAULT 0)";
 
     /**
      * v1 的单列 date 索引。
@@ -72,6 +84,22 @@ public class DbHelper extends SQLiteOpenHelper {
     private static final String SQL_CREATE_INDEX_EXT_ID =
             "CREATE UNIQUE INDEX IF NOT EXISTS idx_bill_ext_id ON " + TABLE_BILL
                     + "(" + COL_EXT_ID + ") WHERE " + COL_EXT_ID + " IS NOT NULL";
+
+    /** sync_uuid 唯一索引：同步时按 UUID 定位本地行，必须唯一 */
+    private static final String SQL_CREATE_INDEX_SYNC_UUID =
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_bill_sync_uuid ON " + TABLE_BILL
+                    + "(" + COL_SYNC_UUID + ") WHERE " + COL_SYNC_UUID + " IS NOT NULL";
+
+    // ---------------- 删除墓碑 ----------------
+    /** 已删除但还没推给云端的账单 UUID：用于同步删除，防止云端旧数据把删掉的账单"复活" */
+    public static final String TABLE_TOMBSTONE = "bill_tombstone";
+    public static final String COL_TOMB_UUID = "uuid";
+    public static final String COL_TOMB_DELETED_AT = "deleted_at";
+
+    private static final String SQL_CREATE_TOMBSTONE =
+            "CREATE TABLE IF NOT EXISTS " + TABLE_TOMBSTONE + " (" +
+                    COL_TOMB_UUID + " TEXT PRIMARY KEY, " +
+                    COL_TOMB_DELETED_AT + " INTEGER NOT NULL)";
 
     private static DbHelper instance;
 
@@ -106,6 +134,8 @@ public class DbHelper extends SQLiteOpenHelper {
         // 只建复合索引：单列 date 索引已被它覆盖，不再单独建
         db.execSQL(SQL_CREATE_INDEX_DATE_TYPE);
         db.execSQL(SQL_CREATE_INDEX_EXT_ID);
+        db.execSQL(SQL_CREATE_INDEX_SYNC_UUID);
+        db.execSQL(SQL_CREATE_TOMBSTONE);
     }
 
     @Override
@@ -131,6 +161,62 @@ public class DbHelper extends SQLiteOpenHelper {
             // 复合索引的最左前缀就是 date，只按 date 过滤的查询照样能走它。
             // 留着只会白占空间并拖慢每次写入。
             db.execSQL(SQL_DROP_LEGACY_INDEX);
+        }
+        if (oldVersion < 6) {
+            // 云同步三列，逐列加并先判存在：老库可能由两条分支的不同 v5 升上来
+            if (!hasColumn(db, TABLE_BILL, COL_SYNC_UUID)) {
+                db.execSQL("ALTER TABLE " + TABLE_BILL + " ADD COLUMN " + COL_SYNC_UUID + " TEXT");
+            }
+            if (!hasColumn(db, TABLE_BILL, COL_UPDATED_AT)) {
+                db.execSQL("ALTER TABLE " + TABLE_BILL + " ADD COLUMN " + COL_UPDATED_AT
+                        + " INTEGER NOT NULL DEFAULT 0");
+            }
+            if (!hasColumn(db, TABLE_BILL, COL_DIRTY)) {
+                db.execSQL("ALTER TABLE " + TABLE_BILL + " ADD COLUMN " + COL_DIRTY
+                        + " INTEGER NOT NULL DEFAULT 0");
+            }
+            db.execSQL(SQL_CREATE_INDEX_SYNC_UUID);
+            // 老账单迁移前没有 UUID：空 UUID 推到服务端会被整行丢弃（服务端按 uuid 做唯一键），
+            // 必须给存量数据回填一个稳定 UUID 和合理的 updatedAt，否则历史账单永远上不了云。
+            android.database.Cursor c = db.rawQuery(
+                    "SELECT " + COL_ID + " FROM " + TABLE_BILL
+                            + " WHERE " + COL_SYNC_UUID + " IS NULL OR " + COL_SYNC_UUID + "=''", null);
+            try {
+                while (c.moveToNext()) {
+                    long id = c.getLong(0);
+                    android.content.ContentValues cv = new android.content.ContentValues();
+                    cv.put(COL_SYNC_UUID, java.util.UUID.randomUUID().toString());
+                    cv.put(COL_UPDATED_AT, System.currentTimeMillis());
+                    cv.put(COL_DIRTY, 1);
+                    db.update(TABLE_BILL, cv, COL_ID + "=?", new String[]{String.valueOf(id)});
+                }
+            } finally {
+                c.close();
+            }
+        }
+        if (oldVersion < 7) {
+            // 从 v6 升上来的设备：v6 迁移未回填（或回填时账单为空），这里再兜底一次
+            android.database.Cursor c = db.rawQuery(
+                    "SELECT " + COL_ID + " FROM " + TABLE_BILL
+                            + " WHERE " + COL_SYNC_UUID + " IS NULL OR " + COL_SYNC_UUID + "=''", null);
+            try {
+                while (c.moveToNext()) {
+                    long id = c.getLong(0);
+                    android.content.ContentValues cv = new android.content.ContentValues();
+                    cv.put(COL_SYNC_UUID, java.util.UUID.randomUUID().toString());
+                    cv.put(COL_UPDATED_AT, System.currentTimeMillis());
+                    cv.put(COL_DIRTY, 1);
+                    db.update(TABLE_BILL, cv, COL_ID + "=?", new String[]{String.valueOf(id)});
+                }
+            } finally {
+                c.close();
+            }
+            db.execSQL(SQL_CREATE_TOMBSTONE);
+        }
+        if (oldVersion < 8) {
+            // v7 已发过一版但那版没建墓碑表（表是后来补上的），这里补建。
+            // 用 IF NOT EXISTS，v8 全新安装走 onCreate 也不会重复建
+            db.execSQL(SQL_CREATE_TOMBSTONE);
         }
     }
 

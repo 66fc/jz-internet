@@ -17,6 +17,12 @@ public class Bill {
     public String note;
     public long createdAt;   // 毫秒时间戳
     public String extId;     // 外部交易单号（导入去重用），手记为空
+    // 云同步字段
+    public String syncUuid;  // 稳定 UUID，服务端按它做业务唯一键
+    public long updatedAt;   // 最后修改时间（毫秒）
+    public boolean dirty;    // true=本地改过未推云端
+    /** 云端标记为已删除：落库时要从本地删掉（不进 bill 表，只用于传递） */
+    public boolean remoteDeleted;
 
     public Bill() {
     }
@@ -28,6 +34,10 @@ public class Bill {
         this.date = date;
         this.note = note;
         this.createdAt = createdAt;
+        // 新账单立刻打脏标并带 UUID：下次同步时推上去
+        this.syncUuid = java.util.UUID.randomUUID().toString();
+        this.updatedAt = System.currentTimeMillis();
+        this.dirty = true;
     }
 
     public boolean isExpense() {

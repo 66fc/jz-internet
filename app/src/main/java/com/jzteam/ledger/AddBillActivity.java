@@ -30,6 +30,7 @@ import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.jzteam.ledger.db.Bill;
 import com.jzteam.ledger.db.BillDao;
 import com.jzteam.ledger.net.FxRateFetcher;
+import com.jzteam.ledger.sync.SyncManager;
 import com.jzteam.ledger.util.Category;
 import com.jzteam.ledger.util.DateUtil;
 import com.jzteam.ledger.util.FxRateStore;
@@ -584,6 +585,8 @@ public class AddBillActivity extends AppCompatActivity {
         }
 
         Toast.makeText(this, R.string.add_toast_saved, Toast.LENGTH_SHORT).show();
+        // 记完这一笔就把同步排上（1.5 秒防抖，连续记几笔只推一次）
+        SyncManager.get(this).requestSync();
         finish();
     }
 
@@ -594,6 +597,8 @@ public class AddBillActivity extends AppCompatActivity {
                 .setPositiveButton(R.string.delete_confirm_yes, (dialog, which) -> {
                     dao.delete(billId);
                     Toast.makeText(this, R.string.deleted, Toast.LENGTH_SHORT).show();
+                    // 删除记的是墓碑，同样要推给云端
+                    SyncManager.get(this).requestSync();
                     finish();
                 })
                 .show();
