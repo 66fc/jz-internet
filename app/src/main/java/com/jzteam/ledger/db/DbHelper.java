@@ -12,7 +12,7 @@ import androidx.annotation.Nullable;
 public class DbHelper extends SQLiteOpenHelper {
 
     private static final String DB_NAME = "xiaozhangben.db";
-    private static final int DB_VERSION = 1;
+    private static final int DB_VERSION = 2;
 
     public static final String TABLE_BILL = "bill";
     public static final String COL_ID = "id";
@@ -36,6 +36,11 @@ public class DbHelper extends SQLiteOpenHelper {
     private static final String SQL_CREATE_INDEX =
             "CREATE INDEX idx_bill_date ON " + TABLE_BILL + "(" + COL_DATE + ")";
 
+    /** 月+类型是最高频的查询条件（首页汇总、列表、统计都按它过滤），建复合索引 */
+    private static final String SQL_CREATE_INDEX_DATE_TYPE =
+            "CREATE INDEX IF NOT EXISTS idx_bill_date_type ON " + TABLE_BILL
+                    + "(" + COL_DATE + ", " + COL_TYPE + ")";
+
     private static DbHelper instance;
 
     public static synchronized DbHelper get(Context context) {
@@ -53,6 +58,7 @@ public class DbHelper extends SQLiteOpenHelper {
     public void onCreate(SQLiteDatabase db) {
         db.execSQL(SQL_CREATE_BILL);
         db.execSQL(SQL_CREATE_INDEX);
+        db.execSQL(SQL_CREATE_INDEX_DATE_TYPE);
     }
 
     @Override
@@ -61,6 +67,9 @@ public class DbHelper extends SQLiteOpenHelper {
         // 原实现是 DROP TABLE + onCreate：任何一次 DB_VERSION 提升都会把用户账单清空，
         // 到 v2 时就是线上事故。以后加字段/索引请在这里按 oldVersion 累加，例如：
         //   if (oldVersion < 2) db.execSQL("ALTER TABLE bill ADD COLUMN user TEXT");
-        // 目前只有 v1，没有需要迁移的步骤。
+        if (oldVersion < 2) {
+            // v2：补 (date,type) 复合索引，只建索引不动数据
+            db.execSQL(SQL_CREATE_INDEX_DATE_TYPE);
+        }
     }
 }

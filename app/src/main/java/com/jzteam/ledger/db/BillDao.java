@@ -8,7 +8,9 @@ import android.database.sqlite.SQLiteDatabase;
 import com.jzteam.ledger.util.DateUtil;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 账单数据访问对象：所有 SQL 都写在这里，界面层不出现 SQL 字符串。
@@ -53,33 +55,27 @@ public class BillDao {
 
     public Bill findById(long id) {
         SQLiteDatabase db = helper.getReadableDatabase();
-        Cursor c = db.query(DbHelper.TABLE_BILL, null,
+        // try-with-resources：查询中途抛异常时 Cursor 也会被关掉
+        try (Cursor c = db.query(DbHelper.TABLE_BILL, null,
                 DbHelper.COL_ID + "=?", new String[]{String.valueOf(id)},
-                null, null, null);
-        Bill bill = null;
-        if (c != null) {
-            if (c.moveToFirst()) {
-                bill = read(c);
-            }
-            c.close();
+                null, null, null)) {
+            return c.moveToFirst() ? read(c) : null;
         }
-        return bill;
     }
 
     /** 查某月某类型的所有账单，按日期倒序、同一天按创建时间倒序 */
     public List<Bill> queryByMonth(String ym, int type) {
         SQLiteDatabase db = helper.getReadableDatabase();
-        Cursor c = db.query(DbHelper.TABLE_BILL, null,
-                DbHelper.COL_DATE + " LIKE ? AND " + DbHelper.COL_TYPE + "=?",
-                new String[]{ym + "%", String.valueOf(type)},
-                null, null,
-                DbHelper.COL_DATE + " DESC, " + DbHelper.COL_CREATED_AT + " DESC");
+        String[] range = monthRange(ym);
         List<Bill> list = new ArrayList<>();
-        if (c != null) {
+        try (Cursor c = db.query(DbHelper.TABLE_BILL, null,
+                DbHelper.COL_DATE + ">=? AND " + DbHelper.COL_DATE + "<? AND " + DbHelper.COL_TYPE + "=?",
+                new String[]{range[0], range[1], String.valueOf(type)},
+                null, null,
+                DbHelper.COL_DATE + " DESC, " + DbHelper.COL_CREATED_AT + " DESC")) {
             while (c.moveToNext()) {
                 list.add(read(c));
             }
-            c.close();
         }
         return list;
     }
@@ -87,47 +83,69 @@ public class BillDao {
     /** 某月某类型总额（分） */
     public long sumByMonth(String ym, int type) {
         SQLiteDatabase db = helper.getReadableDatabase();
-        Cursor c = db.rawQuery(
+        String[] range = monthRange(ym);
+        try (Cursor c = db.rawQuery(
                 "SELECT IFNULL(SUM(" + DbHelper.COL_AMOUNT + "),0) FROM " + DbHelper.TABLE_BILL +
-                        " WHERE " + DbHelper.COL_DATE + " LIKE ? AND " + DbHelper.COL_TYPE + "=?",
-                new String[]{ym + "%", String.valueOf(type)});
-        long sum = 0;
-        if (c != null) {
-            if (c.moveToFirst()) {
-                sum = c.getLong(0);
-            }
-            c.close();
+                        " WHERE " + DbHelper.COL_DATE + ">=? AND " + DbHelper.COL_DATE + "<? AND "
+                        + DbHelper.COL_TYPE + "=?",
+                new String[]{range[0], range[1], String.valueOf(type)})) {
+            return c.moveToFirst() ? c.getLong(0) : 0L;
         }
-        return sum;
     }
 
     /** 某月某类型按分类汇总，金额大的在前 */
     public List<CategorySum> sumByCategory(String ym, int type) {
         SQLiteDatabase db = helper.getReadableDatabase();
-        Cursor c = db.rawQuery(
+        String[] range = monthRange(ym);
+        List<CategorySum> list = new ArrayList<>();
+        try (Cursor c = db.rawQuery(
                 "SELECT " + DbHelper.COL_CATEGORY + ", SUM(" + DbHelper.COL_AMOUNT + ") AS total" +
                         " FROM " + DbHelper.TABLE_BILL +
-                        " WHERE " + DbHelper.COL_DATE + " LIKE ? AND " + DbHelper.COL_TYPE + "=?" +
+                        " WHERE " + DbHelper.COL_DATE + ">=? AND " + DbHelper.COL_DATE + "<? AND "
+                        + DbHelper.COL_TYPE + "=?" +
                         " GROUP BY " + DbHelper.COL_CATEGORY + " ORDER BY total DESC",
-                new String[]{ym + "%", String.valueOf(type)});
-        List<CategorySum> list = new ArrayList<>();
-        if (c != null) {
+                new String[]{range[0], range[1], String.valueOf(type)})) {
             while (c.moveToNext()) {
                 list.add(new CategorySum(c.getString(0), c.getLong(1)));
             }
-            c.close();
         }
         return list;
     }
 
     /** 最近 count 个月的总额，按时间升序返回（图表横轴从左到右） */
     public List<MonthPoint> lastMonths(String endYm, int count, int type) {
+        // 原来循环调 count 次 sumByMonth（6 次独立聚合）；改成一条 GROUP BY 查回来再补零
+        String startYm = DateUtil.shiftMonth(endYm, -(count - 1));
+        String start = startYm + "-01";
+        String end = DateUtil.shiftMonth(endYm, 1) + "-01";
+        Map<String, Long> sums = new HashMap<>();
+        SQLiteDatabase db = helper.getReadableDatabase();
+        try (Cursor c = db.rawQuery(
+                "SELECT substr(" + DbHelper.COL_DATE + ",1,7) AS ym, SUM(" + DbHelper.COL_AMOUNT + ")" +
+                        " FROM " + DbHelper.TABLE_BILL +
+                        " WHERE " + DbHelper.COL_DATE + ">=? AND " + DbHelper.COL_DATE + "<? AND "
+                        + DbHelper.COL_TYPE + "=?" +
+                        " GROUP BY ym ORDER BY ym ASC",
+                new String[]{start, end, String.valueOf(type)})) {
+            while (c.moveToNext()) {
+                sums.put(c.getString(0), c.getLong(1));
+            }
+        }
         List<MonthPoint> points = new ArrayList<>();
         for (int i = count - 1; i >= 0; i--) {
             String ym = DateUtil.shiftMonth(endYm, -i);
-            points.add(new MonthPoint(ym, sumByMonth(ym, type)));
+            Long amount = sums.get(ym);
+            points.add(new MonthPoint(ym, amount == null ? 0L : amount));
         }
         return points;
+    }
+
+    /**
+     * 某月的日期区间 [start, endExclusive)。
+     * 用区间比较替代 LIKE 'yyyy-MM%'：LIKE 前缀通配用不上索引，区间可以走 (date,type) 复合索引。
+     */
+    private static String[] monthRange(String ym) {
+        return new String[]{ym + "-01", DateUtil.shiftMonth(ym, 1) + "-01"};
     }
 
     private Bill read(Cursor c) {
