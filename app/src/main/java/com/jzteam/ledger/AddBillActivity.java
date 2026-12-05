@@ -360,11 +360,17 @@ public class AddBillActivity extends AppCompatActivity {
         }
 
         Bill bill = new Bill(type, categories[position], fen, date, note, System.currentTimeMillis());
+        long rowId;
         if (billId > 0) {
             bill.id = billId;
-            dao.update(bill);
+            rowId = dao.update(bill);
         } else {
-            dao.insert(bill);
+            rowId = dao.insert(bill);
+        }
+        if (rowId <= 0) {
+            // insert 返回 -1、update 返回 0 都表示没写进库，不能提示"已保存"
+            Toast.makeText(this, R.string.add_toast_save_failed, Toast.LENGTH_SHORT).show();
+            return;
         }
 
         // 只有用户真的拖动过才写回预算：滑块默认值不能覆盖该月已设的预算

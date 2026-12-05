@@ -35,6 +35,7 @@
     <string name="add_budget">本月预算</string>
     <string name="add_save">保存</string>
     <string name="add_toast_saved">已保存</string>
+    <string name="add_toast_save_failed">保存失败，请重试</string>
     <string name="add_error_amount">请输入大于 0 的金额</string>
 
     <!-- 统计 -->
