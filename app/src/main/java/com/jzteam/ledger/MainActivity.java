@@ -36,6 +36,7 @@ import com.jzteam.ledger.db.Bill;
 import com.jzteam.ledger.db.BillDao;
 import com.jzteam.ledger.fragment.BillListFragment;
 import com.jzteam.ledger.fragment.StatsFragment;
+import com.jzteam.ledger.reminder.ReminderScheduler;
 import com.jzteam.ledger.util.BillImporter;
 import com.jzteam.ledger.util.Category;
 import com.jzteam.ledger.util.CsvExporter;
@@ -88,6 +89,7 @@ public class MainActivity extends AppCompatActivity {
     private TextView tvProfileBalance;
     private TextView tvProfileCategoryCount;
     private TextView tvProfileNotifyState;
+    private TextView tvProfileReminderState;
 
     private BillDao dao;
     private Prefs prefs;
@@ -100,6 +102,8 @@ public class MainActivity extends AppCompatActivity {
 
         prefs = new Prefs(this);
         Category.refresh(this);
+        // 开机/升级后闹钟会丢，进应用时按 Prefs 恢复一次（幂等）
+        ReminderScheduler.applyFromPrefs(this);
         // 外观：用户手动设过就按设置，没设过跟随系统
         boolean night = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
                 == Configuration.UI_MODE_NIGHT_YES;
@@ -151,6 +155,7 @@ public class MainActivity extends AppCompatActivity {
         tvProfileBalance = profilePage.findViewById(R.id.tv_profile_balance);
         tvProfileCategoryCount = profilePage.findViewById(R.id.tv_profile_category_count);
         tvProfileNotifyState = profilePage.findViewById(R.id.tv_profile_notify_state);
+        tvProfileReminderState = profilePage.findViewById(R.id.tv_profile_reminder_state);
 
         viewPager.setAdapter(new HomePagerAdapter(this));
         new TabLayoutMediator(tabLayout, viewPager, (tab, position) ->
@@ -164,7 +169,9 @@ public class MainActivity extends AppCompatActivity {
         profilePage.findViewById(R.id.row_profile_logout)
                 .setOnClickListener(v -> confirmLogout());
         profilePage.findViewById(R.id.row_profile_export)
-                .setOnClickListener(v -> exportCsv());
+                .setOnClickListener(v -> showExportSheet());
+        profilePage.findViewById(R.id.row_profile_reminder)
+                .setOnClickListener(v -> showReminderSheet());
         profilePage.findViewById(R.id.row_profile_import)
                 .setOnClickListener(v -> importCsv());
         profilePage.findViewById(R.id.row_profile_notify)
@@ -256,6 +263,9 @@ public class MainActivity extends AppCompatActivity {
 
         tvProfileNotifyState.setText(isNotificationListenerEnabled()
                 ? R.string.profile_notify_on : R.string.profile_notify_off);
+        tvProfileReminderState.setText(prefs.isReminderEnabled()
+                ? getString(R.string.reminder_on, timeText(prefs.getReminderHour(), prefs.getReminderMinute()))
+                : getString(R.string.profile_notify_off));
     }
 
     private void confirmLogout() {
@@ -267,6 +277,91 @@ public class MainActivity extends AppCompatActivity {
                     startActivity(intent);
                     finish();
                 });
+    }
+
+    private String timeText(int hour, int minute) {
+        return String.format(java.util.Locale.CHINA, "%02d:%02d", hour, minute);
+    }
+
+    /** 导出弹层：保存到文件 或 直接分享 */
+    private void showExportSheet() {
+        showInfoSheet(getString(R.string.export_sheet_title, currentMonth),
+                getString(R.string.export_sheet_desc),
+                R.string.export_share, this::shareCsv,
+                R.string.export_save, this::exportCsv);
+    }
+
+    /** 分享：写缓存文件 → 系统分享面板（FileProvider，不申请存储权限） */
+    private void shareCsv() {
+        final String ym = currentMonth;
+        new Thread(() -> {
+            try {
+                java.io.File file = com.jzteam.ledger.export.CsvExporter.export(MainActivity.this, ym);
+                runOnUiThread(() -> {
+                    if (file == null) {
+                        Toast.makeText(this, R.string.export_share_empty, Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    com.jzteam.ledger.export.CsvExporter.share(MainActivity.this, ym, file);
+                });
+            } catch (Exception e) {
+                runOnUiThread(() -> Toast.makeText(this, R.string.export_share_failed,
+                        Toast.LENGTH_SHORT).show());
+            }
+        }).start();
+    }
+
+    /** 每日提醒：开关 + 时间（半小时步进），保存即排闹钟 */
+    private void showReminderSheet() {
+        BottomSheetDialog dialog = new BottomSheetDialog(this);
+        View view = getLayoutInflater().inflate(R.layout.sheet_reminder, null);
+        dialog.setContentView(view);
+        makeSheetTransparent(view);
+
+        final boolean[] enabled = {prefs.isReminderEnabled()};
+        final int[] time = {prefs.getReminderHour(), prefs.getReminderMinute()};
+
+        SwitchMaterial sw = view.findViewById(R.id.sw_reminder);
+        TextView tvTime = view.findViewById(R.id.tv_reminder_time);
+        Runnable render = () -> {
+            sw.setChecked(enabled[0]);
+            tvTime.setText(timeText(time[0], time[1]));
+            tvTime.setAlpha(enabled[0] ? 1f : 0.35f);
+        };
+
+        sw.setOnCheckedChangeListener((b, checked) -> {
+            enabled[0] = checked;
+            render.run();
+        });
+        view.findViewById(R.id.btn_reminder_minus).setOnClickListener(v -> {
+            shiftTime(time, -30);
+            render.run();
+        });
+        view.findViewById(R.id.btn_reminder_plus).setOnClickListener(v -> {
+            shiftTime(time, 30);
+            render.run();
+        });
+        view.findViewById(R.id.btn_reminder_cancel).setOnClickListener(v -> dialog.dismiss());
+        view.findViewById(R.id.btn_reminder_save).setOnClickListener(v -> {
+            dialog.dismiss();
+            if (enabled[0]) {
+                boolean exact = ReminderScheduler.setReminder(this, time[0], time[1]);
+                Toast.makeText(this, exact ? R.string.reminder_saved : R.string.reminder_no_exact,
+                        Toast.LENGTH_LONG).show();
+            } else {
+                ReminderScheduler.disable(this);
+                Toast.makeText(this, R.string.reminder_saved, Toast.LENGTH_SHORT).show();
+            }
+            bindProfile();
+        });
+        render.run();
+        dialog.show();
+    }
+
+    private void shiftTime(int[] time, int deltaMinutes) {
+        int total = (time[0] * 60 + time[1] + deltaMinutes + 24 * 60) % (24 * 60);
+        time[0] = total / 60;
+        time[1] = total % 60;
     }
 
     /** 导出：走系统文件选择器，不需要存储权限，用户自己决定存哪 */
@@ -397,12 +492,18 @@ public class MainActivity extends AppCompatActivity {
     /** 通用信息弹层：一个或两个按钮 */
     private void showInfoSheet(int titleRes, String body, int secondaryRes, int primaryRes,
                               Runnable onPrimary) {
+        showInfoSheet(getString(titleRes), body, secondaryRes, null, primaryRes, onPrimary);
+    }
+
+    /** 额外支持次按钮自己的动作（导出：保存 / 分享） */
+    private void showInfoSheet(String title, String body, int secondaryRes, Runnable onSecondary,
+                               int primaryRes, Runnable onPrimary) {
         BottomSheetDialog dialog = new BottomSheetDialog(this);
         View view = getLayoutInflater().inflate(R.layout.sheet_info, null);
         dialog.setContentView(view);
         makeSheetTransparent(view);
 
-        ((TextView) view.findViewById(R.id.tv_sheet_title)).setText(titleRes);
+        ((TextView) view.findViewById(R.id.tv_sheet_title)).setText(title);
         ((TextView) view.findViewById(R.id.tv_sheet_body)).setText(body);
 
         TextView secondary = view.findViewById(R.id.btn_sheet_secondary);
@@ -410,7 +511,12 @@ public class MainActivity extends AppCompatActivity {
             secondary.setVisibility(View.GONE);
         } else {
             secondary.setText(secondaryRes);
-            secondary.setOnClickListener(v -> dialog.dismiss());
+            secondary.setOnClickListener(v -> {
+                dialog.dismiss();
+                if (onSecondary != null) {
+                    onSecondary.run();
+                }
+            });
         }
 
         TextView primary = view.findViewById(R.id.btn_sheet_primary);

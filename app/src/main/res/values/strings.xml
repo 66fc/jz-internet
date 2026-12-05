@@ -147,6 +147,23 @@
     <string name="profile_notify">自动记账提醒</string>
     <string name="profile_notify_on">已开启</string>
     <string name="profile_notify_off">未开启</string>
+
+    <!-- 每日提醒 / 导出分享 -->
+    <string name="profile_reminder">每日提醒</string>
+    <string name="reminder_on">已开启 · %1$s</string>
+    <string name="reminder_sheet_title">每日提醒</string>
+    <string name="reminder_sheet_desc">每天到点提醒「今天还没记账」。提醒只在本机排闹钟，不联网、不上传。</string>
+    <string name="reminder_switch">开启提醒</string>
+    <string name="reminder_saved">提醒已更新</string>
+    <string name="reminder_no_exact">已设置，但系统未授予精确闹钟权限，触发时间可能延迟几分钟</string>
+    <string name="reminder_minus">− 30 分钟</string>
+    <string name="reminder_plus">+ 30 分钟</string>
+    <string name="export_sheet_title">导出 %1$s 账单</string>
+    <string name="export_sheet_desc">CSV 带 UTF-8 BOM，Excel 直接打开中文不乱码；分享会调用系统分享面板。</string>
+    <string name="export_save">保存到手机</string>
+    <string name="export_share">分享给他人</string>
+    <string name="export_share_empty">本月还没有账单可导出</string>
+    <string name="export_share_failed">导出失败，请重试</string>
     <string name="notify_service_label">小账本 · 支付提醒</string>
     <string name="notify_dialog_title">自动记账提醒</string>
     <string name="notify_dialog_desc">开启后，小账本只读取微信、支付宝的支付通知，提取金额后弹一条「记一笔」提醒。\n\n· 只读通知标题与正文，不读其它内容\n· 结果不写盘、不上传，你确认后才成为账单\n· 需在系统设置里授权「通知使用权」，可随时关闭</string>
