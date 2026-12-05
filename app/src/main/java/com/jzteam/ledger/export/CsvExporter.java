@@ -65,9 +65,8 @@ public final class CsvExporter {
         }
 
         File file = new File(dir, "bills-" + ym + ".csv");
-        // 手写 BOM：OutputstreamWriter 不会自动加
+        // BOM 已由 buildCsv 统一写入，这里不要再手写一遍（会变成双 BOM）
         try (FileOutputStream fos = new FileOutputStream(file)) {
-            fos.write(new byte[]{(byte) 0xEF, (byte) 0xBB, (byte) 0xBF});
             fos.write(csv.getBytes(StandardCharsets.UTF_8));
             fos.flush();
         }
@@ -84,8 +83,22 @@ public final class CsvExporter {
             int byDate = b.date.compareTo(a.date);
             return byDate != 0 ? byDate : Long.compare(b.createdAt, a.createdAt);
         });
+        return buildCsv(context, bills);
+    }
 
+    /**
+     * 把给定账单拼成 CSV 文本（带 BOM）。
+     * <p>
+     * 「导出全部」也走这里，和按月导出共用同一套表头、金额格式化与 CSV 注入防护，
+     * 不再各写一份——之前 {@code util.CsvExporter} 那份没有注入防护且金额走浮点，
+     * 导致同一个 App 两条导出路径安全水位不一致。
+     *
+     * @param bills 调用方自己查好的账单；耗时操作，调用方必须放在子线程
+     */
+    public static String buildCsv(Context context, List<Bill> bills) {
         StringBuilder sb = new StringBuilder();
+        // BOM：Excel 靠它识别 UTF-8，否则中文乱码
+        sb.append('\uFEFF');
         sb.append(context.getString(R.string.csv_header)).append('\n');
         for (Bill bill : bills) {
             sb.append(escape(bill.date)).append(',')

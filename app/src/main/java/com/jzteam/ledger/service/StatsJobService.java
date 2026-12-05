@@ -29,7 +29,8 @@ public class StatsJobService extends JobService {
                 // 1 号凌晨跑，统计刚结束的上个月
                 String ym = DateUtil.shiftMonth(DateUtil.currentMonth(), -1);
                 MonthStats stats = StatsCalculator.computeAndSave(getApplicationContext(), ym);
-                Log.i(TAG, "每月自动统计完成 " + stats.ym + " 支出=" + stats.expense);
+                // 只记月份，不记金额：logcat 里任何应用都能读
+                Log.i(TAG, "每月自动统计完成 " + stats.ym + "（金额不落日志）");
             } catch (Exception e) {
                 Log.e(TAG, "每月自动统计失败", e);
             } finally {

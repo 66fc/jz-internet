@@ -38,6 +38,7 @@ import com.jzteam.ledger.R;
 import com.jzteam.ledger.db.Bill;
 import com.jzteam.ledger.db.BillDao;
 import com.jzteam.ledger.util.Category;
+import com.jzteam.ledger.util.DateFormat;
 import com.jzteam.ledger.util.DateUtil;
 import com.jzteam.ledger.util.MoneyUtil;
 import com.jzteam.ledger.util.Prefs;
@@ -196,9 +197,9 @@ public class StatsFragment extends Fragment {
         boolean isExp = statsType == Bill.TYPE_EXPENSE;
         btnDimExpense.setBackgroundResource(isExp ? R.drawable.bg_pill_selected : 0);
         btnDimIncome.setBackgroundResource(isExp ? 0 : R.drawable.bg_pill_selected);
-        btnDimExpense.setTextColor(requireContext().getColor(
+        btnDimExpense.setTextColor(ContextCompat.getColor(requireContext(), 
                 isExp ? R.color.brand_primary : R.color.text_sub));
-        btnDimIncome.setTextColor(requireContext().getColor(
+        btnDimIncome.setTextColor(ContextCompat.getColor(requireContext(), 
                 isExp ? R.color.text_sub : R.color.income_green));
     }
 
@@ -209,7 +210,9 @@ public class StatsFragment extends Fragment {
         String ym = (getActivity() instanceof MainActivity)
                 ? ((MainActivity) getActivity()).getCurrentMonth()
                 : DateUtil.currentMonth();
-        tvSubtitle.setText(DateUtil.displayMonth(ym) + " · " + getString(R.string.stats_header_title));
+        tvSubtitle.setText(getString(R.string.stats_subtitle,
+                DateFormat.month(requireContext(), ym),
+                getString(R.string.stats_header_title)));
         setupBudget(ym);
         setupPieAndLegend(ym);
         setupRank(ym);
@@ -222,19 +225,19 @@ public class StatsFragment extends Fragment {
 
         if (budget <= 0) {
             tvBudgetInfo.setText(R.string.stats_budget_empty);
-            tvBudgetPctBadge.setText("设置");
-            tvBudgetPctBadge.setTextColor(requireContext().getColor(R.color.brand_primary));
+            tvBudgetPctBadge.setText(R.string.profile_section_settings);
+            tvBudgetPctBadge.setTextColor(ContextCompat.getColor(requireContext(), R.color.brand_primary));
             return;
         }
 
         long remain = budget - spent;
         boolean over = remain < 0;
         int pct = (int) Math.min(999L, spent * 100L / budget);
-        tvBudgetInfo.setText((over ? "超支 " : "剩余 ")
-                + MoneyUtil.format(Math.abs(remain))
-                + " / " + MoneyUtil.format(budget));
-        tvBudgetPctBadge.setText(pct + "%");
-        tvBudgetPctBadge.setTextColor(requireContext().getColor(
+        tvBudgetInfo.setText(getString(over ? R.string.budget_info_over : R.string.budget_info_left,
+                MoneyUtil.format(Math.abs(remain)),
+                MoneyUtil.format(budget)));
+        tvBudgetPctBadge.setText(getString(R.string.percent_value, pct));
+        tvBudgetPctBadge.setTextColor(ContextCompat.getColor(requireContext(), 
                 over ? R.color.expense_red : R.color.brand_primary));
     }
 
@@ -247,12 +250,12 @@ public class StatsFragment extends Fragment {
         if (sums.isEmpty()) {
             pieChart.clear();
             pieChart.setNoDataText(emptyMsg);
-            pieChart.setNoDataTextColor(requireContext().getColor(R.color.text_sub));
+            pieChart.setNoDataTextColor(ContextCompat.getColor(requireContext(), R.color.text_sub));
             pieChart.invalidate();
 
             TextView tv = new TextView(requireContext());
             tv.setText(emptyMsg);
-            tv.setTextColor(requireContext().getColor(R.color.text_sub));
+            tv.setTextColor(ContextCompat.getColor(requireContext(), R.color.text_sub));
             tv.setTextSize(12.5f);
             legendContainer.addView(tv);
             return;
@@ -278,11 +281,11 @@ public class StatsFragment extends Fragment {
         pieChart.setDrawEntryLabels(false);
         pieChart.setHoleRadius(68f);
         pieChart.setTransparentCircleRadius(0f);
-        pieChart.setHoleColor(requireContext().getColor(R.color.card_white));
+        pieChart.setHoleColor(ContextCompat.getColor(requireContext(), R.color.card_white));
         pieChart.setCenterText((statsType == Bill.TYPE_EXPENSE ? "总支出\n" : "总收入\n")
                 + MoneyUtil.format(total));
         pieChart.setCenterTextSize(12f);
-        pieChart.setCenterTextColor(requireContext().getColor(R.color.text_main));
+        pieChart.setCenterTextColor(ContextCompat.getColor(requireContext(), R.color.text_main));
         pieChart.animateY(500);
         pieChart.invalidate();
 
@@ -302,7 +305,7 @@ public class StatsFragment extends Fragment {
 
             int percent = total == 0 ? 0 : (int) Math.round(sum.amount * 100.0 / total);
             tvName.setText(sum.category);
-            tvPct.setText(percent + "%");
+            tvPct.setText(getString(R.string.percent_value, percent));
             legendContainer.addView(row);
         }
     }
@@ -314,7 +317,7 @@ public class StatsFragment extends Fragment {
             TextView empty = new TextView(requireContext());
             empty.setText(statsType == Bill.TYPE_EXPENSE
                     ? R.string.stats_empty_expense : R.string.stats_empty_income);
-            empty.setTextColor(requireContext().getColor(R.color.text_sub));
+            empty.setTextColor(ContextCompat.getColor(requireContext(), R.color.text_sub));
             empty.setTextSize(12.5f);
             rankContainer.addView(empty);
             return;
@@ -339,7 +342,8 @@ public class StatsFragment extends Fragment {
             ivIcon.setImageResource(Category.iconOf(statsType, sum.category));
             ivIcon.setColorFilter(catColor);
             tvName.setText(sum.category);
-            tvValue.setText(MoneyUtil.format(sum.amount) + " · " + percent + "%");
+            tvValue.setText(getString(R.string.amount_with_percent,
+                    MoneyUtil.format(sum.amount), percent));
             pb.setProgress(Math.max(2, percent));
             pb.setProgressTintList(ColorStateList.valueOf(catColor));
             rankContainer.addView(row);
@@ -348,18 +352,18 @@ public class StatsFragment extends Fragment {
 
     private void setupBar(String ym) {
         List<BillDao.MonthPoint> points = dao.lastMonths(ym, 6, statsType);
-        int baseColor = requireContext().getColor(
+        int baseColor = ContextCompat.getColor(requireContext(), 
                 statsType == Bill.TYPE_EXPENSE ? R.color.brand_primary : R.color.income_green);
         int mutedColor = (baseColor & 0x00FFFFFF) | 0x59000000;
-        int subColor = requireContext().getColor(R.color.text_sub);
-        int gridColor = requireContext().getColor(R.color.divider);
+        int subColor = ContextCompat.getColor(requireContext(), R.color.text_sub);
+        int gridColor = ContextCompat.getColor(requireContext(), R.color.divider);
 
         List<BarEntry> entries = new ArrayList<>();
         List<Integer> barColors = new ArrayList<>();
         final String[] labels = new String[points.size()];
         for (int i = 0; i < points.size(); i++) {
             entries.add(new BarEntry(i, points.get(i).amount / 100f));
-            labels[i] = DateUtil.shortMonth(points.get(i).ym);
+            labels[i] = DateFormat.shortMonth(requireContext(), points.get(i).ym);
             barColors.add(i == points.size() - 1 ? baseColor : mutedColor);
         }
 

@@ -1,6 +1,7 @@
 package com.jzteam.ledger.util;
 
 import com.jzteam.ledger.R;
+import com.jzteam.ledger.db.Bill;
 
 /**
  * 分类常量：名称、矢量图标、颜色一一对应，颜色从固定色板取，不做随机。
@@ -60,40 +61,40 @@ public class Category {
     private Category() {
     }
 
-    private static final java.util.List<String> CUSTOM_EXPENSE = new java.util.ArrayList<>();
-    private static final java.util.List<String> CUSTOM_INCOME = new java.util.ArrayList<>();
+    /**
+     * 自定义分类的不可变快照。
+     * <p>
+     * 原来是两个可变的 static List，{@code refresh()} 直接 clear + addAll，
+     * 后台统计线程与 UI 线程同时读写会撞上「清空到一半被读」的竞态
+     * （读到残缺的分类数组，图标/颜色回落成「其他」）。
+     * <p>
+     * 改成「构造新快照 → 整体替换引用」：读线程拿到的引用要么是旧的完整快照，
+     * 要么是新的完整快照，不存在中间态。配合 volatile 保证可见性。
+     */
+    private static volatile java.util.List<String> customExpense = java.util.Collections.emptyList();
+    private static volatile java.util.List<String> customIncome = java.util.Collections.emptyList();
 
-    /** 从本地设置读取自定义分类，界面层在 onCreate 时调用一次即可 */
-    public static void refresh(android.content.Context context) {
+    /** 内置+自定义的合并结果缓存：namesOf/iconOf/colorOf 每行都要调，缓存后不再每次拼数组 */
+    private static volatile String[] mergedExpense = EXPENSE_NAMES.clone();
+    private static volatile String[] mergedIncome = INCOME_NAMES.clone();
+
+    /** 从本地设置读取自定义分类，界面层在 onCreate / 分类有改动时调用 */
+    public static synchronized void refresh(android.content.Context context) {
         Prefs prefs = new Prefs(context);
-        CUSTOM_EXPENSE.clear();
-        CUSTOM_EXPENSE.addAll(prefs.getCustomCategories(0));
-        CUSTOM_INCOME.clear();
-        CUSTOM_INCOME.addAll(prefs.getCustomCategories(1));
+        java.util.List<String> expense = java.util.Collections.unmodifiableList(
+                new java.util.ArrayList<>(prefs.getCustomCategories(Bill.TYPE_EXPENSE)));
+        java.util.List<String> income = java.util.Collections.unmodifiableList(
+                new java.util.ArrayList<>(prefs.getCustomCategories(Bill.TYPE_INCOME)));
+        // 先备好合并结果再换引用，避免「快照换了但合并数组还没重建」的窗口
+        String[] mergedExp = merge(EXPENSE_NAMES, expense);
+        String[] mergedInc = merge(INCOME_NAMES, income);
+        customExpense = expense;
+        customIncome = income;
+        mergedExpense = mergedExp;
+        mergedIncome = mergedInc;
     }
 
-    public static java.util.List<String> customOf(int type) {
-        return new java.util.ArrayList<>(type == 0 ? CUSTOM_EXPENSE : CUSTOM_INCOME);
-    }
-
-    /** 内置分类数量，用于判断某条是否可编辑 */
-    public static int builtInCount(int type) {
-        return (type == 0 ? EXPENSE_NAMES : INCOME_NAMES).length;
-    }
-
-    public static boolean isBuiltIn(int type, String name) {
-        for (String s : (type == 0 ? EXPENSE_NAMES : INCOME_NAMES)) {
-            if (s.equals(name)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /** 内置 + 自定义，顺序固定：先内置后自定义 */
-    public static String[] namesOf(int type) {
-        String[] base = type == 0 ? EXPENSE_NAMES : INCOME_NAMES;
-        java.util.List<String> custom = type == 0 ? CUSTOM_EXPENSE : CUSTOM_INCOME;
+    private static String[] merge(String[] base, java.util.List<String> custom) {
         if (custom.isEmpty()) {
             return base.clone();
         }
@@ -105,9 +106,39 @@ public class Category {
         return out;
     }
 
+    public static java.util.List<String> customOf(int type) {
+        // 返回可变副本：调用方（分类管理页）会直接改这个列表
+        return new java.util.ArrayList<>(type == Bill.TYPE_EXPENSE ? customExpense : customIncome);
+    }
+
+    /** 内置分类数量，用于判断某条是否可编辑 */
+    public static int builtInCount(int type) {
+        return (type == Bill.TYPE_EXPENSE ? EXPENSE_NAMES : INCOME_NAMES).length;
+    }
+
+    public static boolean isBuiltIn(int type, String name) {
+        for (String s : (type == Bill.TYPE_EXPENSE ? EXPENSE_NAMES : INCOME_NAMES)) {
+            if (s.equals(name)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * 内置 + 自定义，顺序固定：先内置后自定义。
+     * <p>
+     * 返回的是缓存数组的克隆：调用方可能持有并修改它，不能把缓存本体给出去。
+     * 之所以还要克隆，是因为合并结果只在 refresh 时变一次，
+     * 相比原来「每次调用都重新拼一个数组」已经省掉了绝大部分分配。
+     */
+    public static String[] namesOf(int type) {
+        return (type == Bill.TYPE_EXPENSE ? mergedExpense : mergedIncome).clone();
+    }
+
     public static String emojiOf(int type, String category) {
-        String[] names = namesOf(type);
-        String[] emojis = type == 0 ? EXPENSE_EMOJI : INCOME_EMOJI;
+        String[] names = type == Bill.TYPE_EXPENSE ? mergedExpense : mergedIncome;
+        String[] emojis = type == Bill.TYPE_EXPENSE ? EXPENSE_EMOJI : INCOME_EMOJI;
         for (int i = 0; i < names.length && i < emojis.length; i++) {
             if (names[i].equals(category)) {
                 return emojis[i];
@@ -118,8 +149,8 @@ public class Category {
 
     /** 分类图标（矢量），找不到就回落到「其他」 */
     public static int iconOf(int type, String category) {
-        String[] names = namesOf(type);
-        int[] icons = type == 0 ? EXPENSE_ICONS : INCOME_ICONS;
+        String[] names = type == Bill.TYPE_EXPENSE ? mergedExpense : mergedIncome;
+        int[] icons = type == Bill.TYPE_EXPENSE ? EXPENSE_ICONS : INCOME_ICONS;
         for (int i = 0; i < names.length && i < icons.length; i++) {
             if (names[i].equals(category)) {
                 return icons[i];
@@ -135,18 +166,20 @@ public class Category {
     }
 
     public static int colorOf(int type, String category) {
-        String[] names = namesOf(type);
+        String[] names = type == Bill.TYPE_EXPENSE ? mergedExpense : mergedIncome;
         for (int i = 0; i < names.length; i++) {
             if (names[i].equals(category)) {
                 return COLORS[i % COLORS.length];
             }
         }
-        // 未知分类（含自定义）用名字散列固定到色板上，避免全挤成灰色
-        return COLORS[Math.abs(category.hashCode()) % COLORS.length];
+        // 未知分类（含自定义）用名字散列固定到色板上，避免全挤成灰色。
+        // 不能用 Math.abs：Math.abs(Integer.MIN_VALUE) 仍是负数，取模会得到负下标直接崩。
+        // & 0x7FFFFFFF 才是安全的「取绝对值」写法。
+        return COLORS[(category.hashCode() & 0x7FFFFFFF) % COLORS.length];
     }
 
     public static int indexOf(int type, String category) {
-        String[] names = namesOf(type);
+        String[] names = type == Bill.TYPE_EXPENSE ? mergedExpense : mergedIncome;
         for (int i = 0; i < names.length; i++) {
             if (names[i].equals(category)) {
                 return i;

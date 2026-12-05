@@ -53,23 +53,10 @@ public class DateUtil {
         return MONTH.get().format(c.getTime());
     }
 
-    /** 2026-12 -> 2026年12月 */
-    public static String displayMonth(String ym) {
-        return parseYear(ym) + "年" + parseMonth(ym) + "月";
-    }
-
-    /** 2026-12-05 -> 12月05日 */
-    public static String displayDay(String day) {
-        if (day == null || day.length() < 10) {
-            return day == null ? "" : day;
-        }
-        return day.substring(5, 7) + "月" + day.substring(8, 10) + "日";
-    }
-
-    /** 2026-12 -> 12月（图表横轴用） */
-    public static String shortMonth(String ym) {
-        return parseMonth(ym) + "月";
-    }
+    /**
+     * 展示用的格式化挪到了 {@link DateFormat}（要读 strings.xml，得有 Context）。
+     * 这里只保留纯逻辑，保证本类不依赖 Android、能直接跑 JUnit。
+     */
 
     public static int parseYear(String ym) {
         try {

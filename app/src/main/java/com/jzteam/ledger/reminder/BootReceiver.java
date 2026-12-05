@@ -43,9 +43,10 @@ public class BootReceiver extends BroadcastReceiver {
         ReminderScheduler.applyFromPrefs(app);
 
         // 2）恢复「每月 1 号自动统计」：setPersisted(true) 的 Job 系统一般会自己恢复，
-        //    但不同 ROM 表现不一致，这里补一刀更稳
+        //    但不同 ROM 表现不一致，这里补一刀更稳。
+        //    未登录时不恢复：登出时已取消 Job，开机再排回来等于让登出失效。
         Prefs prefs = new Prefs(app);
-        if (prefs.isMonthlyJobEnabled()) {
+        if (prefs.isMonthlyJobEnabled() && prefs.isLoggedIn()) {
             StatsJobScheduler.scheduleMonthly(app);
         }
 

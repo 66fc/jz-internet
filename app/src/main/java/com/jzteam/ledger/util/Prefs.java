@@ -88,6 +88,9 @@ public class Prefs {
 
     /**
      * 登录：先用账号是否存在区分"没注册"和"密码错"，便于界面给出准确提示。
+     * <p>
+     * 老账号的哈希是单轮 SHA-256，校验通过后立刻用 PBKDF2 重算并覆盖，
+     * 实现「下次登录成功时自动升级」的平滑迁移——用户无感，也不用强制重设密码。
      */
     public Result login(String username, String password) {
         if (!hasAccount(username)) {
@@ -95,10 +98,20 @@ public class Prefs {
         }
         String salt = sp.getString(key(username, KEY_SALT_SUFFIX), null);
         String hash = sp.getString(key(username, KEY_HASH_SUFFIX), null);
-        if (!PasswordUtils.matches(password, salt, hash)) {
+        PasswordUtils.Match match = PasswordUtils.verify(password, salt, hash);
+        if (match == PasswordUtils.Match.FAIL) {
             return Result.WRONG_PASSWORD;
         }
-        sp.edit().putString(KEY_CURRENT_USER, username.trim()).apply();
+        SharedPreferences.Editor editor = sp.edit()
+                .putString(KEY_CURRENT_USER, username.trim());
+        if (match == PasswordUtils.Match.OK_LEGACY) {
+            // 换新盐重算：旧盐已经随老哈希一起泄露过（如果泄露了的话），复用没有意义
+            String newSalt = PasswordUtils.newSalt();
+            editor.putString(key(username, KEY_SALT_SUFFIX), newSalt)
+                    .putString(key(username, KEY_HASH_SUFFIX),
+                            PasswordUtils.hash(password, newSalt));
+        }
+        editor.apply();
         return Result.OK;
     }
 
@@ -132,6 +145,44 @@ public class Prefs {
 
     private static final String KEY_CUSTOM_PREFIX = "custom_cat_";
 
+    /** 分类名长度上限，与 sheet_input.xml 的 android:maxLength 保持一致 */
+    public static final int CATEGORY_NAME_MAX_LENGTH = 6;
+
+    /**
+     * 校验分类名，通过返回 null，有问题返回错误码。
+     * <p>
+     * 原来只在布局里靠 {@code android:maxLength="6"} 限制，Java 侧完全不校验
+     * （{@code MAX_NAME_LENGTH} 常量与 {@code InputFilter} import 都是死代码），
+     * 换个入口（预填、导入、其它页面写 Prefs）就能写进任意长度。
+     * 更要紧的是换行符：存储格式用 {@code \n} 拼接、用 {@code \n} 切分，
+     * 名字里带换行会让下次读取把一个分类拆成两个。
+     *
+     * @return {@code null} 表示合法；否则是 {@link CategoryNameError} 之一
+     */
+    public static CategoryNameError checkCategoryName(String name) {
+        if (name == null || name.trim().isEmpty()) {
+            return CategoryNameError.EMPTY;
+        }
+        String trimmed = name.trim();
+        if (trimmed.length() > CATEGORY_NAME_MAX_LENGTH) {
+            return CategoryNameError.TOO_LONG;
+        }
+        // 换行/回车会破坏 \n 分隔的存储格式；逗号是 CSV 分隔符，导出时会被加引号但
+        // 导入回来时容易错列，一并禁掉更省事
+        if (trimmed.indexOf('\n') >= 0 || trimmed.indexOf('\r') >= 0
+                || trimmed.indexOf(',') >= 0 || trimmed.indexOf('，') >= 0) {
+            return CategoryNameError.ILLEGAL_CHAR;
+        }
+        return null;
+    }
+
+    /** 分类名校验的错误类型 */
+    public enum CategoryNameError {
+        EMPTY,
+        TOO_LONG,
+        ILLEGAL_CHAR
+    }
+
     /** 自定义分类名列表；0 支出，1 收入 */
     public java.util.List<String> getCustomCategories(int type) {
         String raw = sp.getString(KEY_CUSTOM_PREFIX + type, "");
@@ -147,13 +198,23 @@ public class Prefs {
         return list;
     }
 
+    /**
+     * 写自定义分类。
+     * <p>
+     * 这里做最后一道过滤：任何含换行/逗号或超长的名字直接丢弃，不写进存储。
+     * 正常入口（分类管理页）已经在 UI 层校验过，这里防的是「脏数据一旦进库，
+     * 下次读取就会把一个分类拆成两个」——存储格式本身没有转义能力。
+     */
     public void setCustomCategories(int type, java.util.List<String> names) {
         StringBuilder sb = new StringBuilder();
         for (String s : names) {
+            if (s == null || checkCategoryName(s) != null) {
+                continue;
+            }
             if (sb.length() > 0) {
                 sb.append('\n');
             }
-            sb.append(s);
+            sb.append(s.trim());
         }
         sp.edit().putString(KEY_CUSTOM_PREFIX + type, sb.toString()).apply();
     }

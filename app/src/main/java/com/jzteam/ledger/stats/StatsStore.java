@@ -25,6 +25,15 @@ public final class StatsStore {
     /** 最后写入的月份，例如 2026-12 */
     public static final String KEY_LATEST_YM = "last_stats_latest_ym";
 
+    /**
+     * 保留最近多少个月的快照。
+     * <p>
+     * 原来一个月一条从不清理：一年 12 条虽然不大，但用户用上几年就是几十条死数据
+     * 躺在 SharedPreferences 里（每次启动都要全量加载进内存）。
+     * 统计页只展示当月与上月环比，更早的快照没有任何读取方。
+     */
+    private static final int KEEP_MONTHS = 12;
+
     private StatsStore() {
     }
 
@@ -40,10 +49,35 @@ public final class StatsStore {
      */
     @SuppressLint("ApplySharedPref")
     public static void save(Context context, MonthStats stats) {
-        sp(context).edit()
+        SharedPreferences.Editor editor = sp(context).edit()
                 .putString(KEY_PREFIX + stats.ym, stats.toRecord())
-                .putString(KEY_LATEST_YM, stats.ym)
-                .commit();
+                .putString(KEY_LATEST_YM, stats.ym);
+        // 顺手清掉过期快照：只有写入时才需要做，读取路径不付这个成本
+        for (String stale : staleKeys(context, stats.ym)) {
+            editor.remove(stale);
+        }
+        editor.commit();
+    }
+
+    /** 找出早于「最新月份 - KEEP_MONTHS」的快照 key */
+    private static java.util.List<String> staleKeys(Context context, String latestYm) {
+        java.util.List<String> stale = new java.util.ArrayList<>();
+        String cutoff = com.jzteam.ledger.util.DateUtil.shiftMonth(latestYm, -KEEP_MONTHS);
+        for (String key : sp(context).getAll().keySet()) {
+            if (!key.startsWith(KEY_PREFIX) || KEY_LATEST_YM.equals(key)) {
+                continue;
+            }
+            String ym = key.substring(KEY_PREFIX.length());
+            // key 形如 last_stats_2026-12，长度不对说明不是快照 key，跳过
+            if (ym.length() != 7 || ym.charAt(4) != '-') {
+                continue;
+            }
+            // yyyy-MM 是字典序可比的，直接字符串比较即可
+            if (ym.compareTo(cutoff) < 0) {
+                stale.add(key);
+            }
+        }
+        return stale;
     }
 
     /** 读取指定月份的结果，没有或格式不认识返回 null */

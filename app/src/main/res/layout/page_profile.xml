@@ -180,7 +180,7 @@
                 android:layout_height="20dp"
                 android:contentDescription="@null"
                 android:src="@drawable/ic_row_budget"
-                android:tint="@color/text_sub" />
+                app:tint="@color/text_sub" />
 
             <TextView
                 android:layout_width="0dp"
@@ -204,7 +204,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="6dp"
-                android:text="›"
+                android:text="@string/chevron_right"
                 android:textColor="@color/text_sub"
                 android:textSize="16sp" />
         </LinearLayout>
@@ -227,7 +227,7 @@
                 android:layout_height="20dp"
                 android:contentDescription="@null"
                 android:src="@drawable/ic_row_category"
-                android:tint="@color/text_sub" />
+                app:tint="@color/text_sub" />
 
             <TextView
                 android:layout_width="0dp"
@@ -250,7 +250,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="6dp"
-                android:text="›"
+                android:text="@string/chevron_right"
                 android:textColor="@color/text_sub"
                 android:textSize="16sp" />
         </LinearLayout>
@@ -273,7 +273,7 @@
                 android:layout_height="20dp"
                 android:contentDescription="@null"
                 android:src="@drawable/ic_row_import"
-                android:tint="@color/text_sub" />
+                app:tint="@color/text_sub" />
 
             <TextView
                 android:layout_width="0dp"
@@ -295,7 +295,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="6dp"
-                android:text="›"
+                android:text="@string/chevron_right"
                 android:textColor="@color/text_sub"
                 android:textSize="16sp" />
         </LinearLayout>
@@ -318,7 +318,7 @@
                 android:layout_height="20dp"
                 android:contentDescription="@null"
                 android:src="@drawable/ic_row_export"
-                android:tint="@color/text_sub" />
+                app:tint="@color/text_sub" />
 
             <TextView
                 android:layout_width="0dp"
@@ -340,7 +340,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="6dp"
-                android:text="›"
+                android:text="@string/chevron_right"
                 android:textColor="@color/text_sub"
                 android:textSize="16sp" />
         </LinearLayout>
@@ -361,7 +361,7 @@
                 android:layout_height="20dp"
                 android:contentDescription="@null"
                 android:src="@drawable/ic_row_theme"
-                android:tint="@color/text_sub" />
+                app:tint="@color/text_sub" />
 
             <TextView
                 android:layout_width="0dp"
@@ -393,7 +393,7 @@
                 android:layout_height="20dp"
                 android:contentDescription="@null"
                 android:src="@drawable/ic_row_notify"
-                android:tint="@color/text_sub" />
+                app:tint="@color/text_sub" />
 
             <TextView
                 android:layout_width="0dp"
@@ -416,7 +416,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="6dp"
-                android:text="›"
+                android:text="@string/chevron_right"
                 android:textColor="@color/text_sub"
                 android:textSize="16sp" />
         </LinearLayout>
@@ -439,7 +439,7 @@
                 android:layout_height="20dp"
                 android:contentDescription="@null"
                 android:src="@drawable/ic_row_notify"
-                android:tint="@color/text_sub" />
+                app:tint="@color/text_sub" />
 
             <TextView
                 android:layout_width="0dp"
@@ -462,7 +462,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="6dp"
-                android:text="›"
+                android:text="@string/chevron_right"
                 android:textColor="@color/text_sub"
                 android:textSize="16sp" />
         </LinearLayout>
@@ -485,7 +485,7 @@
                 android:layout_height="20dp"
                 android:contentDescription="@null"
                 android:src="@drawable/ic_nav_stats"
-                android:tint="@color/text_sub" />
+                app:tint="@color/text_sub" />
 
             <TextView
                 android:layout_width="0dp"
@@ -532,7 +532,7 @@
                 android:layout_height="20dp"
                 android:contentDescription="@null"
                 android:src="@drawable/ic_row_info"
-                android:tint="@color/text_sub" />
+                app:tint="@color/text_sub" />
 
             <TextView
                 android:layout_width="0dp"
@@ -554,7 +554,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="6dp"
-                android:text="›"
+                android:text="@string/chevron_right"
                 android:textColor="@color/text_sub"
                 android:textSize="16sp" />
         </LinearLayout>
@@ -577,7 +577,7 @@
                 android:layout_height="20dp"
                 android:contentDescription="@null"
                 android:src="@drawable/ic_row_privacy"
-                android:tint="@color/text_sub" />
+                app:tint="@color/text_sub" />
 
             <TextView
                 android:layout_width="0dp"
@@ -591,7 +591,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="›"
+                android:text="@string/chevron_right"
                 android:textColor="@color/text_sub"
                 android:textSize="16sp" />
         </LinearLayout>
@@ -614,7 +614,7 @@
                 android:layout_height="20dp"
                 android:contentDescription="@null"
                 android:src="@drawable/ic_row_trash"
-                android:tint="@color/expense_red" />
+                app:tint="@color/expense_red" />
 
             <TextView
                 android:layout_width="0dp"
@@ -644,7 +644,7 @@
                 android:layout_height="20dp"
                 android:contentDescription="@null"
                 android:src="@drawable/ic_row_logout"
-                android:tint="@color/expense_red" />
+                app:tint="@color/expense_red" />
 
             <TextView
                 android:layout_width="0dp"
@@ -658,7 +658,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="›"
+                android:text="@string/chevron_right"
                 android:textColor="@color/expense_red"
                 android:textSize="16sp" />
         </LinearLayout>

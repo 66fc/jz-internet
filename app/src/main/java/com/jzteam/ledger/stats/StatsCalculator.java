@@ -13,7 +13,9 @@ import com.jzteam.ledger.util.DateUtil;
  * 保证「两处数字对不上」这种 bug 从结构上就不可能发生。
  * <p>
  * 口径：所有金额来自 BillDao.sumByMonth(ym, type)，即
- * SELECT IFNULL(SUM(amount),0) FROM bill WHERE date LIKE 'yyyy-MM%' AND type = ?
+ * SELECT IFNULL(SUM(amount),0) FROM bill WHERE date >= 'yyyy-MM-01' AND date < '下月-01' AND type = ?
+ * 注意是**区间比较**而不是 LIKE 'yyyy-MM%'——LIKE 前缀通配用不上索引，
+ * 区间可以走 (date, type) 复合索引（见 BillDao.monthRange 的说明）。
  * 金额单位是「分」，不做任何浮点换算。
  */
 public final class StatsCalculator {

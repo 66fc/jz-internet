@@ -13,12 +13,17 @@ import androidx.annotation.Nullable;
  * 版本历史：
  * v1 建表 + date 索引；
  * v2 补 (date, type) 复合索引（批次 5 的性能优化）；
- * v3 补 ext_id 列（账单导入去重用的外部交易单号）。
+ * v3 补 ext_id 列（账单导入去重用的外部交易单号）；
+ * v4 给 ext_id 加唯一部分索引（!17，导入去重的 DB 层兜底）；
+ * v5 删掉被复合索引覆盖的冗余 idx_bill_date（!21）。
+ * <p>
+ * 注意：!17 与 !21 都动了 DB_VERSION，合入顺序上 !17 先合（v4）、!21 后合（v5）。
+ * 本合流分支已把两段迁移逻辑都保留，v1→v5 一次升级到位。
  */
 public class DbHelper extends SQLiteOpenHelper {
 
     private static final String DB_NAME = "xiaozhangben.db";
-    private static final int DB_VERSION = 3;
+    private static final int DB_VERSION = 5;
 
     public static final String TABLE_BILL = "bill";
     public static final String COL_ID = "id";
@@ -42,13 +47,31 @@ public class DbHelper extends SQLiteOpenHelper {
                     COL_CREATED_AT + " INTEGER NOT NULL, " +
                     COL_EXT_ID + " TEXT)";
 
-    private static final String SQL_CREATE_INDEX =
-            "CREATE INDEX idx_bill_date ON " + TABLE_BILL + "(" + COL_DATE + ")";
+    /**
+     * v1 的单列 date 索引。
+     * <p>
+     * 从 v4 起不再创建：它已被 {@link #SQL_CREATE_INDEX_DATE_TYPE}（复合索引）完全覆盖——
+     * 复合索引的最左前缀就是 date，只按 date 过滤的查询照样能走它。留着只会白占空间
+     * 并拖慢每次写入。老库在 onUpgrade 里 DROP 掉。
+     */
+    private static final String SQL_DROP_LEGACY_INDEX = "DROP INDEX IF EXISTS idx_bill_date";
 
     /** 月+类型是最高频的查询条件（首页汇总、列表、统计都按它过滤），建复合索引 */
     private static final String SQL_CREATE_INDEX_DATE_TYPE =
             "CREATE INDEX IF NOT EXISTS idx_bill_date_type ON " + TABLE_BILL
                     + "(" + COL_DATE + ", " + COL_TYPE + ")";
+
+    /**
+     * ext_id 唯一部分索引：只对非 NULL 值生效（手记账单 ext_id 为 NULL，
+     * 而 SQLite 的 UNIQUE 允许多个 NULL，所以普通 UNIQUE 索引在这里也够用；
+     * 用部分索引是为了语义更明确，且不把手记账单纳入约束）。
+     * <p>
+     * 导入去重原先完全靠 BillImporter 传入的已有单号集合，DB 层没有约束——
+     * 并发导入或代码路径变更都可能写进重复账单，这里加一道兜底。
+     */
+    private static final String SQL_CREATE_INDEX_EXT_ID =
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_bill_ext_id ON " + TABLE_BILL
+                    + "(" + COL_EXT_ID + ") WHERE " + COL_EXT_ID + " IS NOT NULL";
 
     private static DbHelper instance;
 
@@ -63,11 +86,26 @@ public class DbHelper extends SQLiteOpenHelper {
         super(context, DB_NAME, null, DB_VERSION);
     }
 
+    /**
+     * 启用 WAL（Write-Ahead Logging）。
+     * <p>
+     * 默认的 rollback journal 模式下「读」会阻塞「写」、「写」也会阻塞「读」。
+     * 本项目从 !14 起把首页汇总与列表查询挪到了后台线程，主线程读 + 后台线程写
+     * 同时发生时更容易撞上 {@code SQLiteDatabaseLockedException}。
+     * WAL 允许读写并发（一个写者 + 多个读者），而且写操作更快。
+     */
+    @Override
+    public void onConfigure(SQLiteDatabase db) {
+        super.onConfigure(db);
+        db.enableWriteAheadLogging();
+    }
+
     @Override
     public void onCreate(SQLiteDatabase db) {
         db.execSQL(SQL_CREATE_BILL);
-        db.execSQL(SQL_CREATE_INDEX);
+        // 只建复合索引：单列 date 索引已被它覆盖，不再单独建
         db.execSQL(SQL_CREATE_INDEX_DATE_TYPE);
+        db.execSQL(SQL_CREATE_INDEX_EXT_ID);
     }
 
     @Override
@@ -79,6 +117,31 @@ public class DbHelper extends SQLiteOpenHelper {
         if (oldVersion < 3 && !hasColumn(db, TABLE_BILL, COL_EXT_ID)) {
             db.execSQL("ALTER TABLE " + TABLE_BILL + " ADD COLUMN " + COL_EXT_ID + " TEXT");
         }
+        if (oldVersion < 4) {
+            // 老库里可能已经有重复 ext_id（此前无约束），先清掉重复再建唯一索引，
+            // 否则 CREATE UNIQUE INDEX 会直接抛 SQLiteConstraintException 导致升级失败
+            db.execSQL("DELETE FROM " + TABLE_BILL + " WHERE " + COL_ID + " NOT IN ("
+                    + "SELECT MIN(" + COL_ID + ") FROM " + TABLE_BILL
+                    + " WHERE " + COL_EXT_ID + " IS NOT NULL GROUP BY " + COL_EXT_ID + ")"
+                    + " AND " + COL_EXT_ID + " IS NOT NULL");
+            db.execSQL(SQL_CREATE_INDEX_EXT_ID);
+        }
+        if (oldVersion < 5) {
+            // idx_bill_date（单列）已被 idx_bill_date_type（复合）完全覆盖：
+            // 复合索引的最左前缀就是 date，只按 date 过滤的查询照样能走它。
+            // 留着只会白占空间并拖慢每次写入。
+            db.execSQL(SQL_DROP_LEGACY_INDEX);
+        }
+    }
+
+    /**
+     * 版本回退（装回了旧版 APK）：默认行为是直接抛异常导致应用打不开。
+     * 这里选择「什么也不做」——旧代码不认识新加的列/索引，但也不会因此崩，
+     * 顶多是新功能不可用；总比用户一启动就闪退、连数据都看不到要好。
+     */
+    @Override
+    public void onDowngrade(SQLiteDatabase db, int oldVersion, int newVersion) {
+        // 故意留空：不 DROP、不清库
     }
 
     /** 两条分支各自升过 v2（一个加列、一个加索引），升级前先确认列是否存在，避免重复 ALTER */

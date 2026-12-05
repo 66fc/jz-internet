@@ -63,6 +63,14 @@ public final class StatsJobScheduler {
         }
     }
 
+    /**
+     * 是否已排期。
+     * <p>
+     * API 24 以下没有 {@code getPendingJob}，查不到系统里的真实状态——
+     * 原来这里直接 {@code return true}，调用方会误以为「已排好」。
+     * 改为读我们自己的开关（Prefs），语义变成「用户是否开启了每月自动统计」，
+     * 至少是自洽的；高版本仍以系统里的实际排期为准。
+     */
     public static boolean isScheduled(Context context) {
         JobScheduler js = (JobScheduler) context.getSystemService(Context.JOB_SCHEDULER_SERVICE);
         if (js == null) {
@@ -71,8 +79,8 @@ public final class StatsJobScheduler {
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N) {
             return js.getPendingJob(JOB_ID) != null;
         }
-        // API 24 以下没有 getPendingJob，只能看我们自己的开关
-        return true;
+        // 降级：只能看自己的开关，不能再假装「已排期」
+        return new com.jzteam.ledger.util.Prefs(context).isMonthlyJobEnabled();
     }
 
     /** 距离下个月 1 号 00:05 的毫秒数 */

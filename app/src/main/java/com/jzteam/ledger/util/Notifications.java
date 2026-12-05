@@ -131,7 +131,7 @@ public final class Notifications {
                 .setSmallIcon(android.R.drawable.stat_notify_sync)
                 .setContentTitle(context.getString(R.string.stats_running_title))
                 .setContentText(context.getString(R.string.stats_running_text,
-                        DateUtil.displayMonth(ym)))
+                        DateFormat.month(context, ym)))
                 .setPriority(NotificationCompat.PRIORITY_LOW)
                 .setOngoing(true)
                 .setProgress(0, 0, true)
