@@ -45,6 +45,20 @@ public final class FxRateFetcher {
     /** 响应体上限，防止异常大的响应把内存吃光 */
     private static final int MAX_BODY_CHARS = 1 << 20;
 
+    /**
+     * 拉取用的线程池。
+     * <p>
+     * 原来每次请求都 {@code new Thread()}：用户切币种、退出重进都会各开一条，
+     * 线程数不可控。改用固定 2 条的池——汇率请求本来就是幂等的，
+     * 并发两条足够，也不会因为用户狂点把线程堆起来。
+     */
+    private static final java.util.concurrent.ExecutorService POOL =
+            java.util.concurrent.Executors.newFixedThreadPool(2, r -> {
+                Thread t = new Thread(r, "fx-fetch");
+                t.setPriority(Thread.NORM_PRIORITY - 1);
+                return t;
+            });
+
     public interface Callback {
         /**
          * @param ok      true 表示这次是从网络刷新的；false 表示失败（调用方应改用缓存）
@@ -56,11 +70,16 @@ public final class FxRateFetcher {
     private FxRateFetcher() {
     }
 
-    /** 异步拉取；调用方在主线程直接调，内部自己开线程 */
+    /** 异步拉取；调用方在主线程直接调，内部自己丢线程池 */
     public static void fetchAsync(Context context, Callback callback) {
         final Context app = context.getApplicationContext();
         final Handler main = new Handler(Looper.getMainLooper());
-        new Thread(() -> {
+        // 离线时先别白等 6 秒超时：没网直接走缓存提示，体验上快得多
+        if (!isOnline(app)) {
+            main.post(() -> callback.onResult(false, "当前无网络"));
+            return;
+        }
+        POOL.execute(() -> {
             boolean ok;
             String message;
             try {
@@ -76,7 +95,22 @@ public final class FxRateFetcher {
             final boolean resultOk = ok;
             final String resultMsg = message;
             main.post(() -> callback.onResult(resultOk, resultMsg));
-        }, "fx-fetch").start();
+        });
+    }
+
+    /** 是否有可用网络；拿不到 ConnectivityManager 时保守地当作有网，让请求自己去失败 */
+    private static boolean isOnline(Context context) {
+        try {
+            android.net.ConnectivityManager cm = (android.net.ConnectivityManager)
+                    context.getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (cm == null) {
+                return true;
+            }
+            android.net.NetworkInfo info = cm.getActiveNetworkInfo();
+            return info != null && info.isConnected();
+        } catch (Exception e) {
+            return true;
+        }
     }
 
     /** 子线程执行：发请求 + 解析 + 换算，返回「1 外币 = ? CNY」 */

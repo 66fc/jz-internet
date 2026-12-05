@@ -459,7 +459,12 @@ public class AddBillActivity extends AppCompatActivity {
 
     /** 需要汇率时拉一次：已从网络拿到就不重复请求；刚失败过则冷却一段时间 */
     private void ensureRate() {
-        if (CURRENCY_CNY.equals(currency) || fxFetching || fxFromNetwork) {
+        if (CURRENCY_CNY.equals(currency) || fxFetching) {
+            return;
+        }
+        // 缓存过期时即使本次会话已从网络拿到过，也还要再刷一次——
+        // 但那说明刚拉成功过，缓存不可能过期，所以这里只需要看「本次是否已成功」
+        if (fxFromNetwork) {
             return;
         }
         if (System.currentTimeMillis() - fxFailedAt < FX_RETRY_COOLDOWN_MS) {
@@ -491,9 +496,16 @@ public class AddBillActivity extends AppCompatActivity {
         double rate = FxRateStore.cnyPerUnit(this, currency);
         if (rate <= 0) {
             ensureRate();
-            tvFxHint.setText(fxFetching
-                    ? getString(R.string.fx_hint_loading, currency)
-                    : getString(R.string.fx_hint_no_rate, currency));
+            // 缓存过期与「从没拉到过」要分开提示：前者是「该联网刷新了」，
+            // 后者是「完全没数据」，用户下一步动作不一样
+            if (fxFetching) {
+                tvFxHint.setText(getString(R.string.fx_hint_loading, currency));
+            } else if (FxRateStore.isStale(this) && FxRateStore.updatedAt(this) > 0) {
+                tvFxHint.setText(getString(R.string.fx_hint_stale, currency,
+                        FxRateStore.ageDays(this)));
+            } else {
+                tvFxHint.setText(getString(R.string.fx_hint_no_rate, currency));
+            }
             return;
         }
         long fen = MoneyUtil.yuan2fen(
@@ -547,7 +559,12 @@ public class AddBillActivity extends AppCompatActivity {
         if (!CURRENCY_CNY.equals(currency)) {
             double rate = FxRateStore.cnyPerUnit(this, currency);
             if (rate <= 0) {
-                Toast.makeText(this, R.string.fx_toast_no_rate, Toast.LENGTH_LONG).show();
+                // 缓存过期与「从没拉到过」要分开提示：过期是「该联网刷新了」，
+                // 金额一旦按错误汇率写库就再也纠正不回来，所以必须拦下
+                String tip = FxRateStore.isStale(this) && FxRateStore.updatedAt(this) > 0
+                        ? getString(R.string.fx_toast_stale, FxRateStore.ageDays(this))
+                        : getString(R.string.fx_toast_no_rate);
+                Toast.makeText(this, tip, Toast.LENGTH_LONG).show();
                 return;
             }
             // 先按备注上限截断用户备注，再补币种标记，保证标记不会被截掉

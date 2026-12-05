@@ -135,6 +135,9 @@
     <string name="category_hint">分类名称（最多 6 个字）</string>
     <string name="category_name_empty">请输入分类名称</string>
     <string name="category_exists">已有同名分类</string>
+    <string name="category_name_too_long">分类名最多 %1$d 个字</string>
+    <string name="category_name_illegal">分类名不能包含换行或逗号</string>
+    <string name="category_renamed_moved">已改名，%1$d 笔历史账单同步更新</string>
     <string name="category_delete_confirm">删除分类「%1$s」？已有账单不会删除，图标会回落到「其他」。</string>
     <string name="category_builtin_only">内置分类</string>
     <string name="category_custom_count">%1$d 个自定义</string>
@@ -263,7 +266,9 @@
     <string name="fx_hint_ready">≈ %1$s（1 %2$s = %3$s CNY · %4$s 更新）</string>
     <string name="fx_hint_cached">≈ %1$s（1 %2$s = %3$s CNY · 用上次汇率，%4$s）</string>
     <string name="fx_hint_no_rate">暂无 %1$s 汇率，联网后才能按外币记账</string>
+    <string name="fx_hint_stale">%1$s 汇率已过期（%2$d 天前），联网刷新后才能记账</string>
     <string name="fx_toast_no_rate">没有可用汇率，请联网后重试</string>
+    <string name="fx_toast_stale">汇率已过期（%1$d 天前），请联网刷新后再记账</string>
     <string name="fx_note_suffix">（%1$s %2$s）</string>
     <string name="stats_export_csv">导出本月 CSV</string>
     <string name="csv_header">日期,类型,分类,金额(元),备注</string>

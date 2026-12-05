@@ -185,6 +185,30 @@ public class BillDao {
         return helper.getWritableDatabase().delete(DbHelper.TABLE_BILL, null, null);
     }
 
+    /**
+     * 把某分类的历史账单整体改名，返回受影响条数。
+     * <p>
+     * 分类管理页重命名时必须调这个：只改 Prefs 里的自定义分类列表而不迁移账单，
+     * 统计页会同时冒出「旧名」和「新名」两个分类，旧账单的图标还会回落成「其他」。
+     * 用户预期是「改个名字」，不是「多出一个分类」。
+     * <p>
+     * 注意：删除分类时**不**调这个——那是刻意保留历史分类名（见 CategoryActivity 的说明）。
+     *
+     * @param type     账单类型，只迁移同类型的账单
+     * @param oldName  原分类名
+     * @param newName  新分类名
+     */
+    public int renameCategory(int type, String oldName, String newName) {
+        if (oldName == null || newName == null || oldName.equals(newName)) {
+            return 0;
+        }
+        ContentValues cv = new ContentValues();
+        cv.put(DbHelper.COL_CATEGORY, newName);
+        return helper.getWritableDatabase().update(DbHelper.TABLE_BILL, cv,
+                DbHelper.COL_CATEGORY + "=? AND " + DbHelper.COL_TYPE + "=?",
+                new String[]{oldName, String.valueOf(type)});
+    }
+
     /** 某月某类型按分类汇总，金额大的在前 */
     public List<CategorySum> sumByCategory(String ym, int type) {
         SQLiteDatabase db = helper.getReadableDatabase();
