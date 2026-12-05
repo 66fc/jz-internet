@@ -51,6 +51,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
+import java.util.Calendar;
+
 /**
  * 首页（方案 B）：顶部汇总 + 快切月份胶囊 + 预算微卡弹窗 + 账号抽屉 + Tab（支出/收入/统计）。
  */
@@ -108,6 +110,7 @@ public class MainActivity extends AppCompatActivity {
         setContentView(R.layout.activity_main);
 
         dao = new BillDao(this);
+        prefs = new Prefs(this);
         currentMonth = DateUtil.currentMonth();
 
         tvHello = findViewById(R.id.tv_hello);

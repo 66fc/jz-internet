@@ -11,18 +11,30 @@ import java.util.Locale;
  */
 public class DateUtil {
 
-    private static final SimpleDateFormat DAY = new SimpleDateFormat("yyyy-MM-dd", Locale.CHINA);
-    private static final SimpleDateFormat MONTH = new SimpleDateFormat("yyyy-MM", Locale.CHINA);
+    // SimpleDateFormat 不是线程安全的：原来用静态实例，一旦有人从子线程调用（统计/导出线程）
+    // 就会算出错日期。用 ThreadLocal 每个线程一个实例，既安全又不用每次 new。
+    private static final ThreadLocal<SimpleDateFormat> DAY = new ThreadLocal<SimpleDateFormat>() {
+        @Override
+        protected SimpleDateFormat initialValue() {
+            return new SimpleDateFormat("yyyy-MM-dd", Locale.CHINA);
+        }
+    };
+    private static final ThreadLocal<SimpleDateFormat> MONTH = new ThreadLocal<SimpleDateFormat>() {
+        @Override
+        protected SimpleDateFormat initialValue() {
+            return new SimpleDateFormat("yyyy-MM", Locale.CHINA);
+        }
+    };
 
     private DateUtil() {
     }
 
     public static String today() {
-        return DAY.format(new Date());
+        return DAY.get().format(new Date());
     }
 
     public static String currentMonth() {
-        return MONTH.format(new Date());
+        return MONTH.get().format(new Date());
     }
 
     /** 从 yyyy-MM-dd 取出 yyyy-MM */
@@ -38,7 +50,7 @@ public class DateUtil {
         Calendar c = Calendar.getInstance();
         c.set(parseYear(ym), parseMonth(ym) - 1, 1);
         c.add(Calendar.MONTH, delta);
-        return MONTH.format(c.getTime());
+        return MONTH.get().format(c.getTime());
     }
 
     /** 2026-12 -> 2026年12月 */
