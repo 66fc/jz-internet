@@ -340,7 +340,10 @@ public class AddBillActivity extends AppCompatActivity {
                     note = note.substring(0, NOTE_MAX_LEN);
                 }
             } else {
+                // 没有汇率就不能入库：外币金额会被当成人民币原值写进账本，且备注里没有币种
+                // 标记，事后无法区分、无法修正，统计/预算/CSV 全都会被污染。
                 Toast.makeText(this, R.string.fx_toast_no_rate, Toast.LENGTH_LONG).show();
+                return;
             }
         }
 
