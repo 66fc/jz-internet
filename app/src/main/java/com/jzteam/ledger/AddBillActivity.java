@@ -71,6 +71,8 @@ public class AddBillActivity extends AppCompatActivity {
     private long billId = -1;
     private String date;
     private String[] categories;
+    /** 用户是否真的拖过预算滑块；没拖过就不写库，避免默认值覆盖已设预算 */
+    private boolean budgetTouched;
 
     /** 当前币种代码，默认人民币 */
     private String currency = CURRENCY_CNY;
@@ -135,6 +137,9 @@ public class AddBillActivity extends AppCompatActivity {
         seekBudget.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override
             public void onProgressChanged(SeekBar sb, int progress, boolean fromUser) {
+                if (fromUser) {
+                    budgetTouched = true;
+                }
                 updateBudgetText();
             }
 
@@ -157,8 +162,15 @@ public class AddBillActivity extends AppCompatActivity {
         } else {
             applyTypeStyle();
             bindCategories(null);
-            updateBudgetText();
+            syncBudgetFromPrefs();
         }
+    }
+
+    /** 新建账单时把该月已存预算回填到滑块；未设过预算则停在 0（不设预算） */
+    private void syncBudgetFromPrefs() {
+        long stored = prefs.getBudget(DateUtil.monthOf(date));
+        seekBudget.setProgress((int) Math.min(stored / (BUDGET_STEP_YUAN * 100L), BUDGET_MAX_STEP));
+        updateBudgetText();
     }
 
     private void applyTypeStyle() {
@@ -355,9 +367,9 @@ public class AddBillActivity extends AppCompatActivity {
             dao.insert(bill);
         }
 
-        int progress = seekBudget.getProgress();
-        if (progress > 0) {
-            prefs.setBudget(DateUtil.monthOf(date), progress * BUDGET_STEP_YUAN * 100L);
+        // 只有用户真的拖动过才写回预算：滑块默认值不能覆盖该月已设的预算
+        if (budgetTouched) {
+            prefs.setBudget(DateUtil.monthOf(date), seekBudget.getProgress() * BUDGET_STEP_YUAN * 100L);
         }
 
         Toast.makeText(this, R.string.add_toast_saved, Toast.LENGTH_SHORT).show();
