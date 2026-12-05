@@ -9,8 +9,10 @@ import com.jzteam.ledger.util.DateUtil;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * 账单数据访问对象：所有 SQL 都写在这里，界面层不出现 SQL 字符串。
@@ -25,6 +27,47 @@ public class BillDao {
 
     public long insert(Bill bill) {
         SQLiteDatabase db = helper.getWritableDatabase();
+        return db.insert(DbHelper.TABLE_BILL, null, toValues(bill));
+    }
+
+    /**
+     * 批量插入，单事务：要么全成功，要么一条都不写。
+     * <p>
+     * 导入几千条账单时逐条 {@link #insert} 既慢又危险——中途失败（进程被杀、磁盘满）
+     * 会留下「导入了一半」的中间状态，用户既回滚不了也不知道导了多少条。
+     * 这里用事务包起来，异常时整体回滚。
+     * <p>
+     * 单条插入用 CONFLICT_IGNORE：ext_id 有唯一索引，重复单号直接跳过而不是抛异常
+     * 把整个事务带崩（导入前的去重集合只是第一道防线，这里是 DB 层兜底）。
+     * <p>
+     * 耗时操作，调用方必须放在子线程。
+     *
+     * @return 实际写入的条数（被唯一索引拦下的重复单不算）
+     */
+    public int insertAll(List<Bill> bills) {
+        if (bills == null || bills.isEmpty()) {
+            return 0;
+        }
+        SQLiteDatabase db = helper.getWritableDatabase();
+        int inserted = 0;
+        db.beginTransaction();
+        try {
+            for (Bill bill : bills) {
+                long rowId = db.insertWithOnConflict(DbHelper.TABLE_BILL, null,
+                        toValues(bill), SQLiteDatabase.CONFLICT_IGNORE);
+                if (rowId > 0) {
+                    inserted++;
+                }
+            }
+            db.setTransactionSuccessful();
+        } finally {
+            // 未 setTransactionSuccessful 时 endTransaction 会回滚
+            db.endTransaction();
+        }
+        return inserted;
+    }
+
+    private static ContentValues toValues(Bill bill) {
         ContentValues cv = new ContentValues();
         cv.put(DbHelper.COL_TYPE, bill.type);
         cv.put(DbHelper.COL_CATEGORY, bill.category);
@@ -35,7 +78,7 @@ public class BillDao {
         if (bill.extId != null) {
             cv.put(DbHelper.COL_EXT_ID, bill.extId);
         }
-        return db.insert(DbHelper.TABLE_BILL, null, cv);
+        return cv;
     }
 
     public int update(Bill bill) {
@@ -102,16 +145,39 @@ public class BillDao {
     /** 全部账单，供导出使用 */
     public List<Bill> queryAll() {
         SQLiteDatabase db = helper.getReadableDatabase();
-        Cursor c = db.query(DbHelper.TABLE_BILL, null, null, null, null, null,
-                DbHelper.COL_DATE + " DESC, " + DbHelper.COL_CREATED_AT + " DESC");
         List<Bill> list = new ArrayList<>();
-        if (c != null) {
+        // try-with-resources：read() 中途抛异常时 Cursor 也会被关掉，不会泄漏
+        try (Cursor c = db.query(DbHelper.TABLE_BILL, null, null, null, null, null,
+                DbHelper.COL_DATE + " DESC, " + DbHelper.COL_CREATED_AT + " DESC")) {
             while (c.moveToNext()) {
                 list.add(read(c));
             }
-            c.close();
         }
         return list;
+    }
+
+    /** 账单总条数：判断「有没有数据可导出」用，不必为此拉全表 */
+    public int count() {
+        SQLiteDatabase db = helper.getReadableDatabase();
+        try (Cursor c = db.rawQuery("SELECT COUNT(*) FROM " + DbHelper.TABLE_BILL, null)) {
+            return c.moveToFirst() ? c.getInt(0) : 0;
+        }
+    }
+
+    /** 已存在的外部交易单号集合，导入前用来去重 */
+    public Set<String> allExtIds() {
+        SQLiteDatabase db = helper.getReadableDatabase();
+        Set<String> ids = new HashSet<>();
+        try (Cursor c = db.query(DbHelper.TABLE_BILL, new String[]{DbHelper.COL_EXT_ID},
+                DbHelper.COL_EXT_ID + " IS NOT NULL", null, null, null, null)) {
+            while (c.moveToNext()) {
+                String id = c.getString(0);
+                if (id != null) {
+                    ids.add(id);
+                }
+            }
+        }
+        return ids;
     }
 
     /** 清空全部账单，返回删除条数 */

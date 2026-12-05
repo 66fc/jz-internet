@@ -3,6 +3,7 @@ package com.jzteam.ledger.util;
 import com.jzteam.ledger.db.Bill;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.Charset;
@@ -192,12 +193,17 @@ public final class BillImporter {
         return "其他";
     }
 
+    /** 备注长度上限，和记一笔页的 android:maxLength 保持一致 */
+    private static final int NOTE_MAX_LENGTH = 20;
+
     private static String buildNote(String party, String goods) {
         String note = party == null ? "" : party;
         if (!goods.isEmpty() && !goods.equals(note)) {
             note = note.isEmpty() ? goods : note + " · " + goods;
         }
-        return note.length() > 40 ? note.substring(0, 40) : note;
+        // 与手记统一为 20 字：原来导入截 40 字，导入的账单再进编辑页会被输入框截断，
+        // 用户看到的是「莫名其妙少了半句」
+        return note.length() > NOTE_MAX_LENGTH ? note.substring(0, NOTE_MAX_LENGTH) : note;
     }
 
     private static List<List<String>> parseCsv(String text) {
@@ -297,8 +303,14 @@ public final class BillImporter {
             return 0;
         }
         try {
-            return new BigDecimal(s).multiply(BigDecimal.valueOf(100)).longValue();
-        } catch (NumberFormatException e) {
+            // 四舍五入到整分，并拒绝溢出：
+            // longValue() 对小数是截断（12.345 元 → 1234 分，白丢 0.5 分），
+            // 对超过 Long.MAX_VALUE 的值是静默回绕成负数，两种都会写进数据库
+            return new BigDecimal(s).multiply(BigDecimal.valueOf(100))
+                    .setScale(0, RoundingMode.HALF_UP)
+                    .longValueExact();
+        } catch (NumberFormatException | ArithmeticException e) {
+            // 解析不了或超出 long 范围：按「无法识别」处理，由调用方计入 skipped
             return 0;
         }
     }

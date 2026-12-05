@@ -202,6 +202,8 @@
     <string name="import_confirm">确认导入</string>
     <string name="import_done">已导入 %1$d 笔账单</string>
     <string name="import_fail">读取文件失败，请换个文件再试</string>
+    <string name="import_parsing">正在解析账单…</string>
+    <string name="import_too_large">文件超过 8MB，无法导入。请按月份拆分后再试</string>
 
     <!-- 从 main 合入：后台统计 / 每日提醒 / CSV 分享 / 外币 -->
     <string name="menu_more">更多功能</string>

@@ -40,7 +40,6 @@ import com.jzteam.ledger.fragment.StatsFragment;
 import com.jzteam.ledger.reminder.ReminderScheduler;
 import com.jzteam.ledger.util.BillImporter;
 import com.jzteam.ledger.util.Category;
-import com.jzteam.ledger.util.CsvExporter;
 import com.jzteam.ledger.util.DateUtil;
 import com.jzteam.ledger.util.DbExecutor;
 import com.jzteam.ledger.util.MoneyUtil;
@@ -50,7 +49,6 @@ import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.Calendar;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
@@ -62,6 +60,19 @@ public class MainActivity extends AppCompatActivity {
     private static final int[] BUDGET_PRESETS_YUAN = {300, 500, 1000, 2000};
     private static final int REQ_EXPORT_CSV = 1001;
     private static final int REQ_IMPORT_CSV = 1002;
+
+    /**
+     * 导入导出用的后台线程池。
+     * <p>
+     * 单线程保证顺序（先写后读不会读到旧值）；页面在回调里要自己判断是否还存活
+     * （isFinishing / isDestroyed），避免回调到已销毁的界面。
+     */
+    private static final java.util.concurrent.ExecutorService IO =
+            java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+                Thread t = new Thread(r, "ledger-io");
+                t.setPriority(Thread.NORM_PRIORITY - 1);
+                return t;
+            });
 
     private TextView tvHello;
     private TextView tvUser;
@@ -294,21 +305,32 @@ public class MainActivity extends AppCompatActivity {
     /** 分享：写缓存文件 → 系统分享面板（FileProvider，不申请存储权限） */
     private void shareCsv() {
         final String ym = currentMonth;
-        new Thread(() -> {
+        // 用 applicationContext：子线程里拿着 Activity 引用容易泄漏
+        final android.content.Context appCtx = getApplicationContext();
+        IO.execute(() -> {
             try {
-                java.io.File file = com.jzteam.ledger.export.CsvExporter.export(MainActivity.this, ym);
+                java.io.File file = com.jzteam.ledger.export.CsvExporter.export(appCtx, ym);
                 runOnUiThread(() -> {
+                    // 期间用户可能已经退出页面，Toast 与 startActivity 都会抛
+                    if (isFinishing() || isDestroyed()) {
+                        return;
+                    }
                     if (file == null) {
                         Toast.makeText(this, R.string.export_share_empty, Toast.LENGTH_SHORT).show();
                         return;
                     }
-                    com.jzteam.ledger.export.CsvExporter.share(MainActivity.this, ym, file);
+                    com.jzteam.ledger.export.CsvExporter.share(this, ym, file);
                 });
             } catch (Exception e) {
-                runOnUiThread(() -> Toast.makeText(this, R.string.export_share_failed,
-                        Toast.LENGTH_SHORT).show());
+                runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) {
+                        return;
+                    }
+                    Toast.makeText(this, R.string.export_share_failed,
+                            Toast.LENGTH_SHORT).show();
+                });
             }
-        }).start();
+        });
     }
 
     /** 每日提醒：开关 + 时间（半小时步进），保存即排闹钟 */
@@ -366,16 +388,25 @@ public class MainActivity extends AppCompatActivity {
 
     /** 导出：走系统文件选择器，不需要存储权限，用户自己决定存哪 */
     private void exportCsv() {
-        List<Bill> all = dao.queryAll();
-        if (all.isEmpty()) {
-            Toast.makeText(this, R.string.profile_export_empty, Toast.LENGTH_SHORT).show();
-            return;
-        }
-        Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
-        intent.addCategory(Intent.CATEGORY_OPENABLE);
-        intent.setType("text/csv");
-        intent.putExtra(Intent.EXTRA_TITLE, "小账本账单_" + currentMonth + ".csv");
-        startActivityForResult(intent, REQ_EXPORT_CSV);
+        // 判空用 COUNT(*)，不必为此把全表拉进内存（原来这里查一次全表，
+        // onActivityResult 里又查一次，两次结果第一次还直接丢掉）
+        IO.execute(() -> {
+            final int total = dao.count();
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
+                if (total == 0) {
+                    Toast.makeText(this, R.string.profile_export_empty, Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                intent.addCategory(Intent.CATEGORY_OPENABLE);
+                intent.setType("text/csv");
+                intent.putExtra(Intent.EXTRA_TITLE, "小账本账单_" + currentMonth + ".csv");
+                startActivityForResult(intent, REQ_EXPORT_CSV);
+            });
+        });
     }
 
     @Override
@@ -386,22 +417,48 @@ public class MainActivity extends AppCompatActivity {
         }
         Uri uri = data.getData();
         if (requestCode == REQ_EXPORT_CSV) {
-            List<Bill> all = dao.queryAll();
-            try (OutputStream os = getContentResolver().openOutputStream(uri)) {
-                if (os == null) {
-                    throw new IllegalStateException("empty stream");
-                }
-                os.write(CsvExporter.build(all).getBytes("UTF-8"));
-                os.flush();
-                Toast.makeText(this, getString(R.string.profile_export_done, all.size()),
-                        Toast.LENGTH_SHORT).show();
-            } catch (Exception e) {
-                Toast.makeText(this, R.string.profile_export_fail, Toast.LENGTH_SHORT).show();
-            }
+            exportToUri(uri);
         } else if (requestCode == REQ_IMPORT_CSV) {
             handleImport(uri);
         }
     }
+
+    /** 查库 + 拼 CSV + 写文件全在子线程；主线程只弹结果 */
+    private void exportToUri(Uri uri) {
+        Toast.makeText(this, R.string.csv_export_doing, Toast.LENGTH_SHORT).show();
+        final android.content.Context appCtx = getApplicationContext();
+        IO.execute(() -> {
+            try {
+                List<Bill> all = dao.queryAll();
+                String csv = com.jzteam.ledger.export.CsvExporter.buildCsv(appCtx, all);
+                try (OutputStream os = getContentResolver().openOutputStream(uri)) {
+                    if (os == null) {
+                        throw new IllegalStateException("empty stream");
+                    }
+                    os.write(csv.getBytes("UTF-8"));
+                    os.flush();
+                }
+                final int size = all.size();
+                runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) {
+                        return;
+                    }
+                    Toast.makeText(this, getString(R.string.profile_export_done, size),
+                            Toast.LENGTH_SHORT).show();
+                });
+            } catch (Exception e) {
+                runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) {
+                        return;
+                    }
+                    Toast.makeText(this, R.string.profile_export_fail, Toast.LENGTH_SHORT).show();
+                });
+            }
+        });
+    }
+
+    /** 导入上限：8MB。超过就明确报错，而不是静默截断后照常提示「已导入 N 笔」 */
+    private static final int IMPORT_MAX_BYTES = 8 * 1024 * 1024;
 
     /** 导入：系统文件选择器 → 解析 → 预览 → 确认后落库 */
     private void importCsv() {
@@ -414,43 +471,63 @@ public class MainActivity extends AppCompatActivity {
         startActivityForResult(intent, REQ_IMPORT_CSV);
     }
 
+    /**
+     * 读文件 + 查已有单号 + 全量解析都在子线程。
+     * <p>
+     * 原来这一整段跑在主线程：读 8MB 文件、拉全表、解析成 {@code List<List<String>>}，
+     * 导入支付宝/微信一年账单时必然 ANR。
+     */
     private void handleImport(Uri uri) {
-        String text;
-        try (InputStream is = getContentResolver().openInputStream(uri);
-             ByteArrayOutputStream bos = new ByteArrayOutputStream()) {
-            if (is == null) {
-                throw new IllegalStateException("no stream");
-            }
-            byte[] buffer = new byte[8192];
-            int read;
-            while ((read = is.read(buffer)) > 0) {
-                bos.write(buffer, 0, read);
-                if (bos.size() > 8 * 1024 * 1024) {
-                    break;
+        Toast.makeText(this, R.string.import_parsing, Toast.LENGTH_SHORT).show();
+        IO.execute(() -> {
+            String text;
+            try (InputStream is = getContentResolver().openInputStream(uri);
+                 ByteArrayOutputStream bos = new ByteArrayOutputStream()) {
+                if (is == null) {
+                    throw new IllegalStateException("no stream");
                 }
+                byte[] buffer = new byte[8192];
+                int read;
+                while ((read = is.read(buffer)) > 0) {
+                    bos.write(buffer, 0, read);
+                    if (bos.size() > IMPORT_MAX_BYTES) {
+                        // 明确中止并告知用户，绝不能截断后照常解析——
+                        // 那会让用户以为「已导入 N 笔」是完整结果
+                        runOnUiThread(() -> {
+                            if (!isFinishing() && !isDestroyed()) {
+                                Toast.makeText(this, R.string.import_too_large,
+                                        Toast.LENGTH_LONG).show();
+                            }
+                        });
+                        return;
+                    }
+                }
+                text = BillImporter.decode(bos.toByteArray());
+            } catch (Exception e) {
+                runOnUiThread(() -> {
+                    if (!isFinishing() && !isDestroyed()) {
+                        Toast.makeText(this, R.string.import_fail, Toast.LENGTH_SHORT).show();
+                    }
+                });
+                return;
             }
-            text = BillImporter.decode(bos.toByteArray());
-        } catch (Exception e) {
-            Toast.makeText(this, R.string.import_fail, Toast.LENGTH_SHORT).show();
-            return;
-        }
 
-        Set<String> existing = new HashSet<>();
-        for (Bill b : dao.queryAll()) {
-            if (b.extId != null) {
-                existing.add(b.extId);
-            }
-        }
-        BillImporter.Result result = BillImporter.parse(text, existing);
-        if (result.bills.isEmpty()) {
-            Toast.makeText(this, result.duplicates > 0
-                            ? getString(R.string.import_all_dup, result.duplicates)
-                            : getString(R.string.import_none),
-                    Toast.LENGTH_LONG).show();
-            return;
-        }
-
-        showImportSheet(result);
+            Set<String> existing = dao.allExtIds();
+            BillImporter.Result result = BillImporter.parse(text, existing);
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
+                if (result.bills.isEmpty()) {
+                    Toast.makeText(this, result.duplicates > 0
+                                    ? getString(R.string.import_all_dup, result.duplicates)
+                                    : getString(R.string.import_none),
+                            Toast.LENGTH_LONG).show();
+                    return;
+                }
+                showImportSheet(result);
+            });
+        });
     }
 
     /** 导入结果用底部弹层呈现：大号合计 + 一行明细，比系统白框更贴整体风格 */
@@ -478,13 +555,21 @@ public class MainActivity extends AppCompatActivity {
         view.findViewById(R.id.btn_import_cancel).setOnClickListener(v -> dialog.dismiss());
         view.findViewById(R.id.btn_import_confirm).setOnClickListener(v -> {
             dialog.dismiss();
-            for (Bill bill : result.bills) {
-                dao.insert(bill);
-            }
-            Toast.makeText(this, getString(R.string.import_done, result.bills.size()),
-                    Toast.LENGTH_SHORT).show();
-            refreshAll();
-            bindProfile();
+            // 批量写库放子线程 + 单事务：要么全成功，要么一条不写，
+            // 中途失败不会留下「导入了一半」的中间状态
+            final List<Bill> pending = result.bills;
+            IO.execute(() -> {
+                final int inserted = dao.insertAll(pending);
+                runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) {
+                        return;
+                    }
+                    Toast.makeText(this, getString(R.string.import_done, inserted),
+                            Toast.LENGTH_SHORT).show();
+                    refreshAll();
+                    bindProfile();
+                });
+            });
         });
         dialog.show();
     }
