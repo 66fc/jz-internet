@@ -12,9 +12,9 @@
         android:clipToPadding="false"
         android:divider="@null"
         android:dividerHeight="0dp"
-        android:paddingStart="@dimen/space_3"
-        android:paddingTop="@dimen/space_3"
-        android:paddingEnd="@dimen/space_3"
+        android:paddingStart="@dimen/page_gutter"
+        android:paddingTop="@dimen/space_2"
+        android:paddingEnd="@dimen/page_gutter"
         android:paddingBottom="96dp"
         android:scrollbars="none" />
 

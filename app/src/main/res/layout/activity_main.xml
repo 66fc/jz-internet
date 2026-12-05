@@ -7,20 +7,119 @@
     android:background="@color/bg_page"
     android:orientation="vertical">
 
-    <!-- 顶部汇总区：主数字只有一个，其余降到辅助层级 -->
+    <!-- 顶部汇总区：极简留白 + 方案 B 左右快切月份胶囊 + 预算微卡 -->
     <LinearLayout
+        android:id="@+id/home_header"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="@color/brand_header"
+        android:background="@color/bg_page"
         android:orientation="vertical"
         android:paddingStart="@dimen/page_gutter"
         android:paddingTop="@dimen/space_4"
         android:paddingEnd="@dimen/page_gutter"
-        android:paddingBottom="@dimen/space_5">
+        android:paddingBottom="@dimen/space_4">
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <!-- 可点击账号入口 -->
+            <LinearLayout
+                android:id="@+id/btn_account_entry"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:background="?attr/selectableItemBackground"
+                android:orientation="vertical"
+                android:paddingTop="4dp"
+                android:paddingBottom="4dp">
+
+                <TextView
+                    android:id="@+id/tv_hello"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textColor="@color/text_sub"
+                    android:textSize="12sp"
+                    tools:text="晚上好" />
+
+                <TextView
+                    android:id="@+id/tv_user"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:fontFamily="sans-serif-medium"
+                    android:textColor="@color/text_main"
+                    android:textSize="15sp"
+                    tools:text="leoplod" />
+            </LinearLayout>
+
+            <!-- 方案 B 月份快切胶囊：‹ 2026年12月 › -->
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="34dp"
+                android:background="@drawable/bg_chip_outline"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="4dp"
+                android:paddingEnd="4dp">
+
+                <ImageButton
+                    android:id="@+id/btn_prev_month"
+                    android:layout_width="30dp"
+                    android:layout_height="30dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/label_expense_month"
+                    android:src="@drawable/ic_chevron_left" />
+
+                <TextView
+                    android:id="@+id/tv_month"
+                    android:layout_width="wrap_content"
+                    android:layout_height="match_parent"
+                    android:fontFamily="sans-serif-medium"
+                    android:gravity="center"
+                    android:paddingStart="4dp"
+                    android:paddingEnd="4dp"
+                    android:textColor="@color/text_main"
+                    android:textSize="12.5sp"
+                    tools:text="2026年12月" />
+
+                <ImageButton
+                    android:id="@+id/btn_next_month"
+                    android:layout_width="30dp"
+                    android:layout_height="30dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/label_expense_month"
+                    android:src="@drawable/ic_chevron_right" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_5"
+            android:text="@string/label_expense_month"
+            android:textColor="@color/text_sub"
+            android:textSize="@dimen/text_aux" />
+
+        <TextView
+            android:id="@+id/tv_total_expense"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:fontFamily="sans-serif-medium"
+            android:fontFeatureSettings="tnum"
+            android:includeFontPadding="false"
+            android:letterSpacing="-0.02"
+            android:text="¥0.00"
+            android:textColor="@color/text_main"
+            android:textSize="@dimen/text_hero" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_4"
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
@@ -31,89 +130,30 @@
                 android:orientation="vertical">
 
                 <TextView
-                    android:id="@+id/tv_hello"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:alpha="0.72"
-                    android:textColor="@color/white"
-                    android:textSize="@dimen/text_tag"
-                    tools:text="晚上好" />
-
-                <TextView
-                    android:id="@+id/tv_user"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
-                    android:fontFamily="sans-serif-medium"
-                    android:textColor="@color/white"
-                    android:textSize="14sp"
-                    tools:text="leoplod" />
-            </LinearLayout>
-
-            <TextView
-                android:id="@+id/tv_month"
-                android:layout_width="wrap_content"
-                android:layout_height="32dp"
-                android:background="@drawable/bg_month_chip"
-                android:gravity="center"
-                android:paddingStart="@dimen/space_3"
-                android:paddingEnd="@dimen/space_3"
-                android:textColor="@color/white"
-                android:textSize="@dimen/text_aux"
-                tools:text="2026年12月" />
-        </LinearLayout>
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/space_4"
-            android:alpha="0.72"
-            android:text="@string/label_expense_month"
-            android:textColor="@color/white"
-            android:textSize="@dimen/text_tag" />
-
-        <TextView
-            android:id="@+id/tv_total_expense"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:fontFamily="sans-serif-medium"
-            android:fontFeatureSettings="tnum"
-            android:text="¥0.00"
-            android:textColor="@color/white"
-            android:textSize="@dimen/text_amount_xl" />
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/space_3"
-            android:orientation="horizontal">
-
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:orientation="vertical">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:alpha="0.66"
                     android:text="@string/label_income"
-                    android:textColor="@color/white"
+                    android:textColor="@color/text_sub"
                     android:textSize="@dimen/text_tag" />
 
                 <TextView
                     android:id="@+id/tv_total_income"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
+                    android:layout_marginTop="3dp"
                     android:fontFamily="sans-serif-medium"
                     android:fontFeatureSettings="tnum"
                     android:text="¥0.00"
-                    android:textColor="@color/white"
-                    android:textSize="16sp" />
+                    android:textColor="@color/income_green"
+                    android:textSize="15sp" />
             </LinearLayout>
+
+            <View
+                android:layout_width="1dp"
+                android:layout_height="26dp"
+                android:layout_marginStart="@dimen/space_4"
+                android:layout_marginEnd="@dimen/space_4"
+                android:background="@color/divider" />
 
             <LinearLayout
                 android:layout_width="0dp"
@@ -124,42 +164,40 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:alpha="0.66"
                     android:text="@string/label_balance"
-                    android:textColor="@color/white"
+                    android:textColor="@color/text_sub"
                     android:textSize="@dimen/text_tag" />
 
                 <TextView
                     android:id="@+id/tv_balance"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
+                    android:layout_marginTop="3dp"
                     android:fontFamily="sans-serif-medium"
                     android:fontFeatureSettings="tnum"
                     android:text="¥0.00"
-                    android:textColor="@color/brand_accent"
-                    android:textSize="16sp" />
+                    android:textColor="@color/text_main"
+                    android:textSize="15sp" />
             </LinearLayout>
         </LinearLayout>
 
-        <!-- 没设预算时整块隐藏，不留一条空进度条 -->
+        <!-- 方案 B 预算微卡：可点击打开独立预算设置弹窗 -->
         <LinearLayout
             android:id="@+id/budget_block"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/space_4"
-            android:background="@drawable/bg_budget_track"
+            android:background="@drawable/bg_chip_soft"
             android:orientation="vertical"
-            android:paddingStart="@dimen/space_3"
+            android:paddingStart="14dp"
             android:paddingTop="10dp"
-            android:paddingEnd="@dimen/space_3"
-            android:paddingBottom="10dp"
-            android:visibility="gone"
-            tools:visibility="visible">
+            android:paddingEnd="14dp"
+            android:paddingBottom="10dp">
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:gravity="center_vertical"
                 android:orientation="horizontal">
 
                 <TextView
@@ -167,45 +205,55 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:alpha="0.85"
-                    android:textColor="@color/white"
-                    android:textSize="@dimen/text_tag"
-                    tools:text="剩余 ¥1,713.60" />
+                    android:fontFamily="sans-serif-medium"
+                    android:fontFeatureSettings="tnum"
+                    android:textColor="@color/text_main"
+                    android:textSize="12sp"
+                    tools:text="预算剩余 ¥56.00" />
 
                 <TextView
                     android:id="@+id/tv_budget_total"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:alpha="0.85"
-                    android:textColor="@color/white"
-                    android:textSize="@dimen/text_tag"
-                    tools:text="预算 ¥3,000.00" />
+                    android:fontFeatureSettings="tnum"
+                    android:textColor="@color/text_sub"
+                    android:textSize="11.5sp"
+                    tools:text="81% / ¥300 ✎" />
             </LinearLayout>
 
             <ProgressBar
                 android:id="@+id/pb_budget"
                 style="@android:style/Widget.Material.ProgressBar.Horizontal"
                 android:layout_width="match_parent"
-                android:layout_height="6dp"
-                android:layout_marginTop="@dimen/space_2"
+                android:layout_height="5dp"
+                android:layout_marginTop="8dp"
                 android:max="1000"
                 android:progress="0"
-                android:progressBackgroundTint="#33FFFFFF"
-                android:progressTint="@color/brand_accent" />
+                android:progressBackgroundTint="@color/track"
+                android:progressTint="@color/brand_primary" />
         </LinearLayout>
     </LinearLayout>
+
+    <View
+        android:id="@+id/header_divider"
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@color/divider" />
 
     <com.google.android.material.tabs.TabLayout
         android:id="@+id/tab_layout"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:background="@color/card_white"
+        android:layout_height="46dp"
+        android:background="@color/bg_page"
         app:tabIndicatorColor="@color/brand_primary"
-        app:tabIndicatorHeight="3dp"
+        app:tabIndicatorFullWidth="false"
+        app:tabIndicatorHeight="2dp"
+        app:tabRippleColor="@android:color/transparent"
         app:tabSelectedTextColor="@color/brand_primary"
         app:tabTextColor="@color/text_sub" />
 
     <FrameLayout
+        android:id="@+id/page_container"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1">
@@ -215,15 +263,47 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent" />
 
+        <!-- 统计页由代码动态放入 StatsFragment -->
+        <FrameLayout
+            android:id="@+id/stats_container"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:visibility="gone" />
+
+        <include
+            android:id="@+id/profile_page"
+            layout="@layout/page_profile"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:visibility="gone" />
+
         <com.google.android.material.floatingactionbutton.FloatingActionButton
             android:id="@+id/fab_add"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="bottom|end"
-            android:layout_margin="@dimen/page_gutter"
+            android:layout_marginStart="@dimen/space_5"
+            android:layout_marginEnd="@dimen/space_5"
+            android:layout_marginBottom="@dimen/space_6"
             android:contentDescription="@string/fab_add"
             android:src="@android:drawable/ic_input_add"
-            app:backgroundTint="@color/brand_accent"
+            app:backgroundTint="@color/brand_primary"
+            app:elevation="4dp"
             app:tint="@color/white" />
     </FrameLayout>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@color/divider" />
+
+    <com.google.android.material.bottomnavigation.BottomNavigationView
+        android:id="@+id/bottom_nav"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/bg_page"
+        app:itemIconTint="@color/nav_item_tint"
+        app:itemTextColor="@color/nav_item_tint"
+        app:labelVisibilityMode="labeled"
+        app:menu="@menu/menu_bottom_nav" />
 </LinearLayout>

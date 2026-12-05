@@ -2,78 +2,78 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
-    android:layout_height="68dp"
-    android:layout_marginBottom="@dimen/space_2"
-    android:background="@drawable/bg_card"
-    android:gravity="center_vertical"
-    android:orientation="horizontal"
-    android:paddingStart="@dimen/space_3"
-    android:paddingEnd="@dimen/space_4">
-
-    <!-- 底色与图标色由 BillAdapter 按分类色设置，所以这里不写死 -->
-    <FrameLayout
-        android:id="@+id/icon_box"
-        android:layout_width="42dp"
-        android:layout_height="42dp">
-
-        <ImageView
-            android:id="@+id/iv_cat"
-            android:layout_width="22dp"
-            android:layout_height="22dp"
-            android:layout_gravity="center"
-            android:contentDescription="@null"
-            tools:src="@drawable/ic_cat_food" />
-    </FrameLayout>
+    android:layout_height="wrap_content"
+    android:orientation="vertical">
 
     <LinearLayout
-        android:layout_width="0dp"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginStart="@dimen/space_3"
-        android:layout_weight="1"
-        android:orientation="vertical">
+        android:background="?attr/selectableItemBackground"
+        android:gravity="center_vertical"
+        android:minHeight="60dp"
+        android:orientation="horizontal"
+        android:paddingTop="10dp"
+        android:paddingBottom="10dp">
 
-        <TextView
-            android:id="@+id/tv_category"
-            android:layout_width="wrap_content"
+        <!-- 底色与图标色由 BillAdapter 按分类色设置 -->
+        <FrameLayout
+            android:id="@+id/icon_box"
+            android:layout_width="40dp"
+            android:layout_height="40dp">
+
+            <ImageView
+                android:id="@+id/iv_cat"
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:layout_gravity="center"
+                android:contentDescription="@null"
+                tools:src="@drawable/ic_cat_food" />
+        </FrameLayout>
+
+        <LinearLayout
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:textColor="@color/text_main"
-            android:textSize="15sp"
-            android:textStyle="bold"
-            tools:text="餐饮" />
+            android:layout_marginStart="@dimen/space_3"
+            android:layout_weight="1"
+            android:orientation="vertical">
 
-        <TextView
-            android:id="@+id/tv_note"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="3dp"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:textColor="@color/text_sub"
-            android:textSize="12sp"
-            tools:text="午饭 · 一食堂" />
-    </LinearLayout>
+            <TextView
+                android:id="@+id/tv_category"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-medium"
+                android:textColor="@color/text_main"
+                android:textSize="15sp"
+                tools:text="餐饮" />
 
-    <LinearLayout
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:gravity="end"
-        android:orientation="vertical">
+            <TextView
+                android:id="@+id/tv_note"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="@color/text_sub"
+                android:textSize="12sp"
+                tools:text="午饭 · 一食堂" />
+        </LinearLayout>
 
         <TextView
             android:id="@+id/tv_amount"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:layout_marginStart="@dimen/space_3"
             android:fontFamily="sans-serif-medium"
             android:fontFeatureSettings="tnum"
-            android:textSize="17sp"
+            android:textSize="16sp"
             tools:text="-¥25.00" />
-
-        <TextView
-            android:id="@+id/tv_date"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="3dp"
-            android:textColor="@color/text_sub"
-            android:textSize="@dimen/text_tag" />
     </LinearLayout>
+
+    <!-- 同组内用 1dp 发丝线分隔，每组最后一项隐藏 -->
+    <View
+        android:id="@+id/v_divider"
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:layout_marginStart="52dp"
+        android:background="@color/divider" />
 </LinearLayout>

@@ -106,4 +106,59 @@ public class Prefs {
     public void setBudget(String ym, long fen) {
         sp.edit().putLong(KEY_BUDGET_PREFIX + ym, fen).apply();
     }
+
+    // ---------------- 自定义分类 ----------------
+
+    private static final String KEY_CUSTOM_PREFIX = "custom_cat_";
+
+    /** 自定义分类名列表；0 支出，1 收入 */
+    public java.util.List<String> getCustomCategories(int type) {
+        String raw = sp.getString(KEY_CUSTOM_PREFIX + type, "");
+        java.util.List<String> list = new java.util.ArrayList<>();
+        if (raw == null || raw.isEmpty()) {
+            return list;
+        }
+        for (String s : raw.split("\n")) {
+            if (!s.trim().isEmpty()) {
+                list.add(s.trim());
+            }
+        }
+        return list;
+    }
+
+    public void setCustomCategories(int type, java.util.List<String> names) {
+        StringBuilder sb = new StringBuilder();
+        for (String s : names) {
+            if (sb.length() > 0) {
+                sb.append('\n');
+            }
+            sb.append(s);
+        }
+        sp.edit().putString(KEY_CUSTOM_PREFIX + type, sb.toString()).apply();
+    }
+
+    // ---------------- 外观 ----------------
+
+    private static final String KEY_DARK_MODE = "dark_mode";
+
+    /** 未设置过时跟随系统 */
+    public boolean isDarkMode() {
+        if (sp.contains(KEY_DARK_MODE)) {
+            return sp.getBoolean(KEY_DARK_MODE, false);
+        }
+        int mode = sp.getInt("system_night", -1);
+        if (mode != -1) {
+            return mode == 1;
+        }
+        return false;
+    }
+
+    public void setDarkMode(boolean dark) {
+        sp.edit().putBoolean(KEY_DARK_MODE, dark).apply();
+    }
+
+    /** 记录系统当前是否深色，作为首次进入 App 的默认值 */
+    public void cacheSystemNight(boolean night) {
+        sp.edit().putInt("system_night", night ? 1 : 0).apply();
+    }
 }

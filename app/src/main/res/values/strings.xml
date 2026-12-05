@@ -7,8 +7,12 @@
     <string name="login_username">用户名</string>
     <string name="login_password">密码</string>
     <string name="login_action">登录</string>
-    <string name="login_action_register">注册新账号</string>
+    <string name="login_action_register">注册并进入首页</string>
+    <string name="login_switch_to_register">第一次使用？创建新账号</string>
+    <string name="login_switch_to_login">已有本机账号？返回登录</string>
     <string name="login_hint_new">账号与账单只保存在本机，密码以随机盐 + SHA-256 存哈希，不上传、不存明文</string>
+    <string name="login_username_hint">输入用户名（至少 2 个字符）</string>
+    <string name="login_password_hint">输入密码（至少 4 位）</string>
     <string name="login_error_empty">用户名和密码都不能为空</string>
     <string name="login_error_password">密码至少 4 位</string>
     <string name="login_error_username_short">用户名至少 2 个字符</string>
@@ -37,6 +41,28 @@
     <string name="empty_expense">这个月还没有支出</string>
     <string name="empty_income">这个月还没有收入</string>
     <string name="empty_desc">点右下角的「+」，记下第一笔</string>
+    <string name="budget_set_prompt">未设本月预算 · 点击设置</string>
+    <string name="budget_over_home">超支 %1$s</string>
+    <string name="budget_left_home">预算剩余 %1$s</string>
+    <string name="day_sum_expense">支出 %1$s</string>
+    <string name="day_sum_income">收入 %1$s</string>
+    <string name="home_user_badge">本机</string>
+
+    <!-- 弹窗：月份 / 预算 / 账号 -->
+    <string name="month_picker_title">切换账单月份</string>
+    <string name="month_picker_desc">按月隔离查询，首页汇总与统计同步刷新</string>
+    <string name="budget_dialog_title">设置 %1$s 预算</string>
+    <string name="budget_dialog_desc">独立弹窗调整，不占用记一笔页面空间</string>
+    <string name="budget_clear">清除预算</string>
+    <string name="budget_target_label">目标上限（元）</string>
+    <string name="budget_confirm">确定</string>
+    <string name="budget_cleared_toast">已清除本月预算</string>
+    <string name="budget_saved_toast">本月预算已保存</string>
+    <string name="account_subtitle">本机离线账号 · 账单数据仅存本地</string>
+    <string name="account_budget_entry">本月预算设置</string>
+    <string name="account_logout">退出当前登录</string>
+    <string name="account_logout_confirm">退出后将返回登录页，本地账单数据不会丢失。</string>
+    <string name="account_logout_yes">退出登录</string>
 
     <!-- 记一笔 -->
     <string name="add_title">记一笔</string>
@@ -47,19 +73,28 @@
     <string name="add_category">类别</string>
     <string name="add_date">日期</string>
     <string name="add_note">备注（选填，最多 20 字）</string>
+    <string name="add_note_label">备注</string>
+    <string name="add_select_category">选择分类</string>
+    <string name="add_amount_label">金额（%1$s）</string>
+    <string name="add_budget_moved_hint">本月预算已移至首页与统计页弹窗设置</string>
     <string name="add_budget">本月预算</string>
-    <string name="add_save">保存</string>
+    <string name="add_save">保存这一笔</string>
     <string name="add_toast_saved">已保存</string>
     <string name="add_error_amount">请输入大于 0 的金额</string>
 
     <!-- 统计 -->
+    <string name="stats_header_title">收支统计与预算</string>
+    <string name="stats_dim_expense">支出</string>
+    <string name="stats_dim_income">收入</string>
     <string name="stats_pie_title">本月分类占比</string>
-    <string name="stats_bar_title">近 6 个月支出</string>
+    <string name="stats_bar_title">近 6 个月趋势</string>
     <string name="stats_rank_title">分类排行</string>
-    <string name="stats_budget_title">本月预算</string>
-    <string name="stats_budget_empty">还没有设置预算，去记一笔页面下方拖动滑块设置</string>
+    <string name="stats_budget_title">本月预算 · 点击调整</string>
+    <string name="stats_budget_empty">未设置本月预算，点击此处快速设定</string>
     <string name="stats_over_budget">已超支 %1$s 元</string>
     <string name="stats_left_budget">还剩 %1$s 元</string>
+    <string name="stats_empty_expense">本月还没有支出</string>
+    <string name="stats_empty_income">本月还没有收入</string>
 
     <!-- 菜单 -->
     <string name="menu_edit">编辑</string>
@@ -68,4 +103,85 @@
     <string name="delete_confirm_yes">删除</string>
     <string name="delete_confirm_no">取消</string>
     <string name="deleted">已删除</string>
+
+    <!-- 底部导航 -->
+    <string name="nav_home">首页</string>
+    <string name="nav_stats">统计</string>
+    <string name="nav_profile">我的</string>
+    <string name="profile_title">我的</string>
+    <string name="profile_about">关于小账本</string>
+    <string name="profile_version">v1.0</string>
+    <string name="profile_section_settings">设置</string>
+    <string name="profile_section_other">其他</string>
+    <string name="profile_export">导出账单 CSV</string>
+    <string name="profile_export_hint">全部记录</string>
+    <string name="profile_theme">深色模式</string>
+    <string name="profile_clear_data">清空本地账单</string>
+    <string name="profile_clear_confirm">将删除本机保存的全部账单，且无法恢复，确定继续？</string>
+    <string name="profile_cleared">已清空本地账单</string>
+    <string name="profile_export_done">已导出 %1$d 条记录</string>
+    <string name="profile_export_fail">导出失败，请重试</string>
+    <string name="profile_export_empty">还没有可导出的账单</string>
+    <string name="profile_about_message">小账本 v1.0\n课程作业 · 本地记账\n账单只保存在本机，不上传服务器</string>
+
+    <!-- 分类管理 -->
+    <string name="profile_category_manage">分类管理</string>
+    <string name="category_title">分类管理</string>
+    <string name="category_add">新增分类</string>
+    <string name="category_edit">重命名分类</string>
+    <string name="category_delete">删除分类</string>
+    <string name="category_builtin">内置</string>
+    <string name="category_hint">分类名称（最多 6 个字）</string>
+    <string name="category_name_empty">请输入分类名称</string>
+    <string name="category_exists">已有同名分类</string>
+    <string name="category_delete_confirm">删除分类「%1$s」？已有账单不会删除，图标会回落到「其他」。</string>
+    <string name="category_builtin_only">内置分类</string>
+    <string name="category_custom_count">%1$d 个自定义</string>
+    <string name="more_category_title">更多分类</string>
+    <string name="more_category_desc">点一个分类加入你的分类列表，下次直接可选</string>
+
+    <!-- 导入 / 通知监听 / 隐私 -->
+    <string name="profile_import">导入账单 CSV</string>
+    <string name="profile_import_hint">支付宝 / 微信</string>
+    <string name="profile_notify">自动记账提醒</string>
+    <string name="profile_notify_on">已开启</string>
+    <string name="profile_notify_off">未开启</string>
+    <string name="notify_service_label">小账本 · 支付提醒</string>
+    <string name="notify_dialog_title">自动记账提醒</string>
+    <string name="notify_dialog_desc">开启后，小账本只读取微信、支付宝的支付通知，提取金额后弹一条「记一笔」提醒。\n\n· 只读通知标题与正文，不读其它内容\n· 结果不写盘、不上传，你确认后才成为账单\n· 需在系统设置里授权「通知使用权」，可随时关闭</string>
+    <string name="notify_dialog_open">去授权</string>
+    <string name="notify_dialog_disable">去关闭</string>
+    <string name="notify_dialog_ok">知道了</string>
+    <string name="notify_dialog_cancel">以后再说</string>
+    <string name="profile_privacy">隐私政策</string>
+    <string name="privacy_title">隐私政策</string>
+    <string name="privacy_body">小账本（课程作业）隐私说明\n\n一、保存什么\n账单、分类、预算、账号密码哈希与外观设置，全部存在本机 SQLite 和本地偏好里。\n\n二、不上传什么\n本应用未申请网络权限，不会把任何数据发往服务器，也没有云端账号。\n\n三、通知监听（自动记账提醒）\n· 用途：仅在微信、支付宝推送支付成功通知时，读取通知标题与正文里的金额，生成一条「记一笔」提醒。\n· 范围：只处理微信（com.tencent.mm）与支付宝（com.eg.android.AlipayGphone）的通知，其它应用一律忽略。\n· 存储：解析结果只用于生成提醒，不写入磁盘、不导出、不上传；你确认后才成为一条账单。\n· 控制：可在「我的 → 自动记账提醒」或系统「通知使用权」里随时关闭，关闭后服务不接收任何通知。\n\n四、导入与导出\n文件由你主动选择路径，应用只读写你选中的那一个文件；导入按交易单号去重。\n\n五、权限清单\n· 通知使用权（可选）：仅用于上述提醒\n· 未申请网络、定位、通讯录、短信、存储权限\n\n六、联系方式\n课程项目，如有疑问请通过课程渠道联系作者。</string>
+    <string name="import_title">导入账单</string>
+    <string name="import_none">没识别到可导入的账单，请确认是支付宝或微信导出的 CSV</string>
+    <string name="import_all_dup">这 %1$d 笔都已导入过，没有新增</string>
+    <string name="import_expense_label">支出合计</string>
+    <string name="import_income_label">收入合计</string>
+    <string name="import_source">来源 · %1$s</string>
+    <string name="import_count">%1$d 笔</string>
+    <string name="import_skipped_line">重复 %1$d 笔 · 无法识别 %2$d 笔</string>
+    <string name="import_clean_line">没有重复，也没有无法识别的记录</string>
+    <string name="import_sheet_hint">确认后写入本机。分类可在「我的 → 分类管理」里调整，重复导入不会产生重复账单。</string>
+
+    <!-- 日期选择 -->
+    <string name="date_pick_title">选择日期</string>
+    <string name="date_pick_prev">上个月</string>
+    <string name="date_pick_next">下个月</string>
+    <string name="date_pick_today">回到今天</string>
+    <string name="date_month">%1$d年%2$d月</string>
+    <string name="week_mon">一</string>
+    <string name="week_tue">二</string>
+    <string name="week_wed">三</string>
+    <string name="week_thu">四</string>
+    <string name="week_fri">五</string>
+    <string name="week_sat">六</string>
+    <string name="week_sun">日</string>
+    <string name="import_summary">来源：%1$s\n识别 %2$d 笔：支出 %3$d 笔 %4$s，收入 %5$d 笔 %6$s\n重复跳过 %7$d 笔，无法识别 %8$d 笔</string>
+    <string name="import_confirm">确认导入</string>
+    <string name="import_done">已导入 %1$d 笔账单</string>
+    <string name="import_fail">读取文件失败，请换个文件再试</string>
 </resources>

@@ -12,7 +12,7 @@ import androidx.annotation.Nullable;
 public class DbHelper extends SQLiteOpenHelper {
 
     private static final String DB_NAME = "xiaozhangben.db";
-    private static final int DB_VERSION = 1;
+    private static final int DB_VERSION = 2;
 
     public static final String TABLE_BILL = "bill";
     public static final String COL_ID = "id";
@@ -22,6 +22,8 @@ public class DbHelper extends SQLiteOpenHelper {
     public static final String COL_DATE = "date";
     public static final String COL_NOTE = "note";
     public static final String COL_CREATED_AT = "created_at";
+    /** 外部账单的交易单号，用于导入去重；手记账单为 null */
+    public static final String COL_EXT_ID = "ext_id";
 
     private static final String SQL_CREATE_BILL =
             "CREATE TABLE " + TABLE_BILL + " (" +
@@ -31,7 +33,8 @@ public class DbHelper extends SQLiteOpenHelper {
                     COL_AMOUNT + " INTEGER NOT NULL, " +
                     COL_DATE + " TEXT NOT NULL, " +
                     COL_NOTE + " TEXT, " +
-                    COL_CREATED_AT + " INTEGER NOT NULL)";
+                    COL_CREATED_AT + " INTEGER NOT NULL, " +
+                    COL_EXT_ID + " TEXT)";
 
     private static final String SQL_CREATE_INDEX =
             "CREATE INDEX idx_bill_date ON " + TABLE_BILL + "(" + COL_DATE + ")";
@@ -57,8 +60,9 @@ public class DbHelper extends SQLiteOpenHelper {
 
     @Override
     public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
-        // 第一版没有历史数据需要迁移，直接重建即可
-        db.execSQL("DROP TABLE IF EXISTS " + TABLE_BILL);
-        onCreate(db);
+        // v2 只加一列外部单号，老数据必须保留，所以走 ALTER 而不是重建
+        if (oldVersion < 2) {
+            db.execSQL("ALTER TABLE " + TABLE_BILL + " ADD COLUMN " + COL_EXT_ID + " TEXT");
+        }
     }
 }

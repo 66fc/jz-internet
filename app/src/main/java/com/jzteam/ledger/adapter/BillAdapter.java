@@ -17,68 +17,132 @@ import com.jzteam.ledger.util.DateUtil;
 import com.jzteam.ledger.util.MoneyUtil;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
- * 账单列表适配器（ListView）：左边分类色图标块，右边金额按收支着色。
- * 分类底块用分类色的低透明度版本，图标本身用分类色，深浅色模式下都压得住。
+ * 账单列表适配器（方案 B 按日分组）：
+ * 每天先显示一行日期 + 当日小计，组内账单用 1dp 发丝线分隔，组尾隐藏分割线。
  */
 public class BillAdapter extends BaseAdapter {
 
-    /** 分类底块的透明度：约 18%，太浅看不清、太深盖住图标 */
+    private static final int TYPE_HEADER = 0;
+    private static final int TYPE_BILL = 1;
+
+    /** 分类底块的透明度：约 18%，浅深色下都柔和耐看 */
     private static final int BACKGROUND_ALPHA = 0x2E000000;
-    private static final float ICON_CORNER_DP = 14f;
+    private static final float ICON_CORNER_DP = 12f;
 
-    private final List<Bill> data = new ArrayList<>();
+    private final List<RowItem> rows = new ArrayList<>();
 
-    public void setData(List<Bill> list) {
-        data.clear();
-        if (list != null) {
-            data.addAll(list);
+    public void setData(List<Bill> list, int billType) {
+        rows.clear();
+        if (list != null && !list.isEmpty()) {
+            Map<String, List<Bill>> grouped = new LinkedHashMap<>();
+            for (Bill b : list) {
+                String key = b.date == null ? "" : b.date;
+                List<Bill> bucket = grouped.get(key);
+                if (bucket == null) {
+                    bucket = new ArrayList<>();
+                    grouped.put(key, bucket);
+                }
+                bucket.add(b);
+            }
+            for (Map.Entry<String, List<Bill>> entry : grouped.entrySet()) {
+                List<Bill> dayBills = entry.getValue();
+                long daySum = 0L;
+                for (Bill b : dayBills) {
+                    daySum += b.amount;
+                }
+                rows.add(RowItem.header(DateUtil.displayDay(entry.getKey()), daySum, billType));
+                for (int i = 0; i < dayBills.size(); i++) {
+                    rows.add(RowItem.bill(dayBills.get(i), i == dayBills.size() - 1));
+                }
+            }
         }
         notifyDataSetChanged();
     }
 
-    public List<Bill> getData() {
-        return data;
+    public Bill getBillAt(int position) {
+        if (position < 0 || position >= rows.size()) {
+            return null;
+        }
+        return rows.get(position).bill;
     }
 
     @Override
     public int getCount() {
-        return data.size();
+        return rows.size();
     }
 
     @Override
-    public Bill getItem(int position) {
-        return data.get(position);
+    public Object getItem(int position) {
+        return rows.get(position);
     }
 
     @Override
     public long getItemId(int position) {
-        return data.get(position).id;
+        Bill b = rows.get(position).bill;
+        return b != null ? b.id : -position - 1L;
+    }
+
+    @Override
+    public int getViewTypeCount() {
+        return 2;
+    }
+
+    @Override
+    public int getItemViewType(int position) {
+        return rows.get(position).isHeader ? TYPE_HEADER : TYPE_BILL;
+    }
+
+    @Override
+    public boolean isEnabled(int position) {
+        return !rows.get(position).isHeader;
     }
 
     @Override
     public View getView(int position, View convertView, ViewGroup parent) {
-        ViewHolder holder;
+        RowItem item = rows.get(position);
+        Context ctx = parent.getContext();
+
+        if (item.isHeader) {
+            HeaderHolder hh;
+            if (convertView == null) {
+                convertView = LayoutInflater.from(ctx)
+                        .inflate(R.layout.item_bill_day_header, parent, false);
+                hh = new HeaderHolder();
+                hh.dayTitle = convertView.findViewById(R.id.tv_day_title);
+                hh.daySum = convertView.findViewById(R.id.tv_day_sum);
+                convertView.setTag(hh);
+            } else {
+                hh = (HeaderHolder) convertView.getTag();
+            }
+            hh.dayTitle.setText(item.dayTitle);
+            int resId = item.billType == Bill.TYPE_EXPENSE
+                    ? R.string.day_sum_expense : R.string.day_sum_income;
+            hh.daySum.setText(ctx.getString(resId, MoneyUtil.format(item.daySum)));
+            return convertView;
+        }
+
+        BillHolder holder;
         if (convertView == null) {
-            convertView = LayoutInflater.from(parent.getContext())
+            convertView = LayoutInflater.from(ctx)
                     .inflate(R.layout.item_bill, parent, false);
-            holder = new ViewHolder();
+            holder = new BillHolder();
             holder.iconBox = convertView.findViewById(R.id.icon_box);
             holder.icon = convertView.findViewById(R.id.iv_cat);
             holder.category = convertView.findViewById(R.id.tv_category);
             holder.note = convertView.findViewById(R.id.tv_note);
             holder.amount = convertView.findViewById(R.id.tv_amount);
-            holder.date = convertView.findViewById(R.id.tv_date);
+            holder.divider = convertView.findViewById(R.id.v_divider);
             convertView.setTag(holder);
         } else {
-            holder = (ViewHolder) convertView.getTag();
+            holder = (BillHolder) convertView.getTag();
         }
 
-        Context ctx = parent.getContext();
-        Bill bill = data.get(position);
-
+        Bill bill = item.bill;
         int color = Category.colorOf(bill.type, bill.category);
         float density = ctx.getResources().getDisplayMetrics().density;
         GradientDrawable box = new GradientDrawable();
@@ -101,16 +165,48 @@ public class BillAdapter extends BaseAdapter {
         holder.amount.setText(MoneyUtil.formatWithSign(bill.amount, bill.type));
         holder.amount.setTextColor(ctx.getColor(
                 bill.isExpense() ? R.color.expense_red : R.color.income_green));
-        holder.date.setText(DateUtil.displayDay(bill.date));
+        holder.divider.setVisibility(item.lastInGroup ? View.INVISIBLE : View.VISIBLE);
         return convertView;
     }
 
-    private static class ViewHolder {
+    private static class RowItem {
+        final boolean isHeader;
+        final String dayTitle;
+        final long daySum;
+        final int billType;
+        final Bill bill;
+        final boolean lastInGroup;
+
+        private RowItem(boolean isHeader, String dayTitle, long daySum, int billType,
+                        Bill bill, boolean lastInGroup) {
+            this.isHeader = isHeader;
+            this.dayTitle = dayTitle;
+            this.daySum = daySum;
+            this.billType = billType;
+            this.bill = bill;
+            this.lastInGroup = lastInGroup;
+        }
+
+        static RowItem header(String dayTitle, long daySum, int billType) {
+            return new RowItem(true, dayTitle, daySum, billType, null, false);
+        }
+
+        static RowItem bill(Bill bill, boolean lastInGroup) {
+            return new RowItem(false, null, 0L, bill.type, bill, lastInGroup);
+        }
+    }
+
+    private static class HeaderHolder {
+        TextView dayTitle;
+        TextView daySum;
+    }
+
+    private static class BillHolder {
         FrameLayout iconBox;
         ImageView icon;
         TextView category;
         TextView note;
         TextView amount;
-        TextView date;
+        View divider;
     }
 }

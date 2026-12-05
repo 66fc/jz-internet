@@ -1,33 +1,64 @@
 package com.jzteam.ledger;
 
+import android.app.AlertDialog;
 import android.content.Intent;
+import android.content.res.ColorStateList;
+import android.content.res.Configuration;
+import android.net.Uri;
+import android.provider.Settings;
 import android.os.Bundle;
+import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
+import android.widget.EditText;
+import android.widget.GridLayout;
+import android.widget.LinearLayout;
 import android.widget.ProgressBar;
+import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.appcompat.app.AppCompatDelegate;
+import androidx.core.app.NotificationManagerCompat;
 import androidx.fragment.app.Fragment;
 import androidx.viewpager2.adapter.FragmentStateAdapter;
 import androidx.viewpager2.widget.ViewPager2;
 
-import com.jzteam.ledger.db.BillDao;
-import com.jzteam.ledger.fragment.BillListFragment;
-import com.jzteam.ledger.fragment.StatsFragment;
-import com.jzteam.ledger.util.DateUtil;
-import com.jzteam.ledger.util.MoneyUtil;
-import com.jzteam.ledger.util.Prefs;
+import com.google.android.material.bottomsheet.BottomSheetDialog;
+import com.google.android.material.bottomnavigation.BottomNavigationView;
 import com.google.android.material.floatingactionbutton.FloatingActionButton;
 import com.google.android.material.tabs.TabLayout;
 import com.google.android.material.tabs.TabLayoutMediator;
+import com.google.android.material.switchmaterial.SwitchMaterial;
+import com.jzteam.ledger.db.Bill;
+import com.jzteam.ledger.db.BillDao;
+import com.jzteam.ledger.fragment.BillListFragment;
+import com.jzteam.ledger.fragment.StatsFragment;
+import com.jzteam.ledger.util.BillImporter;
+import com.jzteam.ledger.util.Category;
+import com.jzteam.ledger.util.CsvExporter;
+import com.jzteam.ledger.util.DateUtil;
+import com.jzteam.ledger.util.MoneyUtil;
+import com.jzteam.ledger.util.Prefs;
 
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.util.Calendar;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 
 /**
- * 首页：顶部汇总 + Tab（支出 / 收入 / 统计）+ FAB 记一笔。
+ * 首页（方案 B）：顶部汇总 + 快切月份胶囊 + 预算微卡弹窗 + 账号抽屉 + Tab（支出/收入/统计）。
  */
 public class MainActivity extends AppCompatActivity {
+
+    private static final int[] BUDGET_PRESETS_YUAN = {300, 500, 1000, 2000};
+    private static final int REQ_EXPORT_CSV = 1001;
+    private static final int REQ_IMPORT_CSV = 1002;
 
     private TextView tvHello;
     private TextView tvUser;
@@ -35,22 +66,48 @@ public class MainActivity extends AppCompatActivity {
     private TextView tvTotalIncome;
     private TextView tvBalance;
     private TextView tvMonth;
-    private View budgetBlock;
     private TextView tvBudgetLeft;
     private TextView tvBudgetTotal;
     private ProgressBar pbBudget;
 
+    private View homeHeader;
+    private View headerDivider;
+    private TabLayout tabLayout;
+    private ViewPager2 viewPager;
+    private View statsContainer;
+    private View profilePage;
+    private FloatingActionButton fab;
+    private BottomNavigationView bottomNav;
+    private TextView tvProfileName;
+    private TextView tvProfileAvatar;
+    private TextView tvProfileBudget;
+    private TextView tvProfileExpense;
+    private TextView tvProfileIncome;
+    private TextView tvProfileBalance;
+    private TextView tvProfileCategoryCount;
+    private TextView tvProfileNotifyState;
+
     private BillDao dao;
     private Prefs prefs;
     private String currentMonth;
+    private int currentSection = R.id.nav_home;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
+        prefs = new Prefs(this);
+        Category.refresh(this);
+        // 外观：用户手动设过就按设置，没设过跟随系统
+        boolean night = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
+                == Configuration.UI_MODE_NIGHT_YES;
+        prefs.cacheSystemNight(night);
+        AppCompatDelegate.setDefaultNightMode(prefs.isDarkMode()
+                ? AppCompatDelegate.MODE_NIGHT_YES : AppCompatDelegate.MODE_NIGHT_NO);
+
         setContentView(R.layout.activity_main);
 
         dao = new BillDao(this);
-        prefs = new Prefs(this);
         currentMonth = DateUtil.currentMonth();
 
         tvHello = findViewById(R.id.tv_hello);
@@ -59,7 +116,6 @@ public class MainActivity extends AppCompatActivity {
         tvTotalIncome = findViewById(R.id.tv_total_income);
         tvBalance = findViewById(R.id.tv_balance);
         tvMonth = findViewById(R.id.tv_month);
-        budgetBlock = findViewById(R.id.budget_block);
         tvBudgetLeft = findViewById(R.id.tv_budget_left);
         tvBudgetTotal = findViewById(R.id.tv_budget_total);
         pbBudget = findViewById(R.id.pb_budget);
@@ -68,32 +124,389 @@ public class MainActivity extends AppCompatActivity {
         tvHello.setText(greeting());
         tvUser.setText(prefs.getUsername());
 
-        TabLayout tabLayout = findViewById(R.id.tab_layout);
-        ViewPager2 viewPager = findViewById(R.id.view_pager);
-        viewPager.setAdapter(new HomePagerAdapter(this));
-        new TabLayoutMediator(tabLayout, viewPager, (tab, position) -> {
-            switch (position) {
-                case 0:
-                    tab.setText(R.string.tab_expense);
-                    break;
-                case 1:
-                    tab.setText(R.string.tab_income);
-                    break;
-                default:
-                    tab.setText(R.string.tab_stats);
-                    break;
-            }
-        }).attach();
+        findViewById(R.id.btn_prev_month).setOnClickListener(v ->
+                switchMonth(DateUtil.shiftMonth(currentMonth, -1)));
+        findViewById(R.id.btn_next_month).setOnClickListener(v ->
+                switchMonth(DateUtil.shiftMonth(currentMonth, 1)));
+        tvMonth.setOnClickListener(v -> showMonthPickerDialog());
+        findViewById(R.id.budget_block).setOnClickListener(v -> showBudgetDialog());
+        findViewById(R.id.btn_account_entry).setOnClickListener(v -> showAccountDialog());
 
-        FloatingActionButton fab = findViewById(R.id.fab_add);
+        homeHeader = findViewById(R.id.home_header);
+        headerDivider = findViewById(R.id.header_divider);
+        tabLayout = findViewById(R.id.tab_layout);
+        viewPager = findViewById(R.id.view_pager);
+        statsContainer = findViewById(R.id.stats_container);
+        profilePage = findViewById(R.id.profile_page);
+        fab = findViewById(R.id.fab_add);
+        bottomNav = findViewById(R.id.bottom_nav);
+        tvProfileName = profilePage.findViewById(R.id.tv_profile_name);
+        tvProfileAvatar = profilePage.findViewById(R.id.tv_profile_avatar);
+        tvProfileBudget = profilePage.findViewById(R.id.tv_profile_budget);
+        tvProfileExpense = profilePage.findViewById(R.id.tv_profile_expense);
+        tvProfileIncome = profilePage.findViewById(R.id.tv_profile_income);
+        tvProfileBalance = profilePage.findViewById(R.id.tv_profile_balance);
+        tvProfileCategoryCount = profilePage.findViewById(R.id.tv_profile_category_count);
+        tvProfileNotifyState = profilePage.findViewById(R.id.tv_profile_notify_state);
+
+        viewPager.setAdapter(new HomePagerAdapter(this));
+        new TabLayoutMediator(tabLayout, viewPager, (tab, position) ->
+                tab.setText(position == 0 ? R.string.tab_expense : R.string.tab_income)).attach();
+
         fab.setOnClickListener(v ->
                 startActivity(new Intent(MainActivity.this, AddBillActivity.class)));
+
+        profilePage.findViewById(R.id.row_profile_budget)
+                .setOnClickListener(v -> showBudgetDialog());
+        profilePage.findViewById(R.id.row_profile_logout)
+                .setOnClickListener(v -> confirmLogout());
+        profilePage.findViewById(R.id.row_profile_export)
+                .setOnClickListener(v -> exportCsv());
+        profilePage.findViewById(R.id.row_profile_import)
+                .setOnClickListener(v -> importCsv());
+        profilePage.findViewById(R.id.row_profile_notify)
+                .setOnClickListener(v -> showNotifyDialog());
+        profilePage.findViewById(R.id.row_profile_privacy)
+                .setOnClickListener(v -> showPrivacyPolicy());
+        profilePage.findViewById(R.id.row_profile_clear)
+                .setOnClickListener(v -> confirmClearAll());
+        profilePage.findViewById(R.id.row_profile_category)
+                .setOnClickListener(v -> startActivity(
+                        new Intent(MainActivity.this, CategoryActivity.class)));
+        profilePage.findViewById(R.id.row_profile_about)
+                .setOnClickListener(v -> showInfoSheet(R.string.profile_about,
+                        getString(R.string.profile_about_message), 0, R.string.notify_dialog_ok, null));
+
+        SwitchMaterial swDark = profilePage.findViewById(R.id.sw_dark_mode);
+        swDark.setChecked(prefs.isDarkMode());
+        swDark.setOnCheckedChangeListener((button, checked) -> {
+            prefs.setDarkMode(checked);
+            AppCompatDelegate.setDefaultNightMode(checked
+                    ? AppCompatDelegate.MODE_NIGHT_YES : AppCompatDelegate.MODE_NIGHT_NO);
+        });
+
+        bottomNav.setOnItemSelectedListener(item -> {
+            showSection(item.getItemId());
+            return true;
+        });
+        int startSection = savedInstanceState != null
+                ? savedInstanceState.getInt("section", R.id.nav_home) : R.id.nav_home;
+        bottomNav.setSelectedItemId(startSection);
+        showSection(startSection);
+    }
+
+    @Override
+    protected void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putInt("section", currentSection);
+    }
+
+    /** 底部导航：首页（汇总 + 支出/收入） / 统计 / 我的 */
+    private void showSection(int itemId) {
+        currentSection = itemId;
+        boolean home = itemId == R.id.nav_home;
+        boolean stats = itemId == R.id.nav_stats;
+
+        homeHeader.setVisibility(home ? View.VISIBLE : View.GONE);
+        headerDivider.setVisibility(home ? View.VISIBLE : View.GONE);
+        tabLayout.setVisibility(home ? View.VISIBLE : View.GONE);
+        viewPager.setVisibility(home ? View.VISIBLE : View.GONE);
+        fab.setVisibility(home ? View.VISIBLE : View.GONE);
+        statsContainer.setVisibility(stats ? View.VISIBLE : View.GONE);
+        profilePage.setVisibility(itemId == R.id.nav_profile ? View.VISIBLE : View.GONE);
+
+        // 统计页只创建一次，之后靠可见性切换，避免来回重建丢状态
+        if (stats && getSupportFragmentManager().findFragmentById(R.id.stats_container) == null) {
+            getSupportFragmentManager().beginTransaction()
+                    .replace(R.id.stats_container, new StatsFragment(), "stats_page")
+                    .commitNowAllowingStateLoss();
+        }
+        if (stats) {
+            Fragment f = getSupportFragmentManager().findFragmentById(R.id.stats_container);
+            if (f instanceof StatsFragment) {
+                ((StatsFragment) f).refresh();
+            }
+        }
+        if (itemId == R.id.nav_profile) {
+            bindProfile();
+        }
+    }
+
+    private void bindProfile() {
+        String user = prefs.getUsername();
+        tvProfileName.setText(user);
+        tvProfileAvatar.setText(user.isEmpty() ? "U" : user.substring(0, 1).toUpperCase());
+        tvProfileBudget.setText(prefs.getBudget(currentMonth) > 0
+                ? MoneyUtil.format(prefs.getBudget(currentMonth))
+                : getString(R.string.budget_clear));
+
+        long expense = dao.sumByMonth(currentMonth, 0);
+        long income = dao.sumByMonth(currentMonth, 1);
+        tvProfileExpense.setText(MoneyUtil.format(expense));
+        tvProfileIncome.setText(MoneyUtil.format(income));
+        tvProfileBalance.setText(MoneyUtil.format(income - expense));
+
+        int customCount = Category.customOf(0).size() + Category.customOf(1).size();
+        tvProfileCategoryCount.setText(customCount == 0
+                ? getString(R.string.category_builtin_only)
+                : getString(R.string.category_custom_count, customCount));
+
+        tvProfileNotifyState.setText(isNotificationListenerEnabled()
+                ? R.string.profile_notify_on : R.string.profile_notify_off);
+    }
+
+    private void confirmLogout() {
+        showConfirmSheet(R.string.account_logout, R.string.account_logout_confirm,
+                R.string.account_logout_yes, true, () -> {
+                    prefs.logout();
+                    Intent intent = new Intent(MainActivity.this, LoginActivity.class);
+                    intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+                    startActivity(intent);
+                    finish();
+                });
+    }
+
+    /** 导出：走系统文件选择器，不需要存储权限，用户自己决定存哪 */
+    private void exportCsv() {
+        List<Bill> all = dao.queryAll();
+        if (all.isEmpty()) {
+            Toast.makeText(this, R.string.profile_export_empty, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("text/csv");
+        intent.putExtra(Intent.EXTRA_TITLE, "小账本账单_" + currentMonth + ".csv");
+        startActivityForResult(intent, REQ_EXPORT_CSV);
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (resultCode != RESULT_OK || data == null || data.getData() == null) {
+            return;
+        }
+        Uri uri = data.getData();
+        if (requestCode == REQ_EXPORT_CSV) {
+            List<Bill> all = dao.queryAll();
+            try (OutputStream os = getContentResolver().openOutputStream(uri)) {
+                if (os == null) {
+                    throw new IllegalStateException("empty stream");
+                }
+                os.write(CsvExporter.build(all).getBytes("UTF-8"));
+                os.flush();
+                Toast.makeText(this, getString(R.string.profile_export_done, all.size()),
+                        Toast.LENGTH_SHORT).show();
+            } catch (Exception e) {
+                Toast.makeText(this, R.string.profile_export_fail, Toast.LENGTH_SHORT).show();
+            }
+        } else if (requestCode == REQ_IMPORT_CSV) {
+            handleImport(uri);
+        }
+    }
+
+    /** 导入：系统文件选择器 → 解析 → 预览 → 确认后落库 */
+    private void importCsv() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("*/*");
+        intent.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{
+                "text/csv", "text/comma-separated-values", "text/plain",
+                "application/csv", "application/vnd.ms-excel", "application/octet-stream"});
+        startActivityForResult(intent, REQ_IMPORT_CSV);
+    }
+
+    private void handleImport(Uri uri) {
+        String text;
+        try (InputStream is = getContentResolver().openInputStream(uri);
+             ByteArrayOutputStream bos = new ByteArrayOutputStream()) {
+            if (is == null) {
+                throw new IllegalStateException("no stream");
+            }
+            byte[] buffer = new byte[8192];
+            int read;
+            while ((read = is.read(buffer)) > 0) {
+                bos.write(buffer, 0, read);
+                if (bos.size() > 8 * 1024 * 1024) {
+                    break;
+                }
+            }
+            text = BillImporter.decode(bos.toByteArray());
+        } catch (Exception e) {
+            Toast.makeText(this, R.string.import_fail, Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        Set<String> existing = new HashSet<>();
+        for (Bill b : dao.queryAll()) {
+            if (b.extId != null) {
+                existing.add(b.extId);
+            }
+        }
+        BillImporter.Result result = BillImporter.parse(text, existing);
+        if (result.bills.isEmpty()) {
+            Toast.makeText(this, result.duplicates > 0
+                            ? getString(R.string.import_all_dup, result.duplicates)
+                            : getString(R.string.import_none),
+                    Toast.LENGTH_LONG).show();
+            return;
+        }
+
+        showImportSheet(result);
+    }
+
+    /** 导入结果用底部弹层呈现：大号合计 + 一行明细，比系统白框更贴整体风格 */
+    private void showImportSheet(BillImporter.Result result) {
+        BottomSheetDialog dialog = new BottomSheetDialog(this);
+        View view = getLayoutInflater().inflate(R.layout.sheet_import, null);
+        dialog.setContentView(view);
+        makeSheetTransparent(view);
+
+        ((TextView) view.findViewById(R.id.tv_import_source))
+                .setText(getString(R.string.import_source, result.source));
+        ((TextView) view.findViewById(R.id.tv_import_expense))
+                .setText(MoneyUtil.format(result.expenseSum));
+        ((TextView) view.findViewById(R.id.tv_import_income))
+                .setText(MoneyUtil.format(result.incomeSum));
+        ((TextView) view.findViewById(R.id.tv_import_expense_count))
+                .setText(getString(R.string.import_count, result.expenseCount));
+        ((TextView) view.findViewById(R.id.tv_import_income_count))
+                .setText(getString(R.string.import_count, result.incomeCount));
+        ((TextView) view.findViewById(R.id.tv_import_skipped)).setText(
+                result.duplicates + result.skipped == 0
+                        ? getString(R.string.import_clean_line)
+                        : getString(R.string.import_skipped_line, result.duplicates, result.skipped));
+
+        view.findViewById(R.id.btn_import_cancel).setOnClickListener(v -> dialog.dismiss());
+        view.findViewById(R.id.btn_import_confirm).setOnClickListener(v -> {
+            dialog.dismiss();
+            for (Bill bill : result.bills) {
+                dao.insert(bill);
+            }
+            Toast.makeText(this, getString(R.string.import_done, result.bills.size()),
+                    Toast.LENGTH_SHORT).show();
+            refreshAll();
+            bindProfile();
+        });
+        dialog.show();
+    }
+
+    /** 通用信息弹层：一个或两个按钮 */
+    private void showInfoSheet(int titleRes, String body, int secondaryRes, int primaryRes,
+                              Runnable onPrimary) {
+        BottomSheetDialog dialog = new BottomSheetDialog(this);
+        View view = getLayoutInflater().inflate(R.layout.sheet_info, null);
+        dialog.setContentView(view);
+        makeSheetTransparent(view);
+
+        ((TextView) view.findViewById(R.id.tv_sheet_title)).setText(titleRes);
+        ((TextView) view.findViewById(R.id.tv_sheet_body)).setText(body);
+
+        TextView secondary = view.findViewById(R.id.btn_sheet_secondary);
+        if (secondaryRes == 0) {
+            secondary.setVisibility(View.GONE);
+        } else {
+            secondary.setText(secondaryRes);
+            secondary.setOnClickListener(v -> dialog.dismiss());
+        }
+
+        TextView primary = view.findViewById(R.id.btn_sheet_primary);
+        primary.setText(primaryRes);
+        primary.setOnClickListener(v -> {
+            dialog.dismiss();
+            if (onPrimary != null) {
+                onPrimary.run();
+            }
+        });
+        dialog.show();
+
+        // 正文过长时限制高度，让弹层内部滚动，按钮始终可见
+        ScrollView scroll = view.findViewById(R.id.scroll_sheet);
+        int maxHeight = Math.round(getResources().getDisplayMetrics().heightPixels * 0.52f);
+        scroll.post(() -> {
+            if (scroll.getHeight() > maxHeight) {
+                ViewGroup.LayoutParams lp = scroll.getLayoutParams();
+                lp.height = maxHeight;
+                scroll.setLayoutParams(lp);
+            }
+        });
+    }
+
+    /** 通用确认弹层：危险操作按钮为红色 */
+    private void showConfirmSheet(int titleRes, int messageRes, int okRes, boolean danger,
+                                  Runnable onConfirm) {
+        BottomSheetDialog dialog = new BottomSheetDialog(this);
+        View view = getLayoutInflater().inflate(R.layout.sheet_confirm, null);
+        dialog.setContentView(view);
+        makeSheetTransparent(view);
+
+        ((TextView) view.findViewById(R.id.tv_confirm_title)).setText(titleRes);
+        ((TextView) view.findViewById(R.id.tv_confirm_message)).setText(messageRes);
+
+        com.google.android.material.button.MaterialButton ok = view.findViewById(R.id.btn_confirm_ok);
+        ok.setText(okRes);
+        if (!danger) {
+            ok.setBackgroundTintList(ColorStateList.valueOf(getColor(R.color.brand_primary)));
+        }
+        view.findViewById(R.id.btn_confirm_cancel).setOnClickListener(v -> dialog.dismiss());
+        ok.setOnClickListener(v -> {
+            dialog.dismiss();
+            if (onConfirm != null) {
+                onConfirm.run();
+            }
+        });
+        dialog.show();
+    }
+
+    private boolean isNotificationListenerEnabled() {
+        Set<String> packages = NotificationManagerCompat.from(this)
+                .getEnabledListenerPackages(this);
+        return packages.contains(getPackageName());
+    }
+
+    private void showNotifyDialog() {
+        boolean enabled = isNotificationListenerEnabled();
+        showInfoSheet(R.string.notify_dialog_title, getString(R.string.notify_dialog_desc),
+                R.string.notify_dialog_cancel,
+                enabled ? R.string.notify_dialog_disable : R.string.notify_dialog_open,
+                () -> startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)));
+    }
+
+    private void showPrivacyPolicy() {
+        showInfoSheet(R.string.privacy_title, getString(R.string.privacy_body),
+                0, R.string.notify_dialog_ok, null);
+    }
+
+    private void confirmClearAll() {
+        showConfirmSheet(R.string.profile_clear_data, R.string.profile_clear_confirm,
+                R.string.delete_confirm_yes, true, () -> {
+                    int count = dao.deleteAll();
+                    Toast.makeText(this, getString(R.string.profile_cleared) + " · " + count,
+                            Toast.LENGTH_SHORT).show();
+                    refreshAll();
+                    bindProfile();
+                });
     }
 
     @Override
     protected void onResume() {
         super.onResume();
-        refreshSummary();
+        // 分类可能在分类管理页被改过，回来先刷新静态表再刷界面
+        Category.refresh(this);
+        refreshAll();
+        if (profilePage.getVisibility() == View.VISIBLE) {
+            bindProfile();
+        }
+    }
+
+    public String getCurrentMonth() {
+        return currentMonth;
+    }
+
+    public void switchMonth(String ym) {
+        currentMonth = ym;
+        tvMonth.setText(DateUtil.displayMonth(currentMonth));
+        refreshAll();
     }
 
     /** 列表增删改之后由 Fragment 调用，保证顶部数字立刻变 */
@@ -106,20 +519,181 @@ public class MainActivity extends AppCompatActivity {
         bindBudget(expense);
     }
 
-    /** 预算没设过就不占位，设过才显示进度；超支时进度满格但数字不为负 */
+    private void refreshAll() {
+        refreshSummary();
+        for (Fragment f : getSupportFragmentManager().getFragments()) {
+            if (f instanceof BillListFragment) {
+                ((BillListFragment) f).refresh();
+            } else if (f instanceof StatsFragment) {
+                ((StatsFragment) f).refresh();
+            }
+        }
+    }
+
+    /** 方案 B 预算微卡：未设时提示点击设置，设过则展示剩余/超支与占比 */
     private void bindBudget(long expense) {
         long budget = prefs.getBudget(currentMonth);
         if (budget <= 0) {
-            budgetBlock.setVisibility(View.GONE);
+            tvBudgetLeft.setText(R.string.budget_set_prompt);
+            tvBudgetLeft.setTextColor(getColor(R.color.text_sub));
+            tvBudgetTotal.setText("✎");
+            pbBudget.setProgress(0);
+            pbBudget.setProgressTintList(ColorStateList.valueOf(getColor(R.color.brand_primary)));
             return;
         }
-        budgetBlock.setVisibility(View.VISIBLE);
         long remain = budget - expense;
-        tvBudgetLeft.setText(getString(R.string.budget_left,
-                MoneyUtil.format(remain > 0 ? remain : 0L)));
-        tvBudgetTotal.setText(getString(R.string.budget_total, MoneyUtil.format(budget)));
+        boolean over = remain < 0;
+        tvBudgetLeft.setText(over
+                ? getString(R.string.budget_over_home, MoneyUtil.format(-remain))
+                : getString(R.string.budget_left_home, MoneyUtil.format(remain)));
+        tvBudgetLeft.setTextColor(getColor(over ? R.color.expense_red : R.color.text_main));
+
+        int pct = (int) Math.min(999L, expense * 100L / budget);
+        tvBudgetTotal.setText(pct + "% / " + MoneyUtil.format(budget) + " ✎");
         int progress = (int) Math.min(1000L, expense * 1000L / budget);
         pbBudget.setProgress(progress);
+        // 超支时用 40% 透明度的红，避免一条满格大红条抢走整页注意力
+        int barColor = getColor(over ? R.color.expense_red : R.color.brand_primary);
+        if (over) {
+            barColor = (0x66 << 24) | (barColor & 0x00FFFFFF);
+        }
+        pbBudget.setProgressTintList(ColorStateList.valueOf(barColor));
+    }
+
+    private void showMonthPickerDialog() {
+        BottomSheetDialog dialog = new BottomSheetDialog(this);
+        View view = getLayoutInflater().inflate(R.layout.dialog_month_picker, null);
+        dialog.setContentView(view);
+        makeSheetTransparent(view);
+
+        GridLayout grid = view.findViewById(R.id.grid_months);
+        String anchor = DateUtil.currentMonth();
+        int padV = dp(10);
+        int margin = dp(4);
+
+        for (int i = 5; i >= 0; i--) {
+            String ym = DateUtil.shiftMonth(anchor, -i);
+            boolean selected = ym.equals(currentMonth);
+            TextView chip = new TextView(this);
+            chip.setText(DateUtil.displayMonth(ym));
+            chip.setGravity(Gravity.CENTER);
+            chip.setPadding(0, padV, 0, padV);
+            chip.setTextSize(12.5f);
+            chip.setBackgroundResource(selected ? R.drawable.bg_chip_brand : R.drawable.bg_chip_soft);
+            chip.setTextColor(getColor(selected ? R.color.white : R.color.text_main));
+
+            GridLayout.LayoutParams lp = new GridLayout.LayoutParams();
+            lp.width = 0;
+            lp.columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f);
+            lp.setMargins(margin, margin, margin, margin);
+            chip.setLayoutParams(lp);
+
+            chip.setOnClickListener(v -> {
+                dialog.dismiss();
+                switchMonth(ym);
+            });
+            grid.addView(chip);
+        }
+        dialog.show();
+    }
+
+    public void showBudgetDialog() {
+        BottomSheetDialog dialog = new BottomSheetDialog(this);
+        View view = getLayoutInflater().inflate(R.layout.dialog_budget, null);
+        dialog.setContentView(view);
+        makeSheetTransparent(view);
+
+        TextView tvTitle = view.findViewById(R.id.tv_budget_dialog_title);
+        tvTitle.setText(getString(R.string.budget_dialog_title, DateUtil.displayMonth(currentMonth)));
+
+        EditText etBudget = view.findViewById(R.id.et_budget_amount);
+        long existing = prefs.getBudget(currentMonth);
+        if (existing > 0) {
+            etBudget.setText(String.valueOf(existing / 100L));
+            etBudget.setSelection(etBudget.getText().length());
+        }
+
+        LinearLayout presetRow = view.findViewById(R.id.ll_budget_presets);
+        for (int yuan : BUDGET_PRESETS_YUAN) {
+            boolean match = existing == yuan * 100L;
+            TextView chip = new TextView(this);
+            chip.setText("¥" + yuan);
+            chip.setGravity(Gravity.CENTER);
+            chip.setPadding(dp(12), dp(7), dp(12), dp(7));
+            chip.setTextSize(12.5f);
+            chip.setBackgroundResource(match ? R.drawable.bg_chip_brand : R.drawable.bg_chip_soft);
+            chip.setTextColor(getColor(match ? R.color.white : R.color.text_main));
+
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            lp.setMarginEnd(dp(8));
+            chip.setLayoutParams(lp);
+            chip.setOnClickListener(v -> {
+                etBudget.setText(String.valueOf(yuan));
+                etBudget.setSelection(etBudget.getText().length());
+            });
+            presetRow.addView(chip);
+        }
+
+        view.findViewById(R.id.btn_budget_clear).setOnClickListener(v -> {
+            prefs.setBudget(currentMonth, 0L);
+            Toast.makeText(this, R.string.budget_cleared_toast, Toast.LENGTH_SHORT).show();
+            dialog.dismiss();
+            refreshAll();
+        });
+
+        view.findViewById(R.id.btn_budget_confirm).setOnClickListener(v -> {
+            String raw = etBudget.getText() == null ? "" : etBudget.getText().toString().trim();
+            long fen = MoneyUtil.yuan2fen(raw);
+            if (fen <= 0) {
+                Toast.makeText(this, R.string.add_error_amount, Toast.LENGTH_SHORT).show();
+                return;
+            }
+            prefs.setBudget(currentMonth, fen);
+            Toast.makeText(this, R.string.budget_saved_toast, Toast.LENGTH_SHORT).show();
+            dialog.dismiss();
+            refreshAll();
+        });
+        dialog.show();
+    }
+
+    private void showAccountDialog() {
+        BottomSheetDialog dialog = new BottomSheetDialog(this);
+        View view = getLayoutInflater().inflate(R.layout.dialog_account, null);
+        dialog.setContentView(view);
+        makeSheetTransparent(view);
+
+        String user = prefs.getUsername();
+        TextView tvAvatar = view.findViewById(R.id.tv_account_avatar);
+        TextView tvName = view.findViewById(R.id.tv_account_name);
+        TextView tvBudgetVal = view.findViewById(R.id.tv_account_budget_value);
+
+        tvName.setText(user);
+        tvAvatar.setText(user.isEmpty() ? "U" : user.substring(0, 1).toUpperCase());
+        long budget = prefs.getBudget(currentMonth);
+        tvBudgetVal.setText((budget > 0 ? MoneyUtil.format(budget) : getString(R.string.budget_clear)) + " ›");
+
+        view.findViewById(R.id.row_account_budget).setOnClickListener(v -> {
+            dialog.dismiss();
+            showBudgetDialog();
+        });
+
+        view.findViewById(R.id.row_account_logout).setOnClickListener(v -> {
+            dialog.dismiss();
+            confirmLogout();
+        });
+        dialog.show();
+    }
+
+    /** 去除 BottomSheetDialog 默认白底，让圆角 bg_bottom_sheet 贴边显现 */
+    private void makeSheetTransparent(View contentView) {
+        if (contentView.getParent() instanceof View) {
+            ((View) contentView.getParent()).setBackgroundColor(android.graphics.Color.TRANSPARENT);
+        }
+    }
+
+    private int dp(int value) {
+        return Math.round(getResources().getDisplayMetrics().density * value);
     }
 
     private String greeting() {
@@ -145,15 +719,12 @@ public class MainActivity extends AppCompatActivity {
         @NonNull
         @Override
         public Fragment createFragment(int position) {
-            if (position == 2) {
-                return new StatsFragment();
-            }
             return BillListFragment.newInstance(position == 0 ? 0 : 1);
         }
 
         @Override
         public int getItemCount() {
-            return 3;
+            return 2;
         }
     }
 }

@@ -6,6 +6,11 @@
     <color name="text_main">#EDF1EE</color>
     <color name="text_sub">#8B968F</color>
     <color name="divider">#2A3137</color>
+    <!-- 浅色版新增的两个 token，深色下必须一起覆盖，否则深底上出现亮灰条 -->
+    <color name="track">#2F383F</color>
+    <color name="chip_border">#3A434A</color>
+    <color name="surface_soft">#222930</color>
+    <color name="brand_soft">#262F8A73</color>
 
     <!-- 主色在深底上要提亮，否则按钮像禁用态 -->
     <color name="brand_primary">#2F8A73</color>

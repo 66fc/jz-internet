@@ -1,13 +1,12 @@
 package com.jzteam.ledger.fragment;
 
 import android.content.res.ColorStateList;
-import android.graphics.Color;
-import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
-import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
@@ -16,16 +15,10 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 
-import com.jzteam.ledger.R;
-import com.jzteam.ledger.db.Bill;
-import com.jzteam.ledger.db.BillDao;
-import com.jzteam.ledger.util.Category;
-import com.jzteam.ledger.util.DateUtil;
-import com.jzteam.ledger.util.MoneyUtil;
-import com.jzteam.ledger.util.Prefs;
 import com.github.mikephil.charting.charts.BarChart;
 import com.github.mikephil.charting.charts.PieChart;
 import com.github.mikephil.charting.components.XAxis;
+import com.github.mikephil.charting.components.YAxis;
 import com.github.mikephil.charting.data.BarData;
 import com.github.mikephil.charting.data.BarDataSet;
 import com.github.mikephil.charting.data.BarEntry;
@@ -33,23 +26,38 @@ import com.github.mikephil.charting.data.PieData;
 import com.github.mikephil.charting.data.PieDataSet;
 import com.github.mikephil.charting.data.PieEntry;
 import com.github.mikephil.charting.formatter.ValueFormatter;
+import com.jzteam.ledger.MainActivity;
+import com.jzteam.ledger.R;
+import com.jzteam.ledger.db.Bill;
+import com.jzteam.ledger.db.BillDao;
+import com.jzteam.ledger.util.Category;
+import com.jzteam.ledger.util.DateUtil;
+import com.jzteam.ledger.util.MoneyUtil;
+import com.jzteam.ledger.util.Prefs;
 
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 统计页：本月分类占比（饼图）+ 分类排行 + 近 6 个月支出（柱状图）+ 预算进度。
+ * 统计页（方案 B）：
+ * 置顶预算微卡（点击弹设置窗）+ 细环分类占比与右侧图例 + 圆角进度条排行 + 近 6 月趋势。
+ * 全部采用语义色 Token，浅/深色模式下图表与文字对比度均清晰。
  */
 public class StatsFragment extends Fragment {
 
+    private TextView tvSubtitle;
+    private TextView btnDimExpense;
+    private TextView btnDimIncome;
+    private TextView tvBudgetInfo;
+    private TextView tvBudgetPctBadge;
     private PieChart pieChart;
     private BarChart barChart;
+    private LinearLayout legendContainer;
     private LinearLayout rankContainer;
-    private TextView tvBudgetInfo;
-    private ProgressBar pbBudget;
 
     private BillDao dao;
     private Prefs prefs;
+    private int statsType = Bill.TYPE_EXPENSE;
 
     @Nullable
     @Override
@@ -59,11 +67,25 @@ public class StatsFragment extends Fragment {
         dao = new BillDao(requireContext());
         prefs = new Prefs(requireContext());
 
+        tvSubtitle = root.findViewById(R.id.tv_stats_subtitle);
+        btnDimExpense = root.findViewById(R.id.btn_dim_expense);
+        btnDimIncome = root.findViewById(R.id.btn_dim_income);
+        tvBudgetInfo = root.findViewById(R.id.tv_budget_info);
+        tvBudgetPctBadge = root.findViewById(R.id.tv_budget_pct_badge);
         pieChart = root.findViewById(R.id.pie_chart);
         barChart = root.findViewById(R.id.bar_chart);
+        legendContainer = root.findViewById(R.id.legend_container);
         rankContainer = root.findViewById(R.id.rank_container);
-        tvBudgetInfo = root.findViewById(R.id.tv_budget_info);
-        pbBudget = root.findViewById(R.id.pb_budget);
+
+        root.findViewById(R.id.budget_stats_card).setOnClickListener(v -> {
+            if (getActivity() instanceof MainActivity) {
+                ((MainActivity) getActivity()).showBudgetDialog();
+            }
+        });
+
+        btnDimExpense.setOnClickListener(v -> switchDimension(Bill.TYPE_EXPENSE));
+        btnDimIncome.setOnClickListener(v -> switchDimension(Bill.TYPE_INCOME));
+        applyDimensionTabs();
         return root;
     }
 
@@ -73,20 +95,78 @@ public class StatsFragment extends Fragment {
         refresh();
     }
 
-    private void refresh() {
-        String ym = DateUtil.currentMonth();
-        setupPie(ym);
-        setupRank(ym);
-        setupBar(ym);
-        setupBudget(ym);
+    private void switchDimension(int type) {
+        if (statsType == type) {
+            return;
+        }
+        statsType = type;
+        applyDimensionTabs();
+        refresh();
     }
 
-    private void setupPie(String ym) {
-        List<BillDao.CategorySum> sums = dao.sumByCategory(ym, Bill.TYPE_EXPENSE);
+    private void applyDimensionTabs() {
+        boolean isExp = statsType == Bill.TYPE_EXPENSE;
+        btnDimExpense.setBackgroundResource(isExp ? R.drawable.bg_pill_selected : 0);
+        btnDimIncome.setBackgroundResource(isExp ? 0 : R.drawable.bg_pill_selected);
+        btnDimExpense.setTextColor(requireContext().getColor(
+                isExp ? R.color.brand_primary : R.color.text_sub));
+        btnDimIncome.setTextColor(requireContext().getColor(
+                isExp ? R.color.text_sub : R.color.income_green));
+    }
+
+    public void refresh() {
+        if (dao == null || getContext() == null) {
+            return;
+        }
+        String ym = (getActivity() instanceof MainActivity)
+                ? ((MainActivity) getActivity()).getCurrentMonth()
+                : DateUtil.currentMonth();
+        tvSubtitle.setText(DateUtil.displayMonth(ym) + " · " + getString(R.string.stats_header_title));
+        setupBudget(ym);
+        setupPieAndLegend(ym);
+        setupRank(ym);
+        setupBar(ym);
+    }
+
+    private void setupBudget(String ym) {
+        long budget = prefs.getBudget(ym);
+        long spent = dao.sumByMonth(ym, Bill.TYPE_EXPENSE);
+
+        if (budget <= 0) {
+            tvBudgetInfo.setText(R.string.stats_budget_empty);
+            tvBudgetPctBadge.setText("设置");
+            tvBudgetPctBadge.setTextColor(requireContext().getColor(R.color.brand_primary));
+            return;
+        }
+
+        long remain = budget - spent;
+        boolean over = remain < 0;
+        int pct = (int) Math.min(999L, spent * 100L / budget);
+        tvBudgetInfo.setText((over ? "超支 " : "剩余 ")
+                + MoneyUtil.format(Math.abs(remain))
+                + " / " + MoneyUtil.format(budget));
+        tvBudgetPctBadge.setText(pct + "%");
+        tvBudgetPctBadge.setTextColor(requireContext().getColor(
+                over ? R.color.expense_red : R.color.brand_primary));
+    }
+
+    private void setupPieAndLegend(String ym) {
+        legendContainer.removeAllViews();
+        List<BillDao.CategorySum> sums = dao.sumByCategory(ym, statsType);
+        String emptyMsg = getString(statsType == Bill.TYPE_EXPENSE
+                ? R.string.stats_empty_expense : R.string.stats_empty_income);
+
         if (sums.isEmpty()) {
             pieChart.clear();
-            pieChart.setNoDataText("本月还没有支出");
+            pieChart.setNoDataText(emptyMsg);
+            pieChart.setNoDataTextColor(requireContext().getColor(R.color.text_sub));
             pieChart.invalidate();
+
+            TextView tv = new TextView(requireContext());
+            tv.setText(emptyMsg);
+            tv.setTextColor(requireContext().getColor(R.color.text_sub));
+            tv.setTextSize(12.5f);
+            legendContainer.addView(tv);
             return;
         }
 
@@ -95,45 +175,59 @@ public class StatsFragment extends Fragment {
         long total = 0;
         for (BillDao.CategorySum sum : sums) {
             entries.add(new PieEntry(sum.amount / 100f, sum.category));
-            colors.add(Category.colorOf(Bill.TYPE_EXPENSE, sum.category));
+            colors.add(Category.colorOf(statsType, sum.category));
             total += sum.amount;
         }
 
         PieDataSet dataSet = new PieDataSet(entries, "");
         dataSet.setColors(colors);
-        dataSet.setSliceSpace(2f);
-        dataSet.setValueTextSize(11f);
-        dataSet.setValueTextColor(Color.WHITE);
+        dataSet.setSliceSpace(2.5f);
+        dataSet.setDrawValues(false);
 
-        PieData data = new PieData(dataSet);
-        data.setValueFormatter(new ValueFormatter() {
-            @Override
-            public String getFormattedValue(float value) {
-                return Math.round(value) + "%";
-            }
-        });
-
-        pieChart.setUsePercentValues(true);
-        pieChart.setData(data);
+        pieChart.setData(new PieData(dataSet));
         pieChart.getDescription().setEnabled(false);
         pieChart.getLegend().setEnabled(false);
-        pieChart.setDrawEntryLabels(true);
-        pieChart.setEntryLabelColor(Color.parseColor("#333333"));
-        pieChart.setCenterText("本月支出\n" + MoneyUtil.format(total));
-        pieChart.setCenterTextSize(13f);
-        pieChart.setHoleRadius(52f);
-        pieChart.animateY(700);
+        pieChart.setDrawEntryLabels(false);
+        pieChart.setHoleRadius(68f);
+        pieChart.setTransparentCircleRadius(0f);
+        pieChart.setHoleColor(requireContext().getColor(R.color.card_white));
+        pieChart.setCenterText((statsType == Bill.TYPE_EXPENSE ? "总支出\n" : "总收入\n")
+                + MoneyUtil.format(total));
+        pieChart.setCenterTextSize(12f);
+        pieChart.setCenterTextColor(requireContext().getColor(R.color.text_main));
+        pieChart.animateY(500);
         pieChart.invalidate();
+
+        LayoutInflater inflater = LayoutInflater.from(requireContext());
+        int limit = Math.min(sums.size(), 5);
+        for (int i = 0; i < limit; i++) {
+            BillDao.CategorySum sum = sums.get(i);
+            View row = inflater.inflate(R.layout.item_stats_legend, legendContainer, false);
+            View dot = row.findViewById(R.id.v_legend_dot);
+            TextView tvName = row.findViewById(R.id.tv_legend_name);
+            TextView tvPct = row.findViewById(R.id.tv_legend_pct);
+
+            GradientDrawable circle = new GradientDrawable();
+            circle.setShape(GradientDrawable.OVAL);
+            circle.setColor(Category.colorOf(statsType, sum.category));
+            dot.setBackground(circle);
+
+            int percent = total == 0 ? 0 : (int) Math.round(sum.amount * 100.0 / total);
+            tvName.setText(sum.category);
+            tvPct.setText(percent + "%");
+            legendContainer.addView(row);
+        }
     }
 
     private void setupRank(String ym) {
         rankContainer.removeAllViews();
-        List<BillDao.CategorySum> sums = dao.sumByCategory(ym, Bill.TYPE_EXPENSE);
+        List<BillDao.CategorySum> sums = dao.sumByCategory(ym, statsType);
         if (sums.isEmpty()) {
             TextView empty = new TextView(requireContext());
-            empty.setText("本月还没有支出");
+            empty.setText(statsType == Bill.TYPE_EXPENSE
+                    ? R.string.stats_empty_expense : R.string.stats_empty_income);
             empty.setTextColor(requireContext().getColor(R.color.text_sub));
-            empty.setTextSize(13f);
+            empty.setTextSize(12.5f);
             rankContainer.addView(empty);
             return;
         }
@@ -143,56 +237,51 @@ public class StatsFragment extends Fragment {
             total += sum.amount;
         }
 
-        for (int i = 0; i < sums.size(); i++) {
-            BillDao.CategorySum sum = sums.get(i);
-            LinearLayout row = new LinearLayout(requireContext());
-            row.setOrientation(LinearLayout.HORIZONTAL);
-            row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setPadding(0, dp(7), 0, dp(7));
+        LayoutInflater inflater = LayoutInflater.from(requireContext());
+        for (BillDao.CategorySum sum : sums) {
+            View row = inflater.inflate(R.layout.item_stats_rank, rankContainer, false);
+            ImageView ivIcon = row.findViewById(R.id.iv_rank_icon);
+            TextView tvName = row.findViewById(R.id.tv_rank_name);
+            TextView tvValue = row.findViewById(R.id.tv_rank_value);
+            ProgressBar pb = row.findViewById(R.id.pb_rank);
 
-            TextView name = new TextView(requireContext());
-            name.setText(Category.emojiOf(Bill.TYPE_EXPENSE, sum.category) + "  " + sum.category);
-            name.setTextSize(14f);
-            name.setTextColor(requireContext().getColor(R.color.text_main));
-            LinearLayout.LayoutParams nameLp =
-                    new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-            row.addView(name, nameLp);
-
-            TextView value = new TextView(requireContext());
+            int catColor = Category.colorOf(statsType, sum.category);
             int percent = total == 0 ? 0 : (int) Math.round(sum.amount * 100.0 / total);
-            value.setText(MoneyUtil.format(sum.amount) + "  ·  " + percent + "%");
-            value.setTextSize(13f);
-            value.setTextColor(requireContext().getColor(R.color.text_sub));
-            row.addView(value);
 
+            ivIcon.setImageResource(Category.iconOf(statsType, sum.category));
+            ivIcon.setColorFilter(catColor);
+            tvName.setText(sum.category);
+            tvValue.setText(MoneyUtil.format(sum.amount) + " · " + percent + "%");
+            pb.setProgress(Math.max(2, percent));
+            pb.setProgressTintList(ColorStateList.valueOf(catColor));
             rankContainer.addView(row);
-
-            if (i < sums.size() - 1) {
-                View divider = new View(requireContext());
-                divider.setBackgroundColor(requireContext().getColor(R.color.divider));
-                rankContainer.addView(divider,
-                        new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1)));
-            }
         }
     }
 
     private void setupBar(String ym) {
-        List<BillDao.MonthPoint> points = dao.lastMonths(ym, 6, Bill.TYPE_EXPENSE);
+        List<BillDao.MonthPoint> points = dao.lastMonths(ym, 6, statsType);
+        int baseColor = requireContext().getColor(
+                statsType == Bill.TYPE_EXPENSE ? R.color.brand_primary : R.color.income_green);
+        int mutedColor = (baseColor & 0x00FFFFFF) | 0x59000000;
+        int subColor = requireContext().getColor(R.color.text_sub);
+        int gridColor = requireContext().getColor(R.color.divider);
 
         List<BarEntry> entries = new ArrayList<>();
+        List<Integer> barColors = new ArrayList<>();
         final String[] labels = new String[points.size()];
         for (int i = 0; i < points.size(); i++) {
             entries.add(new BarEntry(i, points.get(i).amount / 100f));
             labels[i] = DateUtil.shortMonth(points.get(i).ym);
+            barColors.add(i == points.size() - 1 ? baseColor : mutedColor);
         }
 
-        BarDataSet dataSet = new BarDataSet(entries, "支出");
-        dataSet.setColor(requireContext().getColor(R.color.brand_primary));
+        BarDataSet dataSet = new BarDataSet(entries, "");
+        dataSet.setColors(barColors);
         dataSet.setValueTextSize(10f);
-        dataSet.setValueTextColor(requireContext().getColor(R.color.text_sub));
+        dataSet.setValueTextColor(subColor);
 
         BarData data = new BarData(dataSet);
-        data.setBarWidth(0.45f);
+        data.setBarWidth(0.42f);
         barChart.setData(data);
         barChart.getDescription().setEnabled(false);
         barChart.getLegend().setEnabled(false);
@@ -202,6 +291,8 @@ public class StatsFragment extends Fragment {
         XAxis xAxis = barChart.getXAxis();
         xAxis.setPosition(XAxis.XAxisPosition.BOTTOM);
         xAxis.setDrawGridLines(false);
+        xAxis.setDrawAxisLine(false);
+        xAxis.setTextColor(subColor);
         xAxis.setGranularity(1f);
         xAxis.setValueFormatter(new ValueFormatter() {
             @Override
@@ -211,42 +302,14 @@ public class StatsFragment extends Fragment {
             }
         });
 
+        YAxis leftAxis = barChart.getAxisLeft();
+        leftAxis.setDrawAxisLine(false);
+        leftAxis.setGridColor(gridColor);
+        leftAxis.setTextColor(subColor);
+        leftAxis.setAxisMinimum(0f);
+
         barChart.getAxisRight().setEnabled(false);
-        barChart.getAxisLeft().setDrawGridLines(true);
-        barChart.animateY(700);
+        barChart.animateY(500);
         barChart.invalidate();
-    }
-
-    private void setupBudget(String ym) {
-        long budget = prefs.getBudget(ym);
-        long spent = dao.sumByMonth(ym, Bill.TYPE_EXPENSE);
-
-        if (budget <= 0) {
-            tvBudgetInfo.setText(R.string.stats_budget_empty);
-            pbBudget.setProgress(0);
-            pbBudget.setProgressTintList(ColorStateList.valueOf(
-                    requireContext().getColor(R.color.brand_primary)));
-            return;
-        }
-
-        int percent = (int) Math.min(spent * 100 / budget, 100);
-        pbBudget.setProgress(percent);
-        boolean over = spent > budget;
-        int color = requireContext().getColor(over ? R.color.expense_red : R.color.income_green);
-        pbBudget.setProgressTintList(ColorStateList.valueOf(color));
-
-        String base = "预算 " + MoneyUtil.format(budget)
-                + "，已用 " + MoneyUtil.format(spent) + "（" + (spent * 100 / budget) + "%）";
-        if (over) {
-            base = base + "\n" + getString(R.string.stats_over_budget, MoneyUtil.fen2yuan(spent - budget));
-        } else {
-            base = base + "\n" + getString(R.string.stats_left_budget, MoneyUtil.fen2yuan(budget - spent));
-        }
-        tvBudgetInfo.setText(base);
-        tvBudgetInfo.setTypeface(Typeface.DEFAULT);
-    }
-
-    private int dp(int value) {
-        return Math.round(getResources().getDisplayMetrics().density * value);
     }
 }

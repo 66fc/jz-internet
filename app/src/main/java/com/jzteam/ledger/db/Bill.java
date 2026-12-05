@@ -16,6 +16,7 @@ public class Bill {
     public String date;      // yyyy-MM-dd
     public String note;
     public long createdAt;   // 毫秒时间戳
+    public String extId;     // 外部交易单号（导入去重用），手记为空
 
     public Bill() {
     }

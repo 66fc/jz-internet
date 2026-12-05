@@ -30,6 +30,9 @@ public class BillDao {
         cv.put(DbHelper.COL_DATE, bill.date);
         cv.put(DbHelper.COL_NOTE, bill.note);
         cv.put(DbHelper.COL_CREATED_AT, bill.createdAt);
+        if (bill.extId != null) {
+            cv.put(DbHelper.COL_EXT_ID, bill.extId);
+        }
         return db.insert(DbHelper.TABLE_BILL, null, cv);
     }
 
@@ -41,6 +44,9 @@ public class BillDao {
         cv.put(DbHelper.COL_AMOUNT, bill.amount);
         cv.put(DbHelper.COL_DATE, bill.date);
         cv.put(DbHelper.COL_NOTE, bill.note);
+        if (bill.extId != null) {
+            cv.put(DbHelper.COL_EXT_ID, bill.extId);
+        }
         return db.update(DbHelper.TABLE_BILL, cv,
                 DbHelper.COL_ID + "=?", new String[]{String.valueOf(bill.id)});
     }
@@ -101,6 +107,26 @@ public class BillDao {
         return sum;
     }
 
+    /** 全部账单，供导出使用 */
+    public List<Bill> queryAll() {
+        SQLiteDatabase db = helper.getReadableDatabase();
+        Cursor c = db.query(DbHelper.TABLE_BILL, null, null, null, null, null,
+                DbHelper.COL_DATE + " DESC, " + DbHelper.COL_CREATED_AT + " DESC");
+        List<Bill> list = new ArrayList<>();
+        if (c != null) {
+            while (c.moveToNext()) {
+                list.add(read(c));
+            }
+            c.close();
+        }
+        return list;
+    }
+
+    /** 清空全部账单，返回删除条数 */
+    public int deleteAll() {
+        return helper.getWritableDatabase().delete(DbHelper.TABLE_BILL, null, null);
+    }
+
     /** 某月某类型按分类汇总，金额大的在前 */
     public List<CategorySum> sumByCategory(String ym, int type) {
         SQLiteDatabase db = helper.getReadableDatabase();
@@ -139,6 +165,8 @@ public class BillDao {
         bill.date = c.getString(c.getColumnIndexOrThrow(DbHelper.COL_DATE));
         bill.note = c.getString(c.getColumnIndexOrThrow(DbHelper.COL_NOTE));
         bill.createdAt = c.getLong(c.getColumnIndexOrThrow(DbHelper.COL_CREATED_AT));
+        int extIndex = c.getColumnIndex(DbHelper.COL_EXT_ID);
+        bill.extId = extIndex >= 0 ? c.getString(extIndex) : null;
         return bill;
     }
 

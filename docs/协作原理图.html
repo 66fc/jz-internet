@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>jz-internet 双人协作原理</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    width: 1240px;
+    background: #F4F1EA;
+    font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+    color: #22302C;
+    padding: 44px 48px 36px;
+  }
+  h1 { font-size: 34px; letter-spacing: 1px; color: #1F6F5C; }
+  .sub { font-size: 15px; color: #7A8580; margin-top: 8px; margin-bottom: 30px; }
+  .sec { margin-bottom: 32px; }
+  .sec h2 { font-size: 20px; color: #1F6F5C; margin-bottom: 16px; }
+  .sec h2 span { color: #F2A93B; margin-right: 8px; }
+
+  /* 第一段：三列泳道 */
+  .lanes { display: flex; align-items: stretch; gap: 0; }
+  .lane { flex: 1; background: #fff; border: 1px solid #DCD6C8; border-radius: 12px; padding: 16px 16px 18px; }
+  .lane.mid { background: #1F6F5C; border-color: #1F6F5C; }
+  .lane-title { font-size: 14px; font-weight: 700; color: #5C6A65; margin-bottom: 12px; }
+  .lane.mid .lane-title { color: #CBE3DA; }
+  .pill { font-size: 13px; line-height: 1.5; background: #F4F1EA; border-radius: 8px; padding: 9px 11px; margin-bottom: 8px; color: #22302C; }
+  .lane.mid .pill { background: rgba(255,255,255,.14); color: #fff; }
+  .pill b { color: #1F6F5C; }
+  .lane.mid .pill b { color: #F2A93B; }
+  .pill .lock { font-size: 12px; color: #F2A93B; }
+  .tag { display: inline-block; font-size: 11px; padding: 1px 6px; border-radius: 4px; background: #FBE8C8; color: #8A5A00; margin-left: 6px; }
+
+  .link { width: 96px; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 10px; }
+  .link .a { font-size: 12px; color: #1F6F5C; font-weight: 700; }
+  .link .line { width: 100%; height: 2px; background: #1F6F5C; position: relative; }
+  .link .line.dash { background: none; border-top: 2px dashed #B08A3E; }
+  .link .arrow { position: absolute; right: -1px; top: -5px; width: 0; height: 0;
+                 border-left: 10px solid #1F6F5C; border-top: 6px solid transparent; border-bottom: 6px solid transparent; }
+  .link .arrow.rev { right: auto; left: -1px; border-left: none; border-right: 10px solid #B08A3E; }
+
+  /* 第二段：权限漏斗 */
+  .funnel { display: flex; flex-direction: column; gap: 8px; }
+  .row { display: flex; align-items: center; gap: 14px; }
+  .bar { height: 62px; border-radius: 8px; display: flex; flex-direction: column; align-items: flex-start;
+         justify-content: center; gap: 3px; padding: 0 18px; color: #fff; }
+  .bar .t { font-size: 14.5px; font-weight: 700; letter-spacing: .5px; }
+  .bar .s { font-size: 12px; font-weight: 400; opacity: .88; }
+  .w1 { width: 640px; background: #6E8B82; }
+  .w2 { width: 520px; background: #1F6F5C; }
+  .w3 { width: 420px; background: #174F42; }
+  .note { flex: 1; font-size: 12.5px; color: #5C6A65; line-height: 1.55; }
+  .note b { color: #C0392B; }
+  .result { margin-left: 4px; background: #FBE8C8; border-radius: 8px; padding: 10px 16px; font-size: 13.5px; color: #6B4700; }
+
+  /* 第三段：PR 五步 */
+  .steps { display: flex; align-items: flex-start; gap: 0; }
+  .step { flex: 1; position: relative; }
+  .dot { width: 30px; height: 30px; border-radius: 50%; background: #F2A93B; color: #fff; font-weight: 700;
+         display: flex; align-items: center; justify-content: center; font-size: 14px; margin-bottom: 10px; }
+  .step h3 { font-size: 13.5px; color: #1F6F5C; margin-bottom: 4px; }
+  .step p { font-size: 12px; color: #5C6A65; line-height: 1.5; padding-right: 16px; }
+  .conn { position: absolute; top: 14px; left: 38px; right: 8px; height: 2px; background: #E0D8C6; }
+  .step:last-child .conn { display: none; }
+
+  .foot { margin-top: 8px; border-left: 4px solid #F2A93B; padding: 10px 16px; background: #fff;
+          border-radius: 0 8px 8px 0; font-size: 13px; color: #3A4743; line-height: 1.7; }
+</style>
+</head>
+<body>
+
+<h1>jz-internet 双人协作原理</h1>
+<div class="sub">三条线：代码怎么流动 · 权限怎么收紧 · 改动怎么放行</div>
+
+<div class="sec">
+  <h2><span>①</span>代码怎么流动</h2>
+  <div class="lanes">
+
+    <div class="lane">
+      <div class="lane-title">你的电脑 · Leoplod</div>
+      <div class="pill">工作区 <b>app/src …</b><br>改文件的地方</div>
+      <div class="pill">↓ commit 提交到本地仓库</div>
+      <div class="pill">本地仓库 <b>main / feature</b><br>含完整的全部历史</div>
+    </div>
+
+    <div class="link">
+      <div class="a">git push</div>
+      <div class="line"><i class="arrow"></i></div>
+      <div class="a">git pull</div>
+      <div class="line dash"><i class="arrow rev"></i></div>
+    </div>
+
+    <div class="lane mid">
+      <div class="lane-title">Gitee 远端（只是交换站，不干活）</div>
+      <div class="pill"><b>main</b> <span class="lock">🔒 受保护分支</span><br>谁都不能直接 push</div>
+      <div class="pill"><b>feature/xxx</b><br>随便推，推完发起 PR</div>
+      <div class="pill">PR !1 → 合并提交 <b>e684230</b></div>
+    </div>
+
+    <div class="link">
+      <div class="a">git pull</div>
+      <div class="line"><i class="arrow"></i></div>
+      <div class="a">git push</div>
+      <div class="line dash"><i class="arrow rev"></i></div>
+    </div>
+
+    <div class="lane">
+      <div class="lane-title">队友电脑 · xjr22929-coder</div>
+      <div class="pill">工作区 <b>app/src …</b><br>结构和你完全一样</div>
+      <div class="pill">↓ commit 提交到本地仓库</div>
+      <div class="pill">本地仓库 <b>main / feature</b><br>同样是一份完整历史</div>
+    </div>
+
+  </div>
+</div>
+
+<div class="sec">
+  <h2><span>②</span>权限怎么一层层收紧</h2>
+  <div class="funnel">
+    <div class="row">
+      <div class="bar w1"><span class="t">① 组织角色</span><span class="s">决定能否看见组织下的私有仓库</span></div>
+      <div class="note">你＝负责人，队友＝开发者。这一层只决定“看不看得见”。</div>
+    </div>
+    <div class="row">
+      <div class="bar w2"><span class="t">② 仓库角色</span><span class="s">管理员 / 开发者 / 观察者 / 报告者</span></div>
+      <div class="note">决定“读还是写”。队友之前是 <b>报告者（只读）</b>，所以即使进了评审名单也审不动 —— 这一层才卡住他。</div>
+    </div>
+    <div class="row">
+      <div class="bar w3"><span class="t">③ 分支保护规则</span><span class="s">main：只能经 PR 合并</span></div>
+      <div class="note">决定“能不能碰 main”。两人都只能走 PR 进主线。</div>
+    </div>
+    <div class="row">
+      <div class="result">三层是“与”关系，最内层最严：外层给的权限，内层可以随时收窄。</div>
+    </div>
+  </div>
+</div>
+
+<div class="sec">
+  <h2><span>③</span>一次改动怎么被放行</h2>
+  <div class="steps">
+    <div class="step">
+      <div class="conn"></div>
+      <div class="dot">1</div>
+      <h3>拉分支</h3>
+      <p>从 main 开 feature/xxx，改完 commit</p>
+    </div>
+    <div class="step">
+      <div class="conn"></div>
+      <div class="dot">2</div>
+      <h3>push + 发 PR</h3>
+      <p>推到远端，向 main 发起合并请求</p>
+    </div>
+    <div class="step">
+      <div class="conn"></div>
+      <div class="dot">3</div>
+      <h3>规则命中</h3>
+      <p>分支通配 * → 自动指派你俩为评审／测试人</p>
+    </div>
+    <div class="step">
+      <div class="conn"></div>
+      <div class="dot">4</div>
+      <h3>对方双签</h3>
+      <p>审查通过 + 测试通过，各≥1 人；不能自审自</p>
+    </div>
+    <div class="step">
+      <div class="dot">5</div>
+      <h3>合并 → pull</h3>
+      <p>生成 merge 提交进 main，另一台机器 git pull</p>
+    </div>
+  </div>
+</div>
+
+<div class="foot">
+  <b>一句话：</b>Git 负责让两边都持有完整历史，Gitee 只当交换站；权限决定“谁能写”，PR 决定“写得对不对”，所以两个人也必须互相看一眼才能进 main。
+</div>
+
+</body>
+</html>

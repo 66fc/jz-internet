@@ -3,24 +3,35 @@ package com.jzteam.ledger;
 import android.content.Intent;
 import android.os.Bundle;
 import android.text.TextUtils;
+import android.text.method.HideReturnsTransformationMethod;
+import android.text.method.PasswordTransformationMethod;
+import android.widget.EditText;
+import android.widget.ImageButton;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
 
+import com.google.android.material.button.MaterialButton;
 import com.jzteam.ledger.util.Prefs;
-import com.google.android.material.textfield.TextInputEditText;
 
 /**
- * 登录 / 注册页。
+ * 登录 / 注册页（方案 A 极简留白单按钮切换模式）。
  *
  * 账号保存在本机 SharedPreferences：注册时生成随机盐并只存密码哈希，
  * 登录时用同样算法比对。明文密码既不落盘也不写日志。
  */
 public class LoginActivity extends AppCompatActivity {
 
-    private TextInputEditText etUsername;
-    private TextInputEditText etPassword;
+    private EditText etUsername;
+    private EditText etPassword;
+    private ImageButton btnTogglePwd;
+    private MaterialButton btnSubmit;
+    private TextView tvSwitchMode;
+
     private Prefs prefs;
+    private boolean isRegisterMode = false;
+    private boolean showPassword = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -34,8 +45,42 @@ public class LoginActivity extends AppCompatActivity {
 
         etUsername = findViewById(R.id.et_username);
         etPassword = findViewById(R.id.et_password);
-        findViewById(R.id.btn_login).setOnClickListener(v -> doLogin());
-        findViewById(R.id.btn_register).setOnClickListener(v -> doRegister());
+        btnTogglePwd = findViewById(R.id.btn_toggle_pwd);
+        btnSubmit = findViewById(R.id.btn_submit);
+        tvSwitchMode = findViewById(R.id.tv_switch_mode);
+
+        btnTogglePwd.setOnClickListener(v -> togglePasswordVisibility());
+        btnSubmit.setOnClickListener(v -> {
+            if (isRegisterMode) {
+                doRegister();
+            } else {
+                doLogin();
+            }
+        });
+        tvSwitchMode.setOnClickListener(v -> {
+            isRegisterMode = !isRegisterMode;
+            renderMode();
+        });
+        renderMode();
+    }
+
+    private void renderMode() {
+        btnSubmit.setText(isRegisterMode ? R.string.login_action_register : R.string.login_action);
+        tvSwitchMode.setText(isRegisterMode
+                ? R.string.login_switch_to_login
+                : R.string.login_switch_to_register);
+    }
+
+    private void togglePasswordVisibility() {
+        showPassword = !showPassword;
+        int cursor = etPassword.getSelectionEnd();
+        etPassword.setTransformationMethod(showPassword
+                ? HideReturnsTransformationMethod.getInstance()
+                : PasswordTransformationMethod.getInstance());
+        if (cursor >= 0) {
+            etPassword.setSelection(cursor);
+        }
+        btnTogglePwd.setImageResource(showPassword ? R.drawable.ic_visibility : R.drawable.ic_visibility_off);
     }
 
     private String inputName() {

@@ -2,53 +2,60 @@ package com.jzteam.ledger;
 
 import android.app.AlertDialog;
 import android.app.DatePickerDialog;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.text.TextUtils;
+import android.view.LayoutInflater;
 import android.view.View;
-import android.widget.AdapterView;
-import android.widget.ArrayAdapter;
 import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.GridLayout;
+import android.widget.ImageView;
 import android.widget.RadioButton;
 import android.widget.RadioGroup;
-import android.widget.SeekBar;
-import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
 
+import com.google.android.material.button.MaterialButton;
+import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.jzteam.ledger.db.Bill;
 import com.jzteam.ledger.db.BillDao;
 import com.jzteam.ledger.util.Category;
 import com.jzteam.ledger.util.DateUtil;
 import com.jzteam.ledger.util.MoneyUtil;
 import com.jzteam.ledger.util.Prefs;
-import com.google.android.material.button.MaterialButton;
 
 import java.util.Calendar;
+import java.util.List;
 
 /**
- * 记一笔 / 编辑账单。
- * 顶部支出收入切换、Spinner 选类别、大号金额输入、日期选择、SeekBar 设本月预算。
+ * 记一笔 / 编辑账单（方案 A）：
+ * 顶部返回 + 支出/收入胶囊切换 + 大号金额 + 2×4 矢量图标网格 + 极简日期/备注。
+ * 预算设置已拆出至首页与统计页弹窗，本页专注 3 秒记账。
  */
 public class AddBillActivity extends AppCompatActivity {
 
     public static final String EXTRA_BILL_ID = "bill_id";
+    /** 通知监听带过来的预填参数 */
+    public static final String EXTRA_PREFILL_AMOUNT = "prefill_amount";
+    public static final String EXTRA_PREFILL_NOTE = "prefill_note";
+    public static final String EXTRA_PREFILL_TYPE = "prefill_type";
 
-    private static final int BUDGET_STEP_YUAN = 10; // 每格 10 元
-    private static final int BUDGET_MAX_STEP = 200; // 最多 2000 元
+    private static final int ALPHA_NORMAL = 0x26000000;
+    private static final int ALPHA_SELECTED = 0x45000000;
 
     private RadioGroup rgType;
     private RadioButton rbExpense;
     private RadioButton rbIncome;
+    private TextView tvAmountLabel;
     private EditText etAmount;
     private EditText etNote;
-    private Spinner spCategory;
     private TextView tvDate;
-    private TextView tvBudgetValue;
-    private SeekBar seekBudget;
+    private GridLayout gridCategories;
     private MaterialButton btnSave;
-    private MaterialButton btnDelete;
+    private TextView btnDelete;
 
     private BillDao dao;
     private Prefs prefs;
@@ -56,6 +63,7 @@ public class AddBillActivity extends AppCompatActivity {
     private long billId = -1;
     private String date;
     private String[] categories;
+    private String selectedCategory;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -64,22 +72,23 @@ public class AddBillActivity extends AppCompatActivity {
 
         dao = new BillDao(this);
         prefs = new Prefs(this);
+        Category.refresh(this);
         billId = getIntent().getLongExtra(EXTRA_BILL_ID, -1);
         date = DateUtil.today();
 
         rgType = findViewById(R.id.rg_type);
         rbExpense = findViewById(R.id.rb_expense);
         rbIncome = findViewById(R.id.rb_income);
+        tvAmountLabel = findViewById(R.id.tv_amount_label);
         etAmount = findViewById(R.id.et_amount);
         etNote = findViewById(R.id.et_note);
-        spCategory = findViewById(R.id.sp_category);
         tvDate = findViewById(R.id.tv_date);
-        tvBudgetValue = findViewById(R.id.tv_budget_value);
-        seekBudget = findViewById(R.id.seek_budget);
+        gridCategories = findViewById(R.id.grid_categories);
         btnSave = findViewById(R.id.btn_save);
         btnDelete = findViewById(R.id.btn_delete);
-        TextView tvTitle = findViewById(R.id.tv_add_title);
 
+        findViewById(R.id.btn_back).setOnClickListener(v -> finish());
+        findViewById(R.id.row_date).setOnClickListener(v -> pickDate());
         tvDate.setText(date);
 
         rgType.setOnCheckedChangeListener((group, checkedId) -> {
@@ -88,87 +97,263 @@ public class AddBillActivity extends AppCompatActivity {
             bindCategories(null);
         });
 
-        tvDate.setOnClickListener(v -> pickDate());
-
-        seekBudget.setMax(BUDGET_MAX_STEP);
-        seekBudget.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override
-            public void onProgressChanged(SeekBar sb, int progress, boolean fromUser) {
-                updateBudgetText();
-            }
-
-            @Override
-            public void onStartTrackingTouch(SeekBar sb) {
-            }
-
-            @Override
-            public void onStopTrackingTouch(SeekBar sb) {
-            }
-        });
-
         btnSave.setOnClickListener(v -> save());
         btnDelete.setOnClickListener(v -> confirmDelete());
 
         if (billId > 0) {
-            tvTitle.setText(R.string.edit_title);
             btnDelete.setVisibility(View.VISIBLE);
             loadBill();
         } else {
+            rgType.check(R.id.rb_expense);
             applyTypeStyle();
             bindCategories(null);
-            updateBudgetText();
+            applyPrefill();
+        }
+    }
+
+    /** 从「检测到支付」通知进来时预填金额、备注与类型，用户仍可修改 */
+    private void applyPrefill() {
+        String amount = getIntent().getStringExtra(EXTRA_PREFILL_AMOUNT);
+        if (TextUtils.isEmpty(amount)) {
+            return;
+        }
+        type = getIntent().getIntExtra(EXTRA_PREFILL_TYPE, Bill.TYPE_EXPENSE);
+        rgType.check(type == Bill.TYPE_INCOME ? R.id.rb_income : R.id.rb_expense);
+        applyTypeStyle();
+        bindCategories(null);
+        etAmount.setText(amount);
+        etAmount.setSelection(etAmount.getText().length());
+        String note = getIntent().getStringExtra(EXTRA_PREFILL_NOTE);
+        if (!TextUtils.isEmpty(note)) {
+            etNote.setText(note);
         }
     }
 
     private void applyTypeStyle() {
         boolean expense = type == Bill.TYPE_EXPENSE;
-        rbExpense.setBackgroundResource(expense ? R.drawable.bg_tab_selected : 0);
-        rbIncome.setBackgroundResource(expense ? 0 : R.drawable.bg_tab_selected);
+        rbExpense.setBackgroundResource(expense ? R.drawable.bg_pill_selected : 0);
+        rbIncome.setBackgroundResource(expense ? 0 : R.drawable.bg_pill_selected);
         rbExpense.setTextColor(getColor(expense ? R.color.brand_primary : R.color.text_sub));
-        rbIncome.setTextColor(getColor(expense ? R.color.text_sub : R.color.brand_primary));
+        rbIncome.setTextColor(getColor(expense ? R.color.text_sub : R.color.income_green));
     }
 
-    private void bindCategories(String selected) {
+    private void bindCategories(String preferred) {
         categories = Category.namesOf(type);
-        ArrayAdapter<String> adapter = new ArrayAdapter<>(
-                this, android.R.layout.simple_spinner_item, categories);
-        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        spCategory.setAdapter(adapter);
-        if (selected != null) {
-            spCategory.setSelection(Category.indexOf(type, selected));
+        if (preferred != null) {
+            // 分类可能已被删除：找不到时保留原值，别悄悄改成第一个分类
+            int index = Category.indexOf(type, preferred);
+            selectedCategory = index >= 0 ? categories[index] : preferred;
+        } else if (categories.length > 0) {
+            selectedCategory = categories[0];
         }
-        spCategory.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
-            @Override
-            public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
-            }
-
-            @Override
-            public void onNothingSelected(AdapterView<?> parent) {
-            }
-        });
+        renderCategoryGrid();
     }
 
+    private void renderCategoryGrid() {
+        gridCategories.removeAllViews();
+        if (categories == null) {
+            return;
+        }
+        float density = getResources().getDisplayMetrics().density;
+        LayoutInflater inflater = LayoutInflater.from(this);
+
+        for (String catName : categories) {
+            View cell = inflater.inflate(R.layout.item_category_grid, gridCategories, false);
+            View root = cell.findViewById(R.id.cat_cell_root);
+            FrameLayout iconBox = cell.findViewById(R.id.cat_icon_box);
+            ImageView ivIcon = cell.findViewById(R.id.iv_cat_icon);
+            TextView tvName = cell.findViewById(R.id.tv_cat_name);
+
+            boolean selected = catName.equals(selectedCategory);
+            int catColor = Category.colorOf(type, catName);
+
+            if (selected) {
+                GradientDrawable cellBg = new GradientDrawable();
+                cellBg.setCornerRadius(12f * density);
+                cellBg.setColor(getColor(R.color.brand_soft));
+                root.setBackground(cellBg);
+            } else {
+                root.setBackground(null);
+            }
+
+            GradientDrawable box = new GradientDrawable();
+            box.setShape(GradientDrawable.RECTANGLE);
+            box.setCornerRadius(12f * density);
+            box.setColor((catColor & 0x00FFFFFF) | (selected ? ALPHA_SELECTED : ALPHA_NORMAL));
+            if (selected) {
+                box.setStroke(Math.round(1.5f * density), getColor(R.color.brand_primary));
+            }
+            iconBox.setBackground(box);
+
+            ivIcon.setImageResource(Category.iconOf(type, catName));
+            ivIcon.setColorFilter(catColor);
+            tvName.setText(catName);
+            tvName.setTextColor(getColor(selected ? R.color.brand_primary : R.color.text_sub));
+
+            cell.setOnClickListener(v -> {
+                // 「其他」不是终点：点开二级分类，选完自动加入列表
+                if (type == Bill.TYPE_EXPENSE && "其他".equals(catName)) {
+                    showMoreCategories();
+                    return;
+                }
+                selectedCategory = catName;
+                renderCategoryGrid();
+            });
+            gridCategories.addView(cell);
+        }
+
+        tvAmountLabel.setText(getString(R.string.add_amount_label,
+                selectedCategory == null ? "" : selectedCategory));
+    }
+
+    /** 「其他」的二级分类：点一个就加入自定义分类并立即选中 */
+    private void showMoreCategories() {
+        BottomSheetDialog dialog = new BottomSheetDialog(this);
+        View sheet = getLayoutInflater().inflate(R.layout.dialog_more_category, null);
+        dialog.setContentView(sheet);
+        if (sheet.getParent() instanceof View) {
+            ((View) sheet.getParent()).setBackgroundColor(android.graphics.Color.TRANSPARENT);
+        }
+
+        GridLayout grid = sheet.findViewById(R.id.grid_more);
+        float density = getResources().getDisplayMetrics().density;
+        LayoutInflater inflater = LayoutInflater.from(this);
+
+        for (int i = 0; i < Category.MORE_NAMES.length; i++) {
+            String name = Category.MORE_NAMES[i];
+            View cell = inflater.inflate(R.layout.item_category_grid, grid, false);
+            FrameLayout iconBox = cell.findViewById(R.id.cat_icon_box);
+            ImageView ivIcon = cell.findViewById(R.id.iv_cat_icon);
+            TextView tvName = cell.findViewById(R.id.tv_cat_name);
+
+            int catColor = Category.colorOf(type, name);
+            GradientDrawable box = new GradientDrawable();
+            box.setShape(GradientDrawable.RECTANGLE);
+            box.setCornerRadius(12f * density);
+            box.setColor((catColor & 0x00FFFFFF) | ALPHA_NORMAL);
+            iconBox.setBackground(box);
+
+            ivIcon.setImageResource(Category.MORE_ICONS[i]);
+            ivIcon.setColorFilter(catColor);
+            tvName.setText(name);
+
+            cell.setOnClickListener(v -> {
+                addCustomCategory(name);
+                dialog.dismiss();
+            });
+            grid.addView(cell);
+        }
+        dialog.show();
+    }
+
+    private void addCustomCategory(String name) {
+        List<String> custom = prefs.getCustomCategories(type);
+        if (!custom.contains(name)) {
+            custom.add(name);
+            prefs.setCustomCategories(type, custom);
+        }
+        Category.refresh(this);
+        categories = Category.namesOf(type);
+        selectedCategory = name;
+        renderCategoryGrid();
+    }
+
+    /** 自绘日历弹层：周一起始、今天高亮、点一下即回填并关闭 */
     private void pickDate() {
-        Calendar c = Calendar.getInstance();
+        final BottomSheetDialog dialog = new BottomSheetDialog(this);
+        final View sheet = getLayoutInflater().inflate(R.layout.sheet_date_picker, null);
+        dialog.setContentView(sheet);
+        if (sheet.getParent() instanceof View) {
+            ((View) sheet.getParent()).setBackgroundColor(android.graphics.Color.TRANSPARENT);
+        }
+
+        final int[] ym = new int[2];
         String[] parts = date.split("-");
         if (parts.length == 3) {
-            c.set(Integer.parseInt(parts[0]), Integer.parseInt(parts[1]) - 1, Integer.parseInt(parts[2]));
+            ym[0] = Integer.parseInt(parts[0]);
+            ym[1] = Integer.parseInt(parts[1]) - 1;
+        } else {
+            Calendar now = Calendar.getInstance();
+            ym[0] = now.get(Calendar.YEAR);
+            ym[1] = now.get(Calendar.MONTH);
         }
-        new DatePickerDialog(this, (view, year, month, dayOfMonth) -> {
-            date = String.format(java.util.Locale.CHINA, "%04d-%02d-%02d", year, month + 1, dayOfMonth);
+
+        renderDateGrid(sheet, ym, dialog);
+        sheet.findViewById(R.id.btn_pick_prev).setOnClickListener(v -> {
+            if (--ym[1] < 0) {
+                ym[1] = 11;
+                ym[0]--;
+            }
+            renderDateGrid(sheet, ym, dialog);
+        });
+        sheet.findViewById(R.id.btn_pick_next).setOnClickListener(v -> {
+            if (++ym[1] > 11) {
+                ym[1] = 0;
+                ym[0]++;
+            }
+            renderDateGrid(sheet, ym, dialog);
+        });
+        sheet.findViewById(R.id.btn_pick_today).setOnClickListener(v -> {
+            date = DateUtil.today();
             tvDate.setText(date);
-            updateBudgetText();
-        }, c.get(Calendar.YEAR), c.get(Calendar.MONTH), c.get(Calendar.DAY_OF_MONTH)).show();
+            dialog.dismiss();
+        });
+        dialog.show();
     }
 
-    /** 预算跟随所选月份读取，展示为「¥xxx / 不设预算」 */
-    private void updateBudgetText() {
-        int progress = seekBudget.getProgress();
-        if (progress <= 0) {
-            tvBudgetValue.setText("不设预算");
-        } else {
-            tvBudgetValue.setText("¥" + (progress * BUDGET_STEP_YUAN));
+    private void renderDateGrid(View sheet, int[] ym, BottomSheetDialog dialog) {
+        ((TextView) sheet.findViewById(R.id.tv_pick_month))
+                .setText(getString(R.string.date_month, ym[0], ym[1] + 1));
+
+        GridLayout grid = sheet.findViewById(R.id.grid_days);
+        grid.removeAllViews();
+
+        Calendar cal = Calendar.getInstance();
+        cal.set(ym[0], ym[1], 1);
+        int offset = (cal.get(Calendar.DAY_OF_WEEK) + 5) % 7;
+        int days = cal.getActualMaximum(Calendar.DAY_OF_MONTH);
+        String today = DateUtil.today();
+
+        for (int i = 0; i < offset; i++) {
+            grid.addView(dateCell(""), dateCellParams());
         }
+        for (int day = 1; day <= days; day++) {
+            String ds = String.format(java.util.Locale.CHINA, "%04d-%02d-%02d", ym[0], ym[1] + 1, day);
+            TextView cell = dateCell(String.valueOf(day));
+            if (ds.equals(date)) {
+                cell.setBackgroundResource(R.drawable.bg_circle);
+                cell.setBackgroundTintList(android.content.res.ColorStateList.valueOf(
+                        getColor(R.color.brand_primary)));
+                cell.setTextColor(getColor(R.color.white));
+            } else if (ds.equals(today)) {
+                cell.setTextColor(getColor(R.color.brand_primary));
+                cell.setTypeface(null, android.graphics.Typeface.BOLD);
+            } else {
+                cell.setTextColor(getColor(R.color.text_main));
+            }
+            cell.setOnClickListener(v -> {
+                date = ds;
+                tvDate.setText(date);
+                dialog.dismiss();
+            });
+            grid.addView(cell, dateCellParams());
+        }
+    }
+
+    private TextView dateCell(String text) {
+        TextView cell = new TextView(this);
+        cell.setText(text);
+        cell.setGravity(android.view.Gravity.CENTER);
+        cell.setTextSize(14f);
+        return cell;
+    }
+
+    private GridLayout.LayoutParams dateCellParams() {
+        GridLayout.LayoutParams lp = new GridLayout.LayoutParams();
+        lp.width = 0;
+        lp.height = Math.round(getResources().getDisplayMetrics().density * 44);
+        lp.columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f);
+        return lp;
     }
 
     private void loadBill() {
@@ -186,10 +371,6 @@ public class AddBillActivity extends AppCompatActivity {
         etNote.setText(bill.note == null ? "" : bill.note);
         date = bill.date;
         tvDate.setText(date);
-
-        long budget = prefs.getBudget(DateUtil.monthOf(date));
-        seekBudget.setProgress((int) Math.min(budget / (BUDGET_STEP_YUAN * 100L), BUDGET_MAX_STEP));
-        updateBudgetText();
     }
 
     private void save() {
@@ -199,26 +380,20 @@ public class AddBillActivity extends AppCompatActivity {
             Toast.makeText(this, R.string.add_error_amount, Toast.LENGTH_SHORT).show();
             return;
         }
-        int position = spCategory.getSelectedItemPosition();
-        if (position < 0 || categories == null || position >= categories.length) {
-            position = 0;
-        }
+        String category = selectedCategory != null
+                ? selectedCategory
+                : (categories != null && categories.length > 0 ? categories[0] : "其他");
         String note = etNote.getText() == null ? "" : etNote.getText().toString().trim();
         if (TextUtils.isEmpty(note)) {
             note = null;
         }
 
-        Bill bill = new Bill(type, categories[position], fen, date, note, System.currentTimeMillis());
+        Bill bill = new Bill(type, category, fen, date, note, System.currentTimeMillis());
         if (billId > 0) {
             bill.id = billId;
             dao.update(bill);
         } else {
             dao.insert(bill);
-        }
-
-        int progress = seekBudget.getProgress();
-        if (progress > 0) {
-            prefs.setBudget(DateUtil.monthOf(date), progress * BUDGET_STEP_YUAN * 100L);
         }
 
         Toast.makeText(this, R.string.add_toast_saved, Toast.LENGTH_SHORT).show();

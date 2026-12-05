@@ -29,7 +29,7 @@ import java.util.List;
 
 /**
  * 收支列表页：支出/收入两种类型共用这一个 Fragment。
- * 长按列表项弹出上下文菜单（编辑 / 删除）。
+ * 点击进入编辑，长按列表项弹出上下文菜单（编辑 / 删除）。
  */
 public class BillListFragment extends Fragment {
 
@@ -72,7 +72,10 @@ public class BillListFragment extends Fragment {
         registerForContextMenu(listView);
 
         listView.setOnItemClickListener((parent, view, position, id) -> {
-            Bill bill = adapter.getItem(position);
+            Bill bill = adapter.getBillAt(position);
+            if (bill == null) {
+                return;
+            }
             Intent intent = new Intent(requireContext(), AddBillActivity.class);
             intent.putExtra(AddBillActivity.EXTRA_BILL_ID, bill.id);
             startActivity(intent);
@@ -86,9 +89,16 @@ public class BillListFragment extends Fragment {
         refresh();
     }
 
-    private void refresh() {
-        List<Bill> bills = dao.queryByMonth(DateUtil.currentMonth(), type);
-        adapter.setData(bills);
+    /** 读取宿主 MainActivity 当前月份并刷新按日分组列表 */
+    public void refresh() {
+        if (dao == null || adapter == null) {
+            return;
+        }
+        String ym = (getActivity() instanceof MainActivity)
+                ? ((MainActivity) getActivity()).getCurrentMonth()
+                : DateUtil.currentMonth();
+        List<Bill> bills = dao.queryByMonth(ym, type);
+        adapter.setData(bills, type);
         boolean empty = bills.isEmpty();
         emptyView.setVisibility(empty ? View.VISIBLE : View.GONE);
         listView.setVisibility(empty ? View.GONE : View.VISIBLE);
@@ -98,6 +108,11 @@ public class BillListFragment extends Fragment {
     public void onCreateContextMenu(@NonNull ContextMenu menu, @NonNull View v,
                                     @Nullable ContextMenu.ContextMenuInfo menuInfo) {
         super.onCreateContextMenu(menu, v, menuInfo);
+        AdapterView.AdapterContextMenuInfo info =
+                (AdapterView.AdapterContextMenuInfo) menuInfo;
+        if (info == null || adapter.getBillAt(info.position) == null) {
+            return;
+        }
         requireActivity().getMenuInflater().inflate(R.menu.bill_context, menu);
         menu.setHeaderTitle(R.string.app_name);
     }
@@ -106,10 +121,13 @@ public class BillListFragment extends Fragment {
     public boolean onContextItemSelected(@NonNull MenuItem item) {
         AdapterView.AdapterContextMenuInfo info =
                 (AdapterView.AdapterContextMenuInfo) item.getMenuInfo();
-        if (info == null || info.position < 0 || info.position >= adapter.getCount()) {
+        if (info == null) {
             return super.onContextItemSelected(item);
         }
-        Bill bill = adapter.getItem(info.position);
+        Bill bill = adapter.getBillAt(info.position);
+        if (bill == null) {
+            return super.onContextItemSelected(item);
+        }
 
         if (item.getItemId() == R.id.action_edit) {
             Intent intent = new Intent(requireContext(), AddBillActivity.class);
