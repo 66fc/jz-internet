@@ -14,12 +14,16 @@ import androidx.annotation.Nullable;
  * v1 建表 + date 索引；
  * v2 补 (date, type) 复合索引（批次 5 的性能优化）；
  * v3 补 ext_id 列（账单导入去重用的外部交易单号）；
- * v4 给 ext_id 加唯一部分索引（DB 层兜底防重复导入）。
+ * v4 给 ext_id 加唯一部分索引（!17，导入去重的 DB 层兜底）；
+ * v5 删掉被复合索引覆盖的冗余 idx_bill_date（!21）。
+ * <p>
+ * 注意：!17 与 !21 都动了 DB_VERSION，合入顺序上 !17 先合（v4）、!21 后合（v5）。
+ * 本合流分支已把两段迁移逻辑都保留，v1→v5 一次升级到位。
  */
 public class DbHelper extends SQLiteOpenHelper {
 
     private static final String DB_NAME = "xiaozhangben.db";
-    private static final int DB_VERSION = 4;
+    private static final int DB_VERSION = 5;
 
     public static final String TABLE_BILL = "bill";
     public static final String COL_ID = "id";
@@ -43,8 +47,14 @@ public class DbHelper extends SQLiteOpenHelper {
                     COL_CREATED_AT + " INTEGER NOT NULL, " +
                     COL_EXT_ID + " TEXT)";
 
-    private static final String SQL_CREATE_INDEX =
-            "CREATE INDEX idx_bill_date ON " + TABLE_BILL + "(" + COL_DATE + ")";
+    /**
+     * v1 的单列 date 索引。
+     * <p>
+     * 从 v4 起不再创建：它已被 {@link #SQL_CREATE_INDEX_DATE_TYPE}（复合索引）完全覆盖——
+     * 复合索引的最左前缀就是 date，只按 date 过滤的查询照样能走它。留着只会白占空间
+     * 并拖慢每次写入。老库在 onUpgrade 里 DROP 掉。
+     */
+    private static final String SQL_DROP_LEGACY_INDEX = "DROP INDEX IF EXISTS idx_bill_date";
 
     /** 月+类型是最高频的查询条件（首页汇总、列表、统计都按它过滤），建复合索引 */
     private static final String SQL_CREATE_INDEX_DATE_TYPE =
@@ -76,10 +86,24 @@ public class DbHelper extends SQLiteOpenHelper {
         super(context, DB_NAME, null, DB_VERSION);
     }
 
+    /**
+     * 启用 WAL（Write-Ahead Logging）。
+     * <p>
+     * 默认的 rollback journal 模式下「读」会阻塞「写」、「写」也会阻塞「读」。
+     * 本项目从 !14 起把首页汇总与列表查询挪到了后台线程，主线程读 + 后台线程写
+     * 同时发生时更容易撞上 {@code SQLiteDatabaseLockedException}。
+     * WAL 允许读写并发（一个写者 + 多个读者），而且写操作更快。
+     */
+    @Override
+    public void onConfigure(SQLiteDatabase db) {
+        super.onConfigure(db);
+        db.enableWriteAheadLogging();
+    }
+
     @Override
     public void onCreate(SQLiteDatabase db) {
         db.execSQL(SQL_CREATE_BILL);
-        db.execSQL(SQL_CREATE_INDEX);
+        // 只建复合索引：单列 date 索引已被它覆盖，不再单独建
         db.execSQL(SQL_CREATE_INDEX_DATE_TYPE);
         db.execSQL(SQL_CREATE_INDEX_EXT_ID);
     }
@@ -102,6 +126,22 @@ public class DbHelper extends SQLiteOpenHelper {
                     + " AND " + COL_EXT_ID + " IS NOT NULL");
             db.execSQL(SQL_CREATE_INDEX_EXT_ID);
         }
+        if (oldVersion < 5) {
+            // idx_bill_date（单列）已被 idx_bill_date_type（复合）完全覆盖：
+            // 复合索引的最左前缀就是 date，只按 date 过滤的查询照样能走它。
+            // 留着只会白占空间并拖慢每次写入。
+            db.execSQL(SQL_DROP_LEGACY_INDEX);
+        }
+    }
+
+    /**
+     * 版本回退（装回了旧版 APK）：默认行为是直接抛异常导致应用打不开。
+     * 这里选择「什么也不做」——旧代码不认识新加的列/索引，但也不会因此崩，
+     * 顶多是新功能不可用；总比用户一启动就闪退、连数据都看不到要好。
+     */
+    @Override
+    public void onDowngrade(SQLiteDatabase db, int oldVersion, int newVersion) {
+        // 故意留空：不 DROP、不清库
     }
 
     /** 两条分支各自升过 v2（一个加列、一个加索引），升级前先确认列是否存在，避免重复 ALTER */

@@ -6,8 +6,9 @@ import java.util.Locale;
  * 一次「月度统计」的结果快照。
  * <p>
  * 单位全部是「分」，和数据库、和 StatsFragment 保持同一口径：
- * 支出 = SUM(amount) WHERE date LIKE 'yyyy-MM%' AND type = 0
- * 收入 = SUM(amount) WHERE date LIKE 'yyyy-MM%' AND type = 1
+ * 支出 = SUM(amount) WHERE date >= 'yyyy-MM-01' AND date < '下月-01' AND type = 0
+ * 收入 = SUM(amount) WHERE date >= 'yyyy-MM-01' AND date < '下月-01' AND type = 1
+ * （区间比较而非 LIKE 'yyyy-MM%'，为的是能走 (date, type) 复合索引）
  * <p>
  * 之所以单独抽一个类，是因为这个对象要跨进程边界存进 SharedPreferences，
  * 又要在页面里被读出来展示，字段和序列化格式集中在这里，改口径时只改一处。
