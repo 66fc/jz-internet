@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Android 6~11 的自动备份规则。
+  账号的盐/哈希、预算等配置在 SharedPreferences 里，属于凭据，不允许随备份走；
+  账单库允许一起备份（换机时用户希望账目还能找回来）。
+-->
+<full-backup-content>
+    <exclude domain="sharedpref" path="xiaozhangben_prefs.xml" />
+</full-backup-content>

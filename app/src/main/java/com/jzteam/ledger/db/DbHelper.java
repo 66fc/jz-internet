@@ -57,8 +57,10 @@ public class DbHelper extends SQLiteOpenHelper {
 
     @Override
     public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
-        // 第一版没有历史数据需要迁移，直接重建即可
-        db.execSQL("DROP TABLE IF EXISTS " + TABLE_BILL);
-        onCreate(db);
+        // 逐版本迁移，绝不清库。
+        // 原实现是 DROP TABLE + onCreate：任何一次 DB_VERSION 提升都会把用户账单清空，
+        // 到 v2 时就是线上事故。以后加字段/索引请在这里按 oldVersion 累加，例如：
+        //   if (oldVersion < 2) db.execSQL("ALTER TABLE bill ADD COLUMN user TEXT");
+        // 目前只有 v1，没有需要迁移的步骤。
     }
 }

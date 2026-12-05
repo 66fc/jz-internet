@@ -146,6 +146,15 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        // App 挂在前台跨月后，顶部汇总仍按上个月的 currentMonth 算；
+        // 列表与统计页每次 onResume 都会重新取当月，这里同步一下，避免两处口径不一致。
+        String nowMonth = DateUtil.currentMonth();
+        if (!nowMonth.equals(currentMonth)) {
+            currentMonth = nowMonth;
+            if (tvMonth != null) {
+                tvMonth.setText(DateUtil.displayMonth(currentMonth));
+            }
+        }
         refreshSummary();
     }
 
