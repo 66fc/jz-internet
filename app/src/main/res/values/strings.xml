@@ -142,4 +142,5 @@
     <string name="csv_share_title">分享账单 CSV</string>
     <string name="csv_share_subject">%1$s 账单明细</string>
     <string name="csv_share_text">小账本 %1$s 的账单明细，CSV 可直接用 Excel 打开</string>
+    <string name="csv_share_failed">分享失败：没找到能打开 CSV 的应用</string>
 </resources>

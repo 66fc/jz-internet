@@ -1,9 +1,12 @@
 package com.jzteam.ledger.export;
 
 import android.content.Context;
+import android.content.ClipData;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Environment;
+import android.util.Log;
+import android.widget.Toast;
 
 import androidx.core.content.FileProvider;
 
@@ -35,6 +38,7 @@ public final class CsvExporter {
 
     /** 与 AndroidManifest 里 provider 的 authorities 保持一致 */
     public static final String AUTHORITY_SUFFIX = ".fileprovider";
+    private static final String TAG = "CsvExporter";
 
     private CsvExporter() {
     }
@@ -115,12 +119,22 @@ public final class CsvExporter {
         if (raw == null) {
             return "";
         }
-        boolean needQuote = raw.contains(",") || raw.contains("\"")
-                || raw.contains("\n") || raw.contains("\r");
-        if (!needQuote) {
-            return raw;
+        // CSV 注入防护：以 = + - @ 制表符 开头的单元格会被 Excel/WPS 当公式执行，
+        // 备注是用户可控内容，统一在前面加单引号强制按文本处理。
+        String safe = raw;
+        if (!safe.isEmpty()) {
+            char first = safe.charAt(0);
+            if (first == '=' || first == '+' || first == '-' || first == '@'
+                    || first == '\t' || first == '\r') {
+                safe = "'" + safe;
+            }
         }
-        return '"' + raw.replace("\"", "\"\"") + '"';
+        boolean needQuote = safe.contains(",") || safe.contains("\"")
+                || safe.contains("\n") || safe.contains("\r");
+        if (!needQuote) {
+            return safe;
+        }
+        return '"' + safe.replace("\"", "\"\"") + '"';
     }
 
     /** 文件 → content:// URI（必须与 manifest 的 authority 一致） */
@@ -130,17 +144,25 @@ public final class CsvExporter {
     }
     /** 拉起系统分享面板（微信/邮件/网盘都可以接） */
     public static void share(Context context, String ym, File file) {
-        Uri uri = uriOf(context, file);
-        Intent send = new Intent(Intent.ACTION_SEND);
-        send.setType("text/csv");
-        send.putExtra(Intent.EXTRA_STREAM, uri);
-        send.putExtra(Intent.EXTRA_SUBJECT, context.getString(R.string.csv_share_subject, ym));
-        send.putExtra(Intent.EXTRA_TEXT, context.getString(R.string.csv_share_text, ym));
-        // 临时把读权限授给接收方，否则对方打不开 content://
-        send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        try {
+            Uri uri = uriOf(context, file);
+            Intent send = new Intent(Intent.ACTION_SEND);
+            send.setType("text/csv");
+            send.putExtra(Intent.EXTRA_STREAM, uri);
+            // 部分接收方（微信等）只从 ClipData 里取 URI，缺了会说「无法读取文件」
+            send.setClipData(ClipData.newRawUri("", uri));
+            send.putExtra(Intent.EXTRA_SUBJECT, context.getString(R.string.csv_share_subject, ym));
+            send.putExtra(Intent.EXTRA_TEXT, context.getString(R.string.csv_share_text, ym));
+            // 临时把读权限授给接收方，否则对方打不开 content://
+            send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
 
-        Intent chooser = Intent.createChooser(send, context.getString(R.string.csv_share_title));
-        chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        context.startActivity(chooser);
+            Intent chooser = Intent.createChooser(send, context.getString(R.string.csv_share_title));
+            chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            context.startActivity(chooser);
+        } catch (Exception e) {
+            // getUriForFile 路径不匹配、设备上没有能接收的应用，都会在 UI 线程抛异常
+            Log.e(TAG, "分享 CSV 失败", e);
+            Toast.makeText(context, R.string.csv_share_failed, Toast.LENGTH_SHORT).show();
+        }
     }
 }

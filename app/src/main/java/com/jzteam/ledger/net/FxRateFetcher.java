@@ -42,6 +42,8 @@ public final class FxRateFetcher {
     public static final String[] CURRENCIES = {"USD", "HKD", "JPY", "EUR", "GBP"};
 
     private static final int TIMEOUT_MS = 6000;
+    /** 响应体上限，防止异常大的响应把内存吃光 */
+    private static final int MAX_BODY_CHARS = 1 << 20;
 
     public interface Callback {
         /**
@@ -86,10 +88,20 @@ public final class FxRateFetcher {
             conn.setConnectTimeout(TIMEOUT_MS);
             conn.setReadTimeout(TIMEOUT_MS);
             conn.setRequestProperty("Accept", "application/json");
+            // 不跟随重定向：万一被 302 到 http 或被劫持，汇率就不可信了
+            conn.setInstanceFollowRedirects(false);
             conn.connect();
 
             int code = conn.getResponseCode();
             if (code != HttpURLConnection.HTTP_OK) {
+                // 把错误流读掉并关闭，否则连接无法复用、也看不到服务端返回的原因
+                try (InputStream es = conn.getErrorStream()) {
+                    if (es != null) {
+                        readAll(es);
+                    }
+                } catch (IOException ignored) {
+                    // 读错误流失败不影响主流程
+                }
                 throw new IOException("HTTP " + code);
             }
 
@@ -108,8 +120,12 @@ public final class FxRateFetcher {
             Map<String, Double> cnyPerUnit = new HashMap<>();
             for (String currency : CURRENCIES) {
                 double perCny = table.optDouble(currency, 0d);
-                if (perCny > 0) {
-                    cnyPerUnit.put(currency, 1d / perCny);
+                if (perCny > 0 && !Double.isNaN(perCny) && !Double.isInfinite(perCny)) {
+                    double value = 1d / perCny;
+                    // 过滤溢出/明显不合理的汇率：否则 Math.round(fen * rate) 会溢出成 Long.MAX_VALUE
+                    if (isReasonableRate(value)) {
+                        cnyPerUnit.put(currency, value);
+                    }
                 }
             }
             if (cnyPerUnit.isEmpty()) {
@@ -131,9 +147,17 @@ public final class FxRateFetcher {
                      new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8))) {
             String line;
             while ((line = reader.readLine()) != null) {
+                if (sb.length() + line.length() > MAX_BODY_CHARS) {
+                    throw new IOException("响应过大");
+                }
                 sb.append(line);
             }
         }
         return sb.toString();
+    }
+
+    /** 汇率合理性：非 NaN/Inf 且落在 (0, 100 万) 内（minSdk 21 用不了 Double.isFinite） */
+    private static boolean isReasonableRate(double rate) {
+        return !Double.isNaN(rate) && !Double.isInfinite(rate) && rate > 0 && rate < 1_000_000d;
     }
 }
