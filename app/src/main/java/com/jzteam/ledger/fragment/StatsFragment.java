@@ -66,9 +66,28 @@ public class StatsFragment extends Fragment {
     private LinearLayout legendContainer;
     private LinearLayout rankContainer;
 
+    private TextView tvServiceMeta;
+    private TextView tvServiceCompare;
+    private com.google.android.material.button.MaterialButton btnRunStats;
+
     private BillDao dao;
     private Prefs prefs;
     private int statsType = Bill.TYPE_EXPENSE;
+
+    /** 后台统计跑完会发应用内广播，页面据此刷新卡片 */
+    private final android.content.BroadcastReceiver statsReceiver = new android.content.BroadcastReceiver() {
+        @Override
+        public void onReceive(android.content.Context context, android.content.Intent intent) {
+            if (intent != null
+                    && com.jzteam.ledger.service.StatsService.ACTION_STATS_UPDATED
+                    .equals(intent.getAction())) {
+                String ym = intent.getStringExtra(com.jzteam.ledger.service.StatsService.EXTRA_YM);
+                if (ym == null || ym.equals(currentYm())) {
+                    refreshServiceCard();
+                }
+            }
+        }
+    };
 
     @Nullable
     @Override
@@ -88,6 +107,17 @@ public class StatsFragment extends Fragment {
         legendContainer = root.findViewById(R.id.legend_container);
         rankContainer = root.findViewById(R.id.rank_container);
 
+        tvServiceMeta = root.findViewById(R.id.tv_service_meta);
+        tvServiceCompare = root.findViewById(R.id.tv_service_compare);
+        btnRunStats = root.findViewById(R.id.btn_run_stats);
+        btnRunStats.setOnClickListener(v -> {
+            com.jzteam.ledger.service.StatsService.start(requireContext(), currentYm());
+            Toast.makeText(requireContext(), R.string.stats_service_running,
+                    Toast.LENGTH_SHORT).show();
+            btnRunStats.setEnabled(false);
+            btnRunStats.postDelayed(() -> btnRunStats.setEnabled(true), 2500);
+        });
+
         root.findViewById(R.id.budget_stats_card).setOnClickListener(v -> {
             if (getActivity() instanceof MainActivity) {
                 ((MainActivity) getActivity()).showBudgetDialog();
@@ -104,6 +134,53 @@ public class StatsFragment extends Fragment {
     public void onResume() {
         super.onResume();
         refresh();
+        refreshServiceCard();
+    }
+
+    @Override
+    public void onStart() {
+        super.onStart();
+        requireContext().registerReceiver(statsReceiver,
+                new android.content.IntentFilter(
+                        com.jzteam.ledger.service.StatsService.ACTION_STATS_UPDATED));
+    }
+
+    @Override
+    public void onStop() {
+        super.onStop();
+        try {
+            requireContext().unregisterReceiver(statsReceiver);
+        } catch (IllegalArgumentException ignored) {
+            // 未注册成功时解绑会抛，忽略
+        }
+    }
+
+    /** 读后台算好的月度快照（SharedPreferences），没有就显示引导文案 */
+    private void refreshServiceCard() {
+        if (tvServiceMeta == null) {
+            return;
+        }
+        com.jzteam.ledger.stats.MonthStats stats =
+                com.jzteam.ledger.stats.StatsStore.load(requireContext(), currentYm());
+        if (stats == null) {
+            tvServiceMeta.setText(R.string.stats_service_meta_none);
+            tvServiceCompare.setText(R.string.stats_service_empty);
+            return;
+        }
+        String time = new SimpleDateFormat("MM-dd HH:mm", Locale.CHINA)
+                .format(new Date(stats.updatedAt));
+        tvServiceMeta.setText(getString(R.string.stats_service_meta_time, time));
+        tvServiceCompare.setText(getString(R.string.stats_service_line,
+                MoneyUtil.format(stats.expense), MoneyUtil.format(stats.income),
+                MoneyUtil.format(stats.prevExpense), MoneyUtil.format(stats.prevIncome)));
+    }
+
+    private String currentYm() {
+        androidx.fragment.app.FragmentActivity activity = getActivity();
+        if (activity instanceof MainActivity) {
+            return ((MainActivity) activity).getCurrentMonth();
+        }
+        return DateUtil.monthOf(DateUtil.today());
     }
 
     private void switchDimension(int type) {

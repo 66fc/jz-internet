@@ -37,6 +37,7 @@ import com.jzteam.ledger.db.BillDao;
 import com.jzteam.ledger.fragment.BillListFragment;
 import com.jzteam.ledger.fragment.StatsFragment;
 import com.jzteam.ledger.reminder.ReminderScheduler;
+import com.jzteam.ledger.service.StatsJobScheduler;
 import com.jzteam.ledger.util.BillImporter;
 import com.jzteam.ledger.util.Category;
 import com.jzteam.ledger.util.CsvExporter;
@@ -193,6 +194,20 @@ public class MainActivity extends AppCompatActivity {
             prefs.setDarkMode(checked);
             AppCompatDelegate.setDefaultNightMode(checked
                     ? AppCompatDelegate.MODE_NIGHT_YES : AppCompatDelegate.MODE_NIGHT_NO);
+        });
+
+        // 每月 1 号自动统计：JobScheduler 在后台算上月收支，结果给统计页展示
+        SwitchMaterial swJob = profilePage.findViewById(R.id.sw_monthly_job);
+        swJob.setChecked(prefs.isMonthlyJobEnabled());
+        swJob.setOnCheckedChangeListener((button, checked) -> {
+            prefs.setMonthlyJobEnabled(checked);
+            if (checked) {
+                StatsJobScheduler.scheduleMonthly(this);
+                Toast.makeText(this, R.string.stats_service_scheduled, Toast.LENGTH_SHORT).show();
+            } else {
+                StatsJobScheduler.cancel(this);
+                Toast.makeText(this, R.string.stats_service_unscheduled, Toast.LENGTH_SHORT).show();
+            }
         });
 
         bottomNav.setOnItemSelectedListener(item -> {

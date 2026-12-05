@@ -151,6 +151,16 @@
     <!-- 每日提醒 / 导出分享 -->
     <string name="profile_reminder">每日提醒</string>
     <string name="reminder_on">已开启 · %1$s</string>
+
+    <!-- 后台统计 -->
+    <string name="profile_monthly_job">每月自动统计</string>
+    <string name="stats_service_meta_none">还没算过</string>
+    <string name="stats_service_meta_time">更新于 %1$s</string>
+    <string name="stats_service_line">本月 支出 %1$s · 收入 %2$s\n上月 支出 %3$s · 收入 %4$s</string>
+    <string name="stats_service_running">正在后台计算…</string>
+    <string name="stats_service_run">立即重算</string>
+    <string name="stats_service_scheduled">已开启每月自动统计</string>
+    <string name="stats_service_unscheduled">已关闭每月自动统计</string>
     <string name="reminder_sheet_title">每日提醒</string>
     <string name="reminder_sheet_desc">每天到点提醒「今天还没记账」。提醒只在本机排闹钟，不联网、不上传。</string>
     <string name="reminder_switch">开启提醒</string>
@@ -212,8 +222,8 @@
     <string name="menu_monthly_job_off">每月 1 号自动统计 · 未开启</string>
     <string name="menu_monthly_job_on">每月 1 号自动统计 · 已开启</string>
     <string name="cancel">取消</string>
-    <string name="stats_service_title">后台统计（Service 计算）</string>
-    <string name="stats_service_empty">还没有后台统计结果\n点右上角 ⋮ →「立即统计」跑一次</string>
+    <string name="stats_service_title">后台统计</string>
+    <string name="stats_service_empty">点「立即重算」，在后台算本月与上月的收支对比</string>
     <string name="stats_service_summary">%1$s 支出 %2$s · 收入 %3$s</string>
     <string name="stats_service_rate">较上月支出 %1$s（上月 %2$s）</string>
     <string name="stats_service_no_prev">上月（%1$s）没有支出，暂无环比</string>
