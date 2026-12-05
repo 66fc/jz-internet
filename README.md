@@ -1,63 +1,126 @@
-# 小账本（jz-internet）· 后台统计 + 每日提醒
+# 小账本 · jz-internet
 
-本仓库是「小账本」Android 记账 App（Java + SQLite + 原生 View）。在原有功能之上补了两个后台模块：
+一个面向大学生日常小额消费的 Android 记账 App（课程项目，两人协作）。
 
-| 模块 | 技术点 | 入口 |
-|---|---|---|
-| 月度统计后台计算 | started service + 前台服务通知 + SharedPreferences | 首页右上角「⋮」→ 立即统计 |
-| 每日记账提醒 | Notification（渠道）+ AlarmManager + 开机恢复 | 首页右上角「⋮」→ 提醒时间 |
-| 每月 1 号自动统计（进阶） | JobScheduler（一次性 Job 链式重排） | 首页右上角「⋮」→ 每月 1 号自动统计 |
-| CSV 导出与分享 | File 存储 + FileProvider + ACTION_SEND | 统计页底部「导出本月 CSV」 |
-| 外币记账辅助 | HttpURLConnection + org.json + 主线程回刷 + 缓存兜底 | 记一笔 → 币种 Spinner |
+定位很简单：**三秒记一笔，一眼看清这个月花在哪。**
 
-包名 `com.jzteam.ledger`，`compileSdk/targetSdk 32`、`minSdk 21`、AGP 7.1.3 / Gradle 7.2。
+## 已实现功能
 
-## 构建（本机已实测通过）
+- 登录（SharedPreferences 记住登录态）
+- 首页：本月支出 / 收入 / 结余汇总卡 + 预算进度
+- 收支两个列表页（长按弹出上下文菜单，可编辑、删除）
+- 记一笔：收入/支出切换、Spinner 选分类、金额输入、日期选择、SeekBar 调预算
+- 统计页：分类占比饼图、近 6 个月趋势柱状图、分类排行、预算超支变红
+- 后台月度统计：`⋮` → 立即统计（前台 Service 计算，结果写 SharedPreferences，页面读快照）
+- 每月 1 号自动统计：`⋮` 可开关（JobScheduler 一次性 Job 链式重排）
+- 每日记账提醒：`⋮` → 提醒时间（NotificationChannel + AlarmManager，开机/升级后自动恢复）
+- CSV 导出与分享：统计页底部「导出本月 CSV」（FileProvider + ACTION_SEND，UTF-8 BOM）
+- 外币记账辅助：记一笔选币种→按接口汇率折成人民币入库，原币金额写进备注
 
-```bash
-# JDK 必须用 11：Gradle 7.2 不支持 JDK 17+，官方 AGP 7.1 也要求 JDK 11
-export JAVA_HOME=/path/to/jdk-11
-export ANDROID_HOME=/path/to/android-sdk      # 需要 platforms;android-32 + build-tools;32.0.0
+## 技术栈
 
-# 项目根的 local.properties（已被 .gitignore 忽略）：
-#   sdk.dir=D:/path/to/android-sdk
+| 项 | 选型 |
+|---|---|
+| 语言 | Java |
+| 构建 | AGP 7.1.3 / Gradle 7.2（wrapper，腾讯镜像） |
+| SDK | compileSdk 32 / targetSdk 32 / minSdk 21 |
+| 数据 | SQLite（`DbHelper` + `BillDao`）、SharedPreferences（`Prefs`） |
+| UI | ViewPager2 + TabLayout、ListView、ConstraintLayout、CardView |
+| 图表 | MPAndroidChart 3.1.0 |
 
-./gradlew --no-daemon assembleDebug     # BUILD SUCCESSFUL → app/build/outputs/apk/debug/app-debug.apk
-./gradlew --no-daemon lintDebug         # 静态检查
-```
-
-Android Studio 打开时注意：**Settings → Build Tools → Gradle → Gradle JDK 选 11**
-（新版 Studio 自带 JBR 是 17/21/25，直接 Sync 会在 Gradle 7.2 上失败）。
-缺 SDK 时用 SDK Manager 装 `Android 12.0 (API 32)` 与 `Build-Tools 32.0.0`。
-
-## 演示路径
-
-1. 登录页随便输用户名 + 4 位以上密码进入首页；
-2. 记两笔支出、一笔收入；
-3. 「⋮」→ **立即统计** → Toast「统计完成」，切到「统计」Tab，「后台统计（Service 计算）」卡片出现本月收支与环比；
-4. 「⋮」→ **提醒时间** → 选 1 分钟后 → 到点收通知（文案带本月预算剩余）→ 点通知回首页；
-5. 「⋮」→ 每月 1 号自动统计（可选，用 `dumpsys jobscheduler` 验证）。
-
-## 关键文件
+## 目录结构
 
 ```
 app/src/main/java/com/jzteam/ledger/
-├── service/StatsService.java         started service、START_STICKY、前台通知、onDestroy 清理
-├── service/StatsJobService.java      JobScheduler 执行体（每月 1 号）
-├── service/StatsJobScheduler.java    一次性 Job + 链式重排
-├── stats/StatsCalculator.java        统计口径唯一实现（Service 与页面共用）
-├── stats/StatsStore.java             SharedPreferences 读写，key = last_stats_yyyy-MM
-├── stats/MonthStats.java             统计快照 + 环比
-├── reminder/ReminderScheduler.java   每日闹钟注册/取消/精确权限降级
-├── reminder/ReminderReceiver.java    收广播 → 发通知 → 排明天
-├── reminder/BootReceiver.java        开机/升级后恢复
-├── export/CsvExporter.java           CSV 生成 + FileProvider 分享
-├── net/FxRateFetcher.java            汇率请求与 JSON 解析（子线程 + 主线程回调）
-├── util/FxRateStore.java             汇率缓存（断网兜底）
-└── util/Notifications.java           通知渠道 + 通知构建
-docs/后台任务-实现与答辩说明.md        原理、验收步骤、排错清单、答辩问答
-docs/CSV导出与外币折算-实现说明.md     FileProvider、UTF-8 BOM、汇率换算方向与线程
+├── LoginActivity.java        登录
+├── MainActivity.java         首页：汇总卡 + TabLayout + ViewPager2 + FAB
+├── AddBillActivity.java      记一笔 / 编辑
+├── adapter/BillAdapter.java
+├── db/                       Bill 实体、DbHelper 建表、BillDao 增删改查与聚合
+├── fragment/                 BillListFragment、StatsFragment
+└── util/                     Category 分类常量、MoneyUtil、DateUtil、Prefs
 ```
 
-详细设计（started vs bound、Android 8.0 限制、通知渠道、闹钟类型、精确闹钟权限、重启恢复、口径一致性校验）
-见 `docs/后台任务-实现与答辩说明.md`。
+**包名统一为 `com.jzteam.ledger`**（2026-12-05 由模板默认的 `com.example.myapplication` 迁移而来，PR #2）。新增文件请放在这个包下，不要再用 `com.example.*`。
+
+## 本地构建
+
+需要：**JDK 11**、**Android SDK Platform 32**。Gradle 版本由 wrapper 管理，无需单独安装。
+
+1. 克隆仓库
+   ```bash
+   git clone https://gitee.com/jz-team-dev/jz-internet.git
+   ```
+2. 在仓库根目录创建 `local.properties`（已被 `.gitignore` 排除，不要提交）
+   ```properties
+   sdk.dir=D:\\your\\path\\to\\Android\\Sdk
+   ```
+3. 编译
+   ```bash
+   # Windows
+   gradlew.bat :app:assembleDebug
+   # macOS / Linux
+   ./gradlew :app:assembleDebug
+   ```
+4. 产物：`app/build/outputs/apk/debug/app-debug.apk`
+
+Gradle 依赖走腾讯镜像（已在 `settings.gradle` 与 wrapper 配置中），国内网络无需额外代理。
+
+## 协作约定
+
+- `main` 是保护分支，**任何人不能直接 push**，只能通过 Pull Request 合并
+- 分支命名：`feature/xxx`、`fix/xxx`、`docs/xxx`，一个分支只做一件事
+- PR 标题前缀：`feat:` / `fix:` / `refactor:` / `docs:` / `chore:`
+- PR 描述里写 `closes #编号`，合并时自动关闭对应 Issue
+- 每个 PR 需要 **评审 1 人 + 测试 1 人**（代码审查规则已配好，两人自动被指派），且**作者不能审自己的 PR**，所以必须互相审
+- 提交前本地必须跑通 `assembleDebug`；测试通过指的是装到真机能跑，不只是能编译
+
+## 当前分工
+
+任务看板：https://gitee.com/jz-team-dev/jz-internet/board
+
+| 负责人 | Issue | 内容 |
+|---|---|---|
+| Leoplod | #IL0NI5 | CSV 导出与系统分享（FileProvider） |
+| Leoplod | #IL0NI8 | 外币记账辅助：汇率 JSON 解析 |
+| xjr22929-coder | #IL0NHY | 每日记账提醒（Notification + AlarmManager） |
+| xjr22929-coder | #IL0NI2 | 后台服务定时统计月度支出（Service） |
+
+## 数据设计要点
+
+表 `bill`：
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| id | INTEGER PK | 自增 |
+| type | INTEGER | 0 支出，1 收入 |
+| category | TEXT | 分类名 |
+| amount | INTEGER | **金额，单位：分** |
+| date | TEXT | `yyyy-MM-dd`，便于按月/按日查询 |
+| note | TEXT | 备注，可空 |
+| created_at | INTEGER | 创建时间戳，同日排序用 |
+
+金额一律以「分」存整数，显示时除以 100。浮点数累加会出现 `0.1 + 0.2 != 0.3`，这点在答辩时需要能讲清。
+
+## 待补技术点
+
+- 深色模式的真实适配（当前 `values-night` 与浅色一致，属于临时规避）
+
+## 后台模块：技术点与入口
+
+| 模块 | 技术点 | 入口 |
+|---|---|---|
+| 月度统计后台计算 | started service + 前台通知 + SharedPreferences 落盘 | `⋮` → 立即统计 |
+| 每月 1 号自动统计 | JobScheduler（一次性 Job、链式重排） | `⋮` → 每月 1 号自动统计 |
+| 每日记账提醒 | NotificationChannel + AlarmManager + 开机恢复 + 精确闹钟降级 | `⋮` → 提醒时间 |
+| CSV 导出与分享 | FileProvider + ACTION_SEND + UTF-8 BOM | 统计页「导出本月 CSV」 |
+| 外币记账辅助 | HttpURLConnection + org.json + 本地汇率缓存 | 记一笔 → 币种 Spinner |
+
+实现细节与答辩要点见 `docs/后台任务-实现与答辩说明.md`、`docs/CSV导出与外币折算-实现说明.md`。
+
+## 常见问题
+
+- **编译报找不到 SDK**：`local.properties` 里的 `sdk.dir` 路径写错了，注意 Windows 用双反斜杠转义
+- **依赖拉不下来**：检查是否被本地代理劫持，仓库已配腾讯镜像，通常不需要代理
+- **换行符到处变红**：`.gitattributes` 已统一为 LF，`.bat`/`.cmd`/`.ps1` 为 CRLF，不要手动改
+- **装了新包但旧数据没了**：包名变更后新旧是两个独立应用，数据不互通
