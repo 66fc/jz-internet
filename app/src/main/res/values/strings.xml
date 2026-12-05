@@ -67,6 +67,11 @@
     <string name="add_date">日期</string>
     <string name="add_note">备注（选填，最多 20 字）</string>
     <string name="add_note_label">备注</string>
+    <string name="keypad_delete">删除一位</string>
+    <string name="search_hint">搜索分类或备注</string>
+    <string name="search_empty_title">没有匹配的账单</string>
+    <string name="search_empty_desc">换个关键词试试，比如商户名或分类</string>
+    <string name="search_scope_all">全部月份</string>
     <string name="add_select_category">选择分类</string>
     <string name="add_amount_label">金额（%1$s）</string>
     <string name="add_budget_moved_hint">本月预算已移至首页与统计页弹窗设置</string>
