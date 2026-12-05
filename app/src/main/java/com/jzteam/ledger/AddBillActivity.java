@@ -78,6 +78,10 @@ public class AddBillActivity extends AppCompatActivity {
     private String currency = CURRENCY_CNY;
     /** 是否正在请求汇率，防重复请求 */
     private boolean fxFetching;
+    /** 拉汇率失败后的冷却时间，避免失败后无限重试 */
+    private static final long FX_RETRY_COOLDOWN_MS = 60_000L;
+    /** 上次拉汇率失败的时间戳 */
+    private long fxFailedAt;
     /** 本次会话是否拿到过网络汇率（true 显示「刚更新」，false 显示「用上次汇率」） */
     private boolean fxFromNetwork;
 
@@ -219,6 +223,8 @@ public class AddBillActivity extends AppCompatActivity {
             @Override
             public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
                 currency = CURRENCY_CODES[position];
+                // 换币种是一次新的尝试，清掉上次失败的冷却
+                fxFailedAt = 0;
                 updateFxHint();
             }
 
@@ -236,11 +242,18 @@ public class AddBillActivity extends AppCompatActivity {
         if (CURRENCY_CNY.equals(currency) || fxFetching || fxFromNetwork) {
             return;
         }
+        // 刚失败过就先不重试：失败回调里 updateFxHint() 会再次走到这里，
+        // 若没有冷却，fxFetching 已置回 false，就会立刻重发请求并一直显示「正在获取」。
+        if (System.currentTimeMillis() - fxFailedAt < FX_RETRY_COOLDOWN_MS) {
+            return;
+        }
         fxFetching = true;
         FxRateFetcher.fetchAsync(this, (ok, message) -> {
             fxFetching = false;
             if (ok) {
                 fxFromNetwork = true;
+            } else {
+                fxFailedAt = System.currentTimeMillis();
             }
             if (!isFinishing() && !isDestroyed()) {
                 updateFxHint();
