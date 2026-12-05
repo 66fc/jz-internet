@@ -81,7 +81,7 @@
             android:fontFamily="sans-serif-medium"
             android:fontFeatureSettings="tnum"
             android:gravity="end|center_vertical"
-            android:hint="0"
+            android:hint="@string/budget_input_hint"
             android:importantForAutofill="no"
             android:inputType="numberDecimal"
             android:maxLength="8"

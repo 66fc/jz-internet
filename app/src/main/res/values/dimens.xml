@@ -24,8 +24,6 @@
     <!-- 全页唯一的主数字，字号明显大于其他层级 -->
     <dimen name="text_hero">40sp</dimen>
     <dimen name="text_amount_xl">36sp</dimen>
-    <dimen name="text_amount_md">17sp</dimen>
-    <dimen name="text_title">17sp</dimen>
     <dimen name="text_body">15sp</dimen>
     <dimen name="text_aux">13sp</dimen>
     <dimen name="text_tag">11sp</dimen>

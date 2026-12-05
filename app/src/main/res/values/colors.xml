@@ -4,7 +4,6 @@
     <color name="brand_primary">#1F6F5C</color>
     <color name="brand_primary_dark">#14503F</color>
     <!-- 首页头部底色：浅色与主色一致，深色模式下换成深卡片色，避免大面积亮绿刺眼 -->
-    <color name="brand_header">#1F6F5C</color>
     <color name="brand_accent">#F2A93B</color>
     <color name="bg_page">#F7F7F4</color>
     <color name="card_white">#FFFFFF</color>
@@ -18,14 +17,6 @@
     <color name="divider">#E6E6E0</color>
 
     <!-- 分类色板：低饱和，和墨绿主色同一调性，图表与图标共用 -->
-    <color name="cat_1">#C97C6A</color>
-    <color name="cat_2">#6E93B8</color>
-    <color name="cat_3">#D9A55B</color>
-    <color name="cat_4">#6FA07A</color>
-    <color name="cat_5">#9C8BB5</color>
-    <color name="cat_6">#C27070</color>
-    <color name="cat_7">#5E9C97</color>
-    <color name="cat_8">#9AA09A</color>
 
     <!-- 极简版新增：发丝线、进度槽、月份胶囊描边 -->
     <color name="track">#ECEDE8</color>
@@ -34,11 +25,5 @@
     <color name="brand_soft">#171F6F5C</color>
 
     <!-- 模板遗留色，被 themes.xml 引用 -->
-    <color name="purple_200">#FFBB86FC</color>
-    <color name="purple_500">#FF6200EE</color>
-    <color name="purple_700">#FF3700B3</color>
-    <color name="teal_200">#FF03DAC5</color>
-    <color name="teal_700">#FF018786</color>
-    <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
 </resources>
