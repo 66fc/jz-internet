@@ -204,7 +204,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="6dp"
-                android:text="›"
+                android:text="@string/chevron_right"
                 android:textColor="@color/text_sub"
                 android:textSize="16sp" />
         </LinearLayout>
@@ -250,7 +250,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="6dp"
-                android:text="›"
+                android:text="@string/chevron_right"
                 android:textColor="@color/text_sub"
                 android:textSize="16sp" />
         </LinearLayout>
@@ -295,7 +295,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="6dp"
-                android:text="›"
+                android:text="@string/chevron_right"
                 android:textColor="@color/text_sub"
                 android:textSize="16sp" />
         </LinearLayout>
@@ -340,7 +340,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="6dp"
-                android:text="›"
+                android:text="@string/chevron_right"
                 android:textColor="@color/text_sub"
                 android:textSize="16sp" />
         </LinearLayout>
@@ -416,7 +416,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="6dp"
-                android:text="›"
+                android:text="@string/chevron_right"
                 android:textColor="@color/text_sub"
                 android:textSize="16sp" />
         </LinearLayout>
@@ -462,7 +462,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="6dp"
-                android:text="›"
+                android:text="@string/chevron_right"
                 android:textColor="@color/text_sub"
                 android:textSize="16sp" />
         </LinearLayout>
@@ -517,7 +517,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="6dp"
-                android:text="›"
+                android:text="@string/chevron_right"
                 android:textColor="@color/text_sub"
                 android:textSize="16sp" />
         </LinearLayout>
@@ -554,7 +554,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="›"
+                android:text="@string/chevron_right"
                 android:textColor="@color/text_sub"
                 android:textSize="16sp" />
         </LinearLayout>
@@ -621,7 +621,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="›"
+                android:text="@string/chevron_right"
                 android:textColor="@color/expense_red"
                 android:textSize="16sp" />
         </LinearLayout>

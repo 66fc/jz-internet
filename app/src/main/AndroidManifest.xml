@@ -13,6 +13,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <!-- 外币记账：拉取汇率（HttpURLConnection 走 https） -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- 联网前先判断网络状态：离线时不必白等 6 秒超时（普通权限，不弹授权框） -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <application
         tools:ignore="UnusedAttribute"

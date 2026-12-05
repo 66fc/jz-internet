@@ -43,6 +43,14 @@ public class BillListFragment extends Fragment {
     private View emptyView;
     private TextView tvEmptyTitle;
 
+    /**
+     * 长按菜单弹出时记下的账单 id。
+     * <p>
+     * 菜单显示期间列表可能被 onResume / 增删改刷新，position 会错位，
+     * 所以选择菜单项时必须按 id 取，不能再按 position。
+     */
+    private long pendingBillId = -1L;
+
     public static BillListFragment newInstance(int type) {
         Bundle args = new Bundle();
         args.putInt(ARG_TYPE, type);
@@ -106,7 +114,7 @@ public class BillListFragment extends Fragment {
                 if (!isAdded() || adapter == null || emptyView == null) {
                     return;
                 }
-                adapter.setData(bills, queryType);
+                adapter.setData(requireContext(), bills, queryType);
                 boolean empty = bills.isEmpty();
                 emptyView.setVisibility(empty ? View.VISIBLE : View.GONE);
                 listView.setVisibility(empty ? View.GONE : View.VISIBLE);
@@ -123,25 +131,32 @@ public class BillListFragment extends Fragment {
         if (info == null || adapter.getBillAt(info.position) == null) {
             return;
         }
+        // 菜单弹出时就把账单 id 记下来：onContextItemSelected 里再按 position 取，
+        // 菜单显示期间如果列表被 onResume / 增删改刷新过，position 可能已经错位，
+        // 用户以为在删 A，实际删掉的是 B
+        pendingBillId = adapter.getBillAt(info.position).id;
         requireActivity().getMenuInflater().inflate(R.menu.bill_context, menu);
         menu.setHeaderTitle(R.string.app_name);
     }
 
     @Override
     public boolean onContextItemSelected(@NonNull MenuItem item) {
-        AdapterView.AdapterContextMenuInfo info =
-                (AdapterView.AdapterContextMenuInfo) item.getMenuInfo();
-        if (info == null) {
+        // 用弹出菜单时记下的 id，而不是当前 position 对应的账单
+        if (pendingBillId <= 0) {
             return super.onContextItemSelected(item);
         }
-        Bill bill = adapter.getBillAt(info.position);
+        Bill bill = adapter.getBillById(pendingBillId);
+        long targetId = pendingBillId;
+        // 用完即清：避免下次菜单选择误用上一次的 id
+        pendingBillId = -1L;
         if (bill == null) {
-            return super.onContextItemSelected(item);
+            // 账单已经被删掉了（列表刷新过），直接放弃这次操作
+            return true;
         }
 
         if (item.getItemId() == R.id.action_edit) {
             Intent intent = new Intent(requireContext(), AddBillActivity.class);
-            intent.putExtra(AddBillActivity.EXTRA_BILL_ID, bill.id);
+            intent.putExtra(AddBillActivity.EXTRA_BILL_ID, targetId);
             startActivity(intent);
             return true;
         }
@@ -150,7 +165,7 @@ public class BillListFragment extends Fragment {
                     .setMessage(R.string.delete_confirm)
                     .setNegativeButton(R.string.delete_confirm_no, null)
                     .setPositiveButton(R.string.delete_confirm_yes, (dialog, which) -> {
-                        dao.delete(bill.id);
+                        dao.delete(targetId);
                         Toast.makeText(requireContext(), R.string.deleted, Toast.LENGTH_SHORT).show();
                         refresh();
                         if (getActivity() instanceof MainActivity) {

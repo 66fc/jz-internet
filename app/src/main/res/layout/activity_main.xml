@@ -112,7 +112,7 @@
             android:fontFeatureSettings="tnum"
             android:includeFontPadding="false"
             android:letterSpacing="-0.02"
-            android:text="¥0.00"
+            android:text="@string/amount_zero"
             android:textColor="@color/text_main"
             android:textSize="@dimen/text_hero" />
 
@@ -143,7 +143,7 @@
                     android:layout_marginTop="3dp"
                     android:fontFamily="sans-serif-medium"
                     android:fontFeatureSettings="tnum"
-                    android:text="¥0.00"
+                    android:text="@string/amount_zero"
                     android:textColor="@color/income_green"
                     android:textSize="15sp" />
             </LinearLayout>
@@ -176,7 +176,7 @@
                     android:layout_marginTop="3dp"
                     android:fontFamily="sans-serif-medium"
                     android:fontFeatureSettings="tnum"
-                    android:text="¥0.00"
+                    android:text="@string/amount_zero"
                     android:textColor="@color/text_main"
                     android:textSize="15sp" />
             </LinearLayout>

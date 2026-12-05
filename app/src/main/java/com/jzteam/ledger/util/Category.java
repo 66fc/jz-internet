@@ -1,6 +1,7 @@
 package com.jzteam.ledger.util;
 
 import com.jzteam.ledger.R;
+import com.jzteam.ledger.db.Bill;
 
 /**
  * 分类常量：名称、矢量图标、颜色一一对应，颜色从固定色板取，不做随机。
@@ -81,9 +82,9 @@ public class Category {
     public static synchronized void refresh(android.content.Context context) {
         Prefs prefs = new Prefs(context);
         java.util.List<String> expense = java.util.Collections.unmodifiableList(
-                new java.util.ArrayList<>(prefs.getCustomCategories(0)));
+                new java.util.ArrayList<>(prefs.getCustomCategories(Bill.TYPE_EXPENSE)));
         java.util.List<String> income = java.util.Collections.unmodifiableList(
-                new java.util.ArrayList<>(prefs.getCustomCategories(1)));
+                new java.util.ArrayList<>(prefs.getCustomCategories(Bill.TYPE_INCOME)));
         // 先备好合并结果再换引用，避免「快照换了但合并数组还没重建」的窗口
         String[] mergedExp = merge(EXPENSE_NAMES, expense);
         String[] mergedInc = merge(INCOME_NAMES, income);
@@ -107,16 +108,16 @@ public class Category {
 
     public static java.util.List<String> customOf(int type) {
         // 返回可变副本：调用方（分类管理页）会直接改这个列表
-        return new java.util.ArrayList<>(type == 0 ? customExpense : customIncome);
+        return new java.util.ArrayList<>(type == Bill.TYPE_EXPENSE ? customExpense : customIncome);
     }
 
     /** 内置分类数量，用于判断某条是否可编辑 */
     public static int builtInCount(int type) {
-        return (type == 0 ? EXPENSE_NAMES : INCOME_NAMES).length;
+        return (type == Bill.TYPE_EXPENSE ? EXPENSE_NAMES : INCOME_NAMES).length;
     }
 
     public static boolean isBuiltIn(int type, String name) {
-        for (String s : (type == 0 ? EXPENSE_NAMES : INCOME_NAMES)) {
+        for (String s : (type == Bill.TYPE_EXPENSE ? EXPENSE_NAMES : INCOME_NAMES)) {
             if (s.equals(name)) {
                 return true;
             }
@@ -132,12 +133,12 @@ public class Category {
      * 相比原来「每次调用都重新拼一个数组」已经省掉了绝大部分分配。
      */
     public static String[] namesOf(int type) {
-        return (type == 0 ? mergedExpense : mergedIncome).clone();
+        return (type == Bill.TYPE_EXPENSE ? mergedExpense : mergedIncome).clone();
     }
 
     public static String emojiOf(int type, String category) {
-        String[] names = type == 0 ? mergedExpense : mergedIncome;
-        String[] emojis = type == 0 ? EXPENSE_EMOJI : INCOME_EMOJI;
+        String[] names = type == Bill.TYPE_EXPENSE ? mergedExpense : mergedIncome;
+        String[] emojis = type == Bill.TYPE_EXPENSE ? EXPENSE_EMOJI : INCOME_EMOJI;
         for (int i = 0; i < names.length && i < emojis.length; i++) {
             if (names[i].equals(category)) {
                 return emojis[i];
@@ -148,8 +149,8 @@ public class Category {
 
     /** 分类图标（矢量），找不到就回落到「其他」 */
     public static int iconOf(int type, String category) {
-        String[] names = type == 0 ? mergedExpense : mergedIncome;
-        int[] icons = type == 0 ? EXPENSE_ICONS : INCOME_ICONS;
+        String[] names = type == Bill.TYPE_EXPENSE ? mergedExpense : mergedIncome;
+        int[] icons = type == Bill.TYPE_EXPENSE ? EXPENSE_ICONS : INCOME_ICONS;
         for (int i = 0; i < names.length && i < icons.length; i++) {
             if (names[i].equals(category)) {
                 return icons[i];
@@ -165,7 +166,7 @@ public class Category {
     }
 
     public static int colorOf(int type, String category) {
-        String[] names = type == 0 ? mergedExpense : mergedIncome;
+        String[] names = type == Bill.TYPE_EXPENSE ? mergedExpense : mergedIncome;
         for (int i = 0; i < names.length; i++) {
             if (names[i].equals(category)) {
                 return COLORS[i % COLORS.length];
@@ -178,7 +179,7 @@ public class Category {
     }
 
     public static int indexOf(int type, String category) {
-        String[] names = type == 0 ? mergedExpense : mergedIncome;
+        String[] names = type == Bill.TYPE_EXPENSE ? mergedExpense : mergedIncome;
         for (int i = 0; i < names.length; i++) {
             if (names[i].equals(category)) {
                 return i;

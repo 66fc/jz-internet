@@ -6,6 +6,7 @@ import android.content.res.ColorStateList;
 import android.content.res.Configuration;
 import android.net.Uri;
 import android.provider.Settings;
+import android.os.Build;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
@@ -41,6 +42,7 @@ import com.jzteam.ledger.reminder.ReminderScheduler;
 import com.jzteam.ledger.service.StatsJobScheduler;
 import com.jzteam.ledger.util.BillImporter;
 import com.jzteam.ledger.util.Category;
+import com.jzteam.ledger.util.DateFormat;
 import com.jzteam.ledger.util.DateUtil;
 import com.jzteam.ledger.util.DbExecutor;
 import com.jzteam.ledger.util.MoneyUtil;
@@ -50,6 +52,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.Calendar;
+import java.util.Locale;
 import java.util.List;
 import java.util.Set;
 
@@ -126,7 +129,6 @@ public class MainActivity extends AppCompatActivity {
         setContentView(R.layout.activity_main);
 
         dao = new BillDao(this);
-        prefs = new Prefs(this);
         currentMonth = DateUtil.currentMonth();
 
         tvHello = findViewById(R.id.tv_hello);
@@ -139,7 +141,7 @@ public class MainActivity extends AppCompatActivity {
         tvBudgetTotal = findViewById(R.id.tv_budget_total);
         pbBudget = findViewById(R.id.pb_budget);
 
-        tvMonth.setText(DateUtil.displayMonth(currentMonth));
+        tvMonth.setText(DateFormat.month(this, currentMonth));
         tvHello.setText(greeting());
         tvUser.setText(prefs.getUsername());
 
@@ -257,13 +259,13 @@ public class MainActivity extends AppCompatActivity {
     private void bindProfile() {
         String user = prefs.getUsername();
         tvProfileName.setText(user);
-        tvProfileAvatar.setText(user.isEmpty() ? "U" : user.substring(0, 1).toUpperCase());
+        tvProfileAvatar.setText(user.isEmpty() ? "U" : user.substring(0, 1).toUpperCase(Locale.ROOT));
         tvProfileBudget.setText(prefs.getBudget(currentMonth) > 0
                 ? MoneyUtil.format(prefs.getBudget(currentMonth))
                 : getString(R.string.budget_clear));
 
-        long expense = dao.sumByMonth(currentMonth, 0);
-        long income = dao.sumByMonth(currentMonth, 1);
+        long expense = dao.sumByMonth(currentMonth, Bill.TYPE_EXPENSE);
+        long income = dao.sumByMonth(currentMonth, Bill.TYPE_INCOME);
         tvProfileExpense.setText(MoneyUtil.format(expense));
         tvProfileIncome.setText(MoneyUtil.format(income));
         tvProfileBalance.setText(MoneyUtil.format(income - expense));
@@ -673,7 +675,24 @@ public class MainActivity extends AppCompatActivity {
         showInfoSheet(R.string.notify_dialog_title, getString(R.string.notify_dialog_desc),
                 R.string.notify_dialog_cancel,
                 enabled ? R.string.notify_dialog_disable : R.string.notify_dialog_open,
-                () -> startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)));
+                this::openNotificationListenerSettings);
+    }
+
+    /**
+     * 打开「通知使用权」系统设置页。
+     * <p>
+     * {@code Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS} 是 API 22 才有的 action，
+     * 而本应用 minSdk 21——在 Android 5.0 上直接 start 会抛
+     * {@code ActivityNotFoundException}，用户点一下「去授权」就闪退。
+     * API 21 上没有这个独立设置页，退回应用详情页（同样能进到权限设置）。
+     */
+    private void openNotificationListenerSettings() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP_MR1) {
+            startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));
+        } else {
+            startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.parse("package:" + getPackageName())));
+        }
     }
 
     private void showPrivacyPolicy() {
@@ -709,7 +728,7 @@ public class MainActivity extends AppCompatActivity {
 
     public void switchMonth(String ym) {
         currentMonth = ym;
-        tvMonth.setText(DateUtil.displayMonth(currentMonth));
+        tvMonth.setText(DateFormat.month(this, currentMonth));
         refreshAll();
     }
 
@@ -718,8 +737,8 @@ public class MainActivity extends AppCompatActivity {
         final String ym = currentMonth;
         // 两次 SUM 放后台：onResume 会频繁调用，账单多时主线程查库会掉帧
         DbExecutor.io(() -> {
-            final long expense = dao.sumByMonth(ym, 0);
-            final long income = dao.sumByMonth(ym, 1);
+            final long expense = dao.sumByMonth(ym, Bill.TYPE_EXPENSE);
+            final long income = dao.sumByMonth(ym, Bill.TYPE_INCOME);
             DbExecutor.main(() -> {
                 // 期间可能已经切月/页面销毁，拿到的旧结果直接丢弃
                 if (isFinishing() || isDestroyed() || !ym.equals(currentMonth)) {
@@ -750,7 +769,7 @@ public class MainActivity extends AppCompatActivity {
         if (budget <= 0) {
             tvBudgetLeft.setText(R.string.budget_set_prompt);
             tvBudgetLeft.setTextColor(ContextCompat.getColor(this, R.color.text_sub));
-            tvBudgetTotal.setText("✎");
+            tvBudgetTotal.setText(R.string.budget_edit_icon);
             pbBudget.setProgress(0);
             pbBudget.setProgressTintList(ColorStateList.valueOf(ContextCompat.getColor(this, R.color.brand_primary)));
             return;
@@ -763,7 +782,7 @@ public class MainActivity extends AppCompatActivity {
         tvBudgetLeft.setTextColor(ContextCompat.getColor(this, over ? R.color.expense_red : R.color.text_main));
 
         int pct = (int) Math.min(999L, expense * 100L / budget);
-        tvBudgetTotal.setText(pct + "% / " + MoneyUtil.format(budget) + " ✎");
+        tvBudgetTotal.setText(getString(R.string.budget_total_format, pct, MoneyUtil.format(budget)));
         int progress = (int) Math.min(1000L, expense * 1000L / budget);
         pbBudget.setProgress(progress);
         // 超支时用 40% 透明度的红，避免一条满格大红条抢走整页注意力
@@ -789,7 +808,7 @@ public class MainActivity extends AppCompatActivity {
             String ym = DateUtil.shiftMonth(anchor, -i);
             boolean selected = ym.equals(currentMonth);
             TextView chip = new TextView(this);
-            chip.setText(DateUtil.displayMonth(ym));
+            chip.setText(DateFormat.month(this, ym));
             chip.setGravity(Gravity.CENTER);
             chip.setPadding(0, padV, 0, padV);
             chip.setTextSize(12.5f);
@@ -818,7 +837,7 @@ public class MainActivity extends AppCompatActivity {
         makeSheetTransparent(view);
 
         TextView tvTitle = view.findViewById(R.id.tv_budget_dialog_title);
-        tvTitle.setText(getString(R.string.budget_dialog_title, DateUtil.displayMonth(currentMonth)));
+        tvTitle.setText(getString(R.string.budget_dialog_title, DateFormat.month(this, currentMonth)));
 
         EditText etBudget = view.findViewById(R.id.et_budget_amount);
         long existing = prefs.getBudget(currentMonth);
@@ -831,7 +850,7 @@ public class MainActivity extends AppCompatActivity {
         for (int yuan : BUDGET_PRESETS_YUAN) {
             boolean match = existing == yuan * 100L;
             TextView chip = new TextView(this);
-            chip.setText("¥" + yuan);
+            chip.setText(getString(R.string.budget_preset_chip, yuan));
             chip.setGravity(Gravity.CENTER);
             chip.setPadding(dp(12), dp(7), dp(12), dp(7));
             chip.setTextSize(12.5f);
@@ -883,9 +902,10 @@ public class MainActivity extends AppCompatActivity {
         TextView tvBudgetVal = view.findViewById(R.id.tv_account_budget_value);
 
         tvName.setText(user);
-        tvAvatar.setText(user.isEmpty() ? "U" : user.substring(0, 1).toUpperCase());
+        tvAvatar.setText(user.isEmpty() ? "U" : user.substring(0, 1).toUpperCase(Locale.ROOT));
         long budget = prefs.getBudget(currentMonth);
-        tvBudgetVal.setText((budget > 0 ? MoneyUtil.format(budget) : getString(R.string.budget_clear)) + " ›");
+        tvBudgetVal.setText(getString(R.string.account_budget_value,
+                budget > 0 ? MoneyUtil.format(budget) : getString(R.string.budget_clear)));
 
         view.findViewById(R.id.row_account_budget).setOnClickListener(v -> {
             dialog.dismiss();
@@ -933,7 +953,8 @@ public class MainActivity extends AppCompatActivity {
         @NonNull
         @Override
         public Fragment createFragment(int position) {
-            return BillListFragment.newInstance(position == 0 ? 0 : 1);
+            return BillListFragment.newInstance(
+                    position == 0 ? Bill.TYPE_EXPENSE : Bill.TYPE_INCOME);
         }
 
         @Override

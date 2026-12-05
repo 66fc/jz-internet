@@ -38,6 +38,7 @@ import com.jzteam.ledger.R;
 import com.jzteam.ledger.db.Bill;
 import com.jzteam.ledger.db.BillDao;
 import com.jzteam.ledger.util.Category;
+import com.jzteam.ledger.util.DateFormat;
 import com.jzteam.ledger.util.DateUtil;
 import com.jzteam.ledger.util.MoneyUtil;
 import com.jzteam.ledger.util.Prefs;
@@ -132,7 +133,9 @@ public class StatsFragment extends Fragment {
         String ym = (getActivity() instanceof MainActivity)
                 ? ((MainActivity) getActivity()).getCurrentMonth()
                 : DateUtil.currentMonth();
-        tvSubtitle.setText(DateUtil.displayMonth(ym) + " · " + getString(R.string.stats_header_title));
+        tvSubtitle.setText(getString(R.string.stats_subtitle,
+                DateFormat.month(requireContext(), ym),
+                getString(R.string.stats_header_title)));
         setupBudget(ym);
         setupPieAndLegend(ym);
         setupRank(ym);
@@ -145,7 +148,7 @@ public class StatsFragment extends Fragment {
 
         if (budget <= 0) {
             tvBudgetInfo.setText(R.string.stats_budget_empty);
-            tvBudgetPctBadge.setText("设置");
+            tvBudgetPctBadge.setText(R.string.profile_section_settings);
             tvBudgetPctBadge.setTextColor(ContextCompat.getColor(requireContext(), R.color.brand_primary));
             return;
         }
@@ -153,10 +156,10 @@ public class StatsFragment extends Fragment {
         long remain = budget - spent;
         boolean over = remain < 0;
         int pct = (int) Math.min(999L, spent * 100L / budget);
-        tvBudgetInfo.setText((over ? "超支 " : "剩余 ")
-                + MoneyUtil.format(Math.abs(remain))
-                + " / " + MoneyUtil.format(budget));
-        tvBudgetPctBadge.setText(pct + "%");
+        tvBudgetInfo.setText(getString(over ? R.string.budget_info_over : R.string.budget_info_left,
+                MoneyUtil.format(Math.abs(remain)),
+                MoneyUtil.format(budget)));
+        tvBudgetPctBadge.setText(getString(R.string.percent_value, pct));
         tvBudgetPctBadge.setTextColor(ContextCompat.getColor(requireContext(), 
                 over ? R.color.expense_red : R.color.brand_primary));
     }
@@ -225,7 +228,7 @@ public class StatsFragment extends Fragment {
 
             int percent = total == 0 ? 0 : (int) Math.round(sum.amount * 100.0 / total);
             tvName.setText(sum.category);
-            tvPct.setText(percent + "%");
+            tvPct.setText(getString(R.string.percent_value, percent));
             legendContainer.addView(row);
         }
     }
@@ -262,7 +265,8 @@ public class StatsFragment extends Fragment {
             ivIcon.setImageResource(Category.iconOf(statsType, sum.category));
             ivIcon.setColorFilter(catColor);
             tvName.setText(sum.category);
-            tvValue.setText(MoneyUtil.format(sum.amount) + " · " + percent + "%");
+            tvValue.setText(getString(R.string.amount_with_percent,
+                    MoneyUtil.format(sum.amount), percent));
             pb.setProgress(Math.max(2, percent));
             pb.setProgressTintList(ColorStateList.valueOf(catColor));
             rankContainer.addView(row);
@@ -282,7 +286,7 @@ public class StatsFragment extends Fragment {
         final String[] labels = new String[points.size()];
         for (int i = 0; i < points.size(); i++) {
             entries.add(new BarEntry(i, points.get(i).amount / 100f));
-            labels[i] = DateUtil.shortMonth(points.get(i).ym);
+            labels[i] = DateFormat.shortMonth(requireContext(), points.get(i).ym);
             barColors.add(i == points.size() - 1 ? baseColor : mutedColor);
         }
 
