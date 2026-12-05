@@ -106,7 +106,7 @@
     <string name="nav_profile">我的</string>
     <string name="profile_title">我的</string>
     <string name="profile_about">关于小账本</string>
-    <string name="profile_version">v1.1</string>
+    <string name="profile_version">v1.2</string>
     <string name="profile_section_settings">设置</string>
     <string name="profile_section_other">其他</string>
     <string name="profile_export">导出账单 CSV</string>
@@ -118,7 +118,7 @@
     <string name="profile_export_done">已导出 %1$d 条记录</string>
     <string name="profile_export_fail">导出失败，请重试</string>
     <string name="profile_export_empty">还没有可导出的账单</string>
-    <string name="profile_about_message">小账本 v1.1\n课程作业 · 云端记账\n\n· 账号与账单存在自建服务器，换设备登录自动拉回\n· 支持导入微信 / 支付宝账单（xlsx、csv），按交易单号去重\n· 微信、支付宝支付通知可一键记一笔\n· 除自建服务器（ledger.leoplod.fun）与公开汇率接口外，不向任何第三方发送数据</string>
+    <string name="profile_about_message">小账本 v1.2\n课程作业 · 云端记账\n\n· 账号与账单存在自建服务器，换设备登录自动拉回\n· 支持导入微信 / 支付宝账单（xlsx、csv），按交易单号去重\n· 微信、支付宝支付通知可一键记一笔\n· 除自建服务器（ledger.leoplod.fun）与公开汇率接口外，不向任何第三方发送数据</string>
 
     <!-- 分类管理 -->
     <string name="profile_category_manage">分类管理</string>
