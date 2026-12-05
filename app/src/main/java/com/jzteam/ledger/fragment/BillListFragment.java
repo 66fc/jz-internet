@@ -39,7 +39,8 @@ public class BillListFragment extends Fragment {
     private BillDao dao;
     private BillAdapter adapter;
     private ListView listView;
-    private TextView tvEmpty;
+    private View emptyView;
+    private TextView tvEmptyTitle;
 
     public static BillListFragment newInstance(int type) {
         Bundle args = new Bundle();
@@ -64,9 +65,10 @@ public class BillListFragment extends Fragment {
         adapter = new BillAdapter();
 
         listView = root.findViewById(R.id.list_bill);
-        tvEmpty = root.findViewById(R.id.tv_empty);
+        emptyView = root.findViewById(R.id.empty_view);
+        tvEmptyTitle = root.findViewById(R.id.tv_empty_title);
         listView.setAdapter(adapter);
-        tvEmpty.setText(type == Bill.TYPE_EXPENSE ? R.string.empty_expense : R.string.empty_income);
+        tvEmptyTitle.setText(type == Bill.TYPE_EXPENSE ? R.string.empty_expense : R.string.empty_income);
         registerForContextMenu(listView);
 
         listView.setOnItemClickListener((parent, view, position, id) -> {
@@ -88,7 +90,7 @@ public class BillListFragment extends Fragment {
         List<Bill> bills = dao.queryByMonth(DateUtil.currentMonth(), type);
         adapter.setData(bills);
         boolean empty = bills.isEmpty();
-        tvEmpty.setVisibility(empty ? View.VISIBLE : View.GONE);
+        emptyView.setVisibility(empty ? View.VISIBLE : View.GONE);
         listView.setVisibility(empty ? View.GONE : View.VISIBLE);
     }
 

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 设计 token：间距取 4 的倍数，圆角与字号集中在此，布局里不写魔法数字 -->
+<resources>
+    <!-- 间距 -->
+    <dimen name="space_1">4dp</dimen>
+    <dimen name="space_2">8dp</dimen>
+    <dimen name="space_3">12dp</dimen>
+    <dimen name="space_4">16dp</dimen>
+    <dimen name="space_5">20dp</dimen>
+    <dimen name="space_6">24dp</dimen>
+    <dimen name="space_8">32dp</dimen>
+
+    <!-- 圆角 -->
+    <dimen name="radius_card">16dp</dimen>
+    <dimen name="radius_button">14dp</dimen>
+    <dimen name="radius_input">12dp</dimen>
+    <dimen name="radius_chip">999dp</dimen>
+
+    <!-- 页面栅格 -->
+    <dimen name="page_gutter">20dp</dimen>
+    <dimen name="touch_min">48dp</dimen>
+
+    <!-- 字阶 -->
+    <dimen name="text_amount_xl">36sp</dimen>
+    <dimen name="text_amount_md">17sp</dimen>
+    <dimen name="text_title">17sp</dimen>
+    <dimen name="text_body">15sp</dimen>
+    <dimen name="text_aux">13sp</dimen>
+    <dimen name="text_tag">11sp</dimen>
+</resources>

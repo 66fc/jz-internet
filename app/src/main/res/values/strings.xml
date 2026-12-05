@@ -23,11 +23,20 @@
     <string name="tab_income">收入</string>
     <string name="tab_stats">统计</string>
     <string name="label_expense">支出</string>
+    <string name="label_expense_month">本月支出</string>
+    <string name="budget_left">剩余 %1$s</string>
+    <string name="budget_total">预算 %1$s</string>
+    <string name="greeting_night">凌晨好</string>
+    <string name="greeting_morning">早上好</string>
+    <string name="greeting_noon">中午好</string>
+    <string name="greeting_afternoon">下午好</string>
+    <string name="greeting_evening">晚上好</string>
     <string name="label_income">收入</string>
     <string name="label_balance">结余</string>
     <string name="fab_add">记一笔</string>
-    <string name="empty_expense">还没有支出记录\n点右下角「记一笔」开始</string>
-    <string name="empty_income">还没有收入记录</string>
+    <string name="empty_expense">这个月还没有支出</string>
+    <string name="empty_income">这个月还没有收入</string>
+    <string name="empty_desc">点右下角的「+」，记下第一笔</string>
 
     <!-- 记一笔 -->
     <string name="add_title">记一笔</string>
