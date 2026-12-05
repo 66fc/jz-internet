@@ -1,4 +1,4 @@
-package com.example.myapplication;
+package com.jzteam.ledger;
 
 import android.content.Intent;
 import android.os.Bundle;
@@ -10,11 +10,11 @@ import androidx.fragment.app.Fragment;
 import androidx.viewpager2.adapter.FragmentStateAdapter;
 import androidx.viewpager2.widget.ViewPager2;
 
-import com.example.myapplication.db.BillDao;
-import com.example.myapplication.fragment.BillListFragment;
-import com.example.myapplication.fragment.StatsFragment;
-import com.example.myapplication.util.DateUtil;
-import com.example.myapplication.util.MoneyUtil;
+import com.jzteam.ledger.db.BillDao;
+import com.jzteam.ledger.fragment.BillListFragment;
+import com.jzteam.ledger.fragment.StatsFragment;
+import com.jzteam.ledger.util.DateUtil;
+import com.jzteam.ledger.util.MoneyUtil;
 import com.google.android.material.floatingactionbutton.FloatingActionButton;
 import com.google.android.material.tabs.TabLayout;
 import com.google.android.material.tabs.TabLayoutMediator;

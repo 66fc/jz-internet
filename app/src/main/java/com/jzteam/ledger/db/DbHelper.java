@@ -1,4 +1,4 @@
-package com.example.myapplication.db;
+package com.jzteam.ledger.db;
 
 import android.content.Context;
 import android.database.sqlite.SQLiteDatabase;

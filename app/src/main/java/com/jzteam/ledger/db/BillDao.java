@@ -1,11 +1,11 @@
-package com.example.myapplication.db;
+package com.jzteam.ledger.db;
 
 import android.content.ContentValues;
 import android.content.Context;
 import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 
-import com.example.myapplication.util.DateUtil;
+import com.jzteam.ledger.util.DateUtil;
 
 import java.util.ArrayList;
 import java.util.List;

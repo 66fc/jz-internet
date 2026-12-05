@@ -1,4 +1,4 @@
-package com.example.myapplication.util;
+package com.jzteam.ledger.util;
 
 /**
  * 分类常量：名称、emoji、颜色一一对应，颜色从固定色板取，不做随机。
