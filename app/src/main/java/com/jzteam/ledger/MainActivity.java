@@ -595,7 +595,9 @@ public class MainActivity extends AppCompatActivity {
         intent.setType("*/*");
         intent.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{
                 "text/csv", "text/comma-separated-values", "text/plain",
-                "application/csv", "application/vnd.ms-excel", "application/octet-stream"});
+                "application/csv", "application/vnd.ms-excel", "application/octet-stream",
+                // 微信新版账单是 xlsx，不列出来的话部分机型的选择器里是灰的
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
         startActivityForResult(intent, REQ_IMPORT_CSV);
     }
 
@@ -608,7 +610,7 @@ public class MainActivity extends AppCompatActivity {
     private void handleImport(Uri uri) {
         Toast.makeText(this, R.string.import_parsing, Toast.LENGTH_SHORT).show();
         IO.execute(() -> {
-            String text;
+            byte[] data;
             try (InputStream is = getContentResolver().openInputStream(uri);
                  ByteArrayOutputStream bos = new ByteArrayOutputStream()) {
                 if (is == null) {
@@ -630,7 +632,7 @@ public class MainActivity extends AppCompatActivity {
                         return;
                     }
                 }
-                text = BillImporter.decode(bos.toByteArray());
+                data = bos.toByteArray();
             } catch (Exception e) {
                 runOnUiThread(() -> {
                     if (!isFinishing() && !isDestroyed()) {
@@ -641,7 +643,11 @@ public class MainActivity extends AppCompatActivity {
             }
 
             Set<String> existing = dao.allExtIds();
-            BillImporter.Result result = BillImporter.parse(text, existing);
+            // 微信新版账单是 xlsx（zip 包），按文件头判断，不依赖后缀和 MIME——
+            // 用户从邮箱下载时文件名经常被改成 download、download(1) 这种
+            BillImporter.Result result = BillImporter.isXlsx(data)
+                    ? BillImporter.parseXlsx(data, existing)
+                    : BillImporter.parse(BillImporter.decode(data), existing);
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed()) {
                     return;
