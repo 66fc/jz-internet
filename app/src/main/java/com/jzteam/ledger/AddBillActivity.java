@@ -2,6 +2,8 @@ package com.jzteam.ledger;
 
 import android.app.AlertDialog;
 import android.app.DatePickerDialog;
+import android.content.res.ColorStateList;
+import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.text.Editable;
@@ -52,8 +54,8 @@ public class AddBillActivity extends AppCompatActivity {
     public static final String EXTRA_PREFILL_NOTE = "prefill_note";
     public static final String EXTRA_PREFILL_TYPE = "prefill_type";
 
+    /** 二级分类弹层里图标的底色透明度 */
     private static final int ALPHA_NORMAL = 0x26000000;
-    private static final int ALPHA_SELECTED = 0x45000000;
     /** 币种代码，顺序与 currency_* 文案一一对应 */
     private static final String[] CURRENCY_CODES = {"CNY", "USD", "HKD", "JPY", "EUR", "GBP"};
     private static final String CURRENCY_CNY = "CNY";
@@ -226,7 +228,6 @@ public class AddBillActivity extends AppCompatActivity {
         if (categories == null) {
             return;
         }
-        float density = getResources().getDisplayMetrics().density;
         LayoutInflater inflater = LayoutInflater.from(this);
 
         for (String catName : categories) {
@@ -237,30 +238,20 @@ public class AddBillActivity extends AppCompatActivity {
             TextView tvName = cell.findViewById(R.id.tv_cat_name);
 
             boolean selected = catName.equals(selectedCategory);
-            int catColor = Category.colorOf(type, catName);
 
-            if (selected) {
-                GradientDrawable cellBg = new GradientDrawable();
-                cellBg.setCornerRadius(12f * density);
-                cellBg.setColor(ContextCompat.getColor(this, R.color.brand_soft));
-                root.setBackground(cellBg);
-            } else {
-                root.setBackground(null);
-            }
-
-            GradientDrawable box = new GradientDrawable();
-            box.setShape(GradientDrawable.RECTANGLE);
-            box.setCornerRadius(12f * density);
-            box.setColor((catColor & 0x00FFFFFF) | (selected ? ALPHA_SELECTED : ALPHA_NORMAL));
-            if (selected) {
-                box.setStroke(Math.round(1.5f * density), ContextCompat.getColor(this, R.color.brand_primary));
-            }
-            iconBox.setBackground(box);
+            // 设计规范 §5「记一笔」：选中 = 墨绿实心圆角块 + 白图标；未选中 = 浅灰底 + 深灰图标。
+            // 不用分类色做底，否则 8 个分类会各带一种底色，选中态反而看不出来。
+            root.setBackgroundResource(selected ? R.drawable.bg_cat_cell_on : 0);
+            iconBox.setBackgroundResource(
+                    selected ? R.drawable.bg_cat_icon_on : R.drawable.bg_cat_icon_off);
 
             ivIcon.setImageResource(Category.iconOf(type, catName));
-            ivIcon.setColorFilter(catColor);
+            ivIcon.setImageTintList(ColorStateList.valueOf(ContextCompat.getColor(
+                    this, selected ? R.color.white : R.color.chip_icon)));
             tvName.setText(catName);
-            tvName.setTextColor(ContextCompat.getColor(this, selected ? R.color.brand_primary : R.color.text_sub));
+            tvName.setTextColor(ContextCompat.getColor(
+                    this, selected ? R.color.brand_primary : R.color.text_sub));
+            tvName.setTypeface(null, selected ? Typeface.BOLD : Typeface.NORMAL);
 
             cell.setOnClickListener(v -> {
                 // 「其他」不是终点：点开二级分类，选完自动加入列表

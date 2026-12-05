@@ -209,6 +209,20 @@ public class MainActivity extends AppCompatActivity {
                     ? AppCompatDelegate.MODE_NIGHT_YES : AppCompatDelegate.MODE_NIGHT_NO);
         });
 
+        // 每月 1 号自动统计：JobScheduler 在后台算上月收支，结果给统计页展示
+        SwitchMaterial swJob = profilePage.findViewById(R.id.sw_monthly_job);
+        swJob.setChecked(prefs.isMonthlyJobEnabled());
+        swJob.setOnCheckedChangeListener((button, checked) -> {
+            prefs.setMonthlyJobEnabled(checked);
+            if (checked) {
+                StatsJobScheduler.scheduleMonthly(this);
+                Toast.makeText(this, R.string.stats_service_scheduled, Toast.LENGTH_SHORT).show();
+            } else {
+                StatsJobScheduler.cancel(this);
+                Toast.makeText(this, R.string.stats_service_unscheduled, Toast.LENGTH_SHORT).show();
+            }
+        });
+
         bottomNav.setOnItemSelectedListener(item -> {
             showSection(item.getItemId());
             return true;

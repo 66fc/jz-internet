@@ -1,4 +1,4 @@
-<resources xmlns:tools="http://schemas.android.com/tools">
+<resources>
     <string name="app_name">小账本</string>
 
     <!-- 登录 -->
@@ -7,13 +7,11 @@
     <string name="login_username">用户名</string>
     <string name="login_password">密码</string>
     <string name="login_action">登录</string>
-    <string name="login_action_register">注册并进入首页</string>
-    <string name="login_switch_to_register">第一次使用？创建新账号</string>
-    <string name="login_switch_to_login">已有本机账号？返回登录</string>
+    <!-- 设计规范 §5「登录」：次按钮文案 -->
+    <string name="login_action_register">注册新账号</string>
     <string name="login_hint_new">账号与账单只保存在本机，密码以随机盐 + SHA-256 存哈希，不上传、不存明文</string>
-    <string name="login_username_hint">输入用户名（至少 2 个字符）</string>
-    <string name="login_password_hint">输入密码（至少 6 位）</string>
-    <string name="login_error_empty">用户名和密码都不能为空</string>
+    <string name="login_error_username_empty">请输入用户名</string>
+    <string name="login_error_password_empty">请输入密码</string>
     <string name="login_error_password">密码至少 6 位</string>
     <string name="login_error_username_short">用户名至少 2 个字符</string>
     <string name="login_error_no_user">这个用户名还没注册，请先注册</string>
@@ -142,6 +140,16 @@
     <!-- 每日提醒 / 导出分享 -->
     <string name="profile_reminder">每日提醒</string>
     <string name="reminder_on">已开启 · %1$s</string>
+
+    <!-- 后台统计 -->
+    <string name="profile_monthly_job">每月自动统计</string>
+    <string name="stats_service_meta_none">还没算过</string>
+    <string name="stats_service_meta_time">更新于 %1$s</string>
+    <string name="stats_service_line">本月 支出 %1$s · 收入 %2$s\n上月 支出 %3$s · 收入 %4$s</string>
+    <string name="stats_service_running">正在后台计算…</string>
+    <string name="stats_service_run">立即重算</string>
+    <string name="stats_service_scheduled">已开启每月自动统计</string>
+    <string name="stats_service_unscheduled">已关闭每月自动统计</string>
     <string name="reminder_sheet_title">每日提醒</string>
     <string name="reminder_sheet_desc">每天到点提醒「今天还没记账」。提醒只在本机排闹钟，不联网、不上传。</string>
     <string name="reminder_switch">开启提醒</string>
@@ -196,9 +204,9 @@
     <string name="import_too_large">文件超过 8MB，无法导入。请按月份拆分后再试</string>
 
     <!-- 从 main 合入：后台统计 / 每日提醒 / CSV 分享 / 外币 -->
-    <!-- !15「后台统计接线」要用，main 还没接线，先留着并显式忽略 lint -->
-    <string name="stats_service_title" tools:ignore="UnusedResources">后台统计（Service 计算）</string>
-    <string name="stats_service_empty" tools:ignore="UnusedResources">还没有后台统计结果\n点右上角 ⋮ →「立即统计」跑一次</string>
+    <!-- !15「后台统计接线」：统计页服务卡片用的文案 -->
+    <string name="stats_service_title">后台统计</string>
+    <string name="stats_service_empty">点「立即重算」，在后台算本月与上月的收支对比</string>
     <string name="channel_reminder_name">记账提醒</string>
     <string name="channel_reminder_desc">每天固定时间提醒记一笔，文案会带上本月预算剩余</string>
     <string name="channel_stats_name">后台统计</string>

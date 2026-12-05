@@ -19,4 +19,9 @@
     <!-- 金额语义色深底提亮，保证 4.5:1 -->
     <color name="expense_red">#F08A84</color>
     <color name="income_green">#5CC08F</color>
+
+    <!-- 分类格子：深底上用比卡片略浅的灰，未选中图标用次文字色 -->
+    <color name="chip_bg">#232B31</color>
+    <color name="chip_icon">#8B968F</color>
+    <color name="chip_selected_bg">#1D2B27</color>
 </resources>
