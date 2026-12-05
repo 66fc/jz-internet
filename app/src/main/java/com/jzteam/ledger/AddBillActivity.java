@@ -8,12 +8,15 @@ import android.text.Editable;
 import android.text.TextUtils;
 import android.view.LayoutInflater;
 import android.view.View;
+import android.widget.AdapterView;
+import android.widget.ArrayAdapter;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.GridLayout;
 import android.widget.ImageView;
 import android.widget.RadioButton;
 import android.widget.RadioGroup;
+import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -24,13 +27,16 @@ import com.google.android.material.button.MaterialButton;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.jzteam.ledger.db.Bill;
 import com.jzteam.ledger.db.BillDao;
+import com.jzteam.ledger.net.FxRateFetcher;
 import com.jzteam.ledger.util.Category;
 import com.jzteam.ledger.util.DateUtil;
+import com.jzteam.ledger.util.FxRateStore;
 import com.jzteam.ledger.util.MoneyUtil;
 import com.jzteam.ledger.util.Prefs;
 
 import java.text.SimpleDateFormat;
 import java.util.Calendar;
+import java.util.Date;
 import java.util.List;
 
 /**
@@ -48,6 +54,13 @@ public class AddBillActivity extends AppCompatActivity {
 
     private static final int ALPHA_NORMAL = 0x26000000;
     private static final int ALPHA_SELECTED = 0x45000000;
+    /** 币种代码，顺序与 currency_* 文案一一对应 */
+    private static final String[] CURRENCY_CODES = {"CNY", "USD", "HKD", "JPY", "EUR", "GBP"};
+    private static final String CURRENCY_CNY = "CNY";
+    /** 备注上限（与输入框提示一致） */
+    private static final int NOTE_MAX_LEN = 20;
+    /** 拉汇率失败后的冷却，避免离线时反复请求 */
+    private static final long FX_RETRY_COOLDOWN_MS = 60_000L;
 
     private RadioGroup rgType;
     private RadioButton rbExpense;
@@ -67,6 +80,16 @@ public class AddBillActivity extends AppCompatActivity {
     private String date;
     private String[] categories;
     private String selectedCategory;
+    private Spinner spCurrency;
+    private TextView tvFxHint;
+    private String currency = CURRENCY_CNY;
+    private boolean fxFetching;
+    private long fxFailedAt;
+    private boolean fxFromNetwork;
+    private static final String STATE_TYPE = "state_type";
+    private static final String STATE_DATE = "state_date";
+    private static final String STATE_CURRENCY = "state_currency";
+    private static final String STATE_CATEGORY = "state_category";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -79,6 +102,16 @@ public class AddBillActivity extends AppCompatActivity {
         billId = getIntent().getLongExtra(EXTRA_BILL_ID, -1);
         date = DateUtil.today();
 
+        // 旋转屏幕 / 切换深浅色会重建 Activity：不恢复的话日期会跳回今天、收支类型/币种/分类回默认
+        String restoreCurrency = null;
+        String restoreCategory = null;
+        if (savedInstanceState != null) {
+            date = savedInstanceState.getString(STATE_DATE, date);
+            type = savedInstanceState.getInt(STATE_TYPE, type);
+            restoreCurrency = savedInstanceState.getString(STATE_CURRENCY);
+            restoreCategory = savedInstanceState.getString(STATE_CATEGORY);
+        }
+
         rgType = findViewById(R.id.rg_type);
         rbExpense = findViewById(R.id.rb_expense);
         rbIncome = findViewById(R.id.rb_income);
@@ -89,10 +122,37 @@ public class AddBillActivity extends AppCompatActivity {
         gridCategories = findViewById(R.id.grid_categories);
         btnSave = findViewById(R.id.btn_save);
         btnDelete = findViewById(R.id.btn_delete);
+        spCurrency = findViewById(R.id.sp_currency);
+        tvFxHint = findViewById(R.id.tv_fx_hint);
 
         findViewById(R.id.btn_back).setOnClickListener(v -> finish());
         findViewById(R.id.row_date).setOnClickListener(v -> pickDate());
         tvDate.setText(date);
+
+        bindCurrencies();
+        if (restoreCurrency != null) {
+            for (int i = 0; i < CURRENCY_CODES.length; i++) {
+                if (CURRENCY_CODES[i].equals(restoreCurrency)) {
+                    spCurrency.setSelection(i);
+                    break;
+                }
+            }
+        }
+        etAmount.addTextChangedListener(new android.text.TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {
+            }
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
+            }
+
+            @Override
+            public void afterTextChanged(Editable s) {
+                updateFxHint();
+            }
+        });
+        updateFxHint();
 
         rgType.setOnCheckedChangeListener((group, checkedId) -> {
             type = checkedId == R.id.rb_income ? Bill.TYPE_INCOME : Bill.TYPE_EXPENSE;
@@ -107,11 +167,20 @@ public class AddBillActivity extends AppCompatActivity {
             btnDelete.setVisibility(View.VISIBLE);
             loadBill();
         } else {
-            rgType.check(R.id.rb_expense);
+            rgType.check(type == Bill.TYPE_INCOME ? R.id.rb_income : R.id.rb_expense);
             applyTypeStyle();
-            bindCategories(null);
+            bindCategories(restoreCategory);
             applyPrefill();
         }
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putInt(STATE_TYPE, type);
+        outState.putString(STATE_DATE, date);
+        outState.putString(STATE_CURRENCY, currency);
+        outState.putString(STATE_CATEGORY, selectedCategory);
     }
 
     /** 从「检测到支付」通知进来时预填金额、备注与类型，用户仍可修改 */
@@ -359,6 +428,89 @@ public class AddBillActivity extends AppCompatActivity {
         return lp;
     }
 
+    // ===================== 币种 / 汇率折算 =====================
+
+    private void bindCurrencies() {
+        int[] resIds = {R.string.currency_cny, R.string.currency_usd, R.string.currency_hkd,
+                R.string.currency_jpy, R.string.currency_eur, R.string.currency_gbp};
+        String[] labels = new String[resIds.length];
+        for (int i = 0; i < resIds.length; i++) {
+            labels[i] = getString(resIds[i]);
+        }
+        ArrayAdapter<String> adapter = new ArrayAdapter<>(
+                this, android.R.layout.simple_spinner_item, labels);
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        spCurrency.setAdapter(adapter);
+        spCurrency.setSelection(0);
+        spCurrency.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            @Override
+            public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
+                currency = CURRENCY_CODES[position];
+                // 换币种是一次新的尝试，清掉上次失败的冷却
+                fxFailedAt = 0;
+                updateFxHint();
+            }
+
+            @Override
+            public void onNothingSelected(AdapterView<?> parent) {
+            }
+        });
+    }
+
+    /** 需要汇率时拉一次：已从网络拿到就不重复请求；刚失败过则冷却一段时间 */
+    private void ensureRate() {
+        if (CURRENCY_CNY.equals(currency) || fxFetching || fxFromNetwork) {
+            return;
+        }
+        if (System.currentTimeMillis() - fxFailedAt < FX_RETRY_COOLDOWN_MS) {
+            return;
+        }
+        fxFetching = true;
+        FxRateFetcher.fetchAsync(this, (ok, message) -> {
+            fxFetching = false;
+            if (ok) {
+                fxFromNetwork = true;
+            } else {
+                fxFailedAt = System.currentTimeMillis();
+            }
+            if (!isFinishing() && !isDestroyed()) {
+                updateFxHint();
+            }
+        });
+    }
+
+    /** 折算提示：金额 × (1 外币 = ? CNY) = 人民币 */
+    private void updateFxHint() {
+        if (tvFxHint == null) {
+            return;
+        }
+        if (CURRENCY_CNY.equals(currency)) {
+            tvFxHint.setText(R.string.fx_hint_cny);
+            return;
+        }
+        double rate = FxRateStore.cnyPerUnit(this, currency);
+        if (rate <= 0) {
+            ensureRate();
+            tvFxHint.setText(fxFetching
+                    ? getString(R.string.fx_hint_loading, currency)
+                    : getString(R.string.fx_hint_no_rate, currency));
+            return;
+        }
+        long fen = MoneyUtil.yuan2fen(
+                etAmount.getText() == null ? "" : etAmount.getText().toString());
+        if (fen <= 0) {
+            tvFxHint.setText(R.string.fx_hint_need_amount);
+            return;
+        }
+        long cnyFen = Math.round(fen * rate);
+        String when = new SimpleDateFormat("MM-dd HH:mm", java.util.Locale.CHINA)
+                .format(new Date(FxRateStore.updatedAt(this)));
+        tvFxHint.setText(getString(
+                fxFromNetwork ? R.string.fx_hint_ready : R.string.fx_hint_cached,
+                MoneyUtil.format(cnyFen), currency,
+                String.format(java.util.Locale.CHINA, "%.4f", rate), when));
+    }
+
     private void loadBill() {
         Bill bill = dao.findById(billId);
         if (bill == null) {
@@ -391,12 +543,36 @@ public class AddBillActivity extends AppCompatActivity {
             note = null;
         }
 
+        // 外币：没有汇率就不入库（否则外币金额会被当人民币原值记账、备注也没有币种标记）
+        if (!CURRENCY_CNY.equals(currency)) {
+            double rate = FxRateStore.cnyPerUnit(this, currency);
+            if (rate <= 0) {
+                Toast.makeText(this, R.string.fx_toast_no_rate, Toast.LENGTH_LONG).show();
+                return;
+            }
+            // 先按备注上限截断用户备注，再补币种标记，保证标记不会被截掉
+            String suffix = getString(R.string.fx_note_suffix, currency, MoneyUtil.fen2yuan(fen));
+            String base = note == null ? "" : note;
+            int keep = Math.max(0, NOTE_MAX_LEN - suffix.length());
+            if (base.length() > keep) {
+                base = base.substring(0, keep);
+            }
+            note = base + suffix;
+            fen = Math.round(fen * rate);
+        }
+
         Bill bill = new Bill(type, category, fen, date, note, System.currentTimeMillis());
+        long rowId;
         if (billId > 0) {
             bill.id = billId;
-            dao.update(bill);
+            rowId = dao.update(bill);
         } else {
-            dao.insert(bill);
+            rowId = dao.insert(bill);
+        }
+        if (rowId <= 0) {
+            // insert 返回 -1、update 返回 0 都表示没写进库，不能提示"已保存"
+            Toast.makeText(this, R.string.add_toast_save_failed, Toast.LENGTH_SHORT).show();
+            return;
         }
 
         Toast.makeText(this, R.string.add_toast_saved, Toast.LENGTH_SHORT).show();
