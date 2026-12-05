@@ -41,6 +41,7 @@ import com.jzteam.ledger.util.BillImporter;
 import com.jzteam.ledger.util.Category;
 import com.jzteam.ledger.util.CsvExporter;
 import com.jzteam.ledger.util.DateUtil;
+import com.jzteam.ledger.util.DbExecutor;
 import com.jzteam.ledger.util.MoneyUtil;
 import com.jzteam.ledger.util.Prefs;
 
@@ -620,12 +621,22 @@ public class MainActivity extends AppCompatActivity {
 
     /** 列表增删改之后由 Fragment 调用，保证顶部数字立刻变 */
     public void refreshSummary() {
-        long expense = dao.sumByMonth(currentMonth, 0);
-        long income = dao.sumByMonth(currentMonth, 1);
-        tvTotalExpense.setText(MoneyUtil.format(expense));
-        tvTotalIncome.setText(MoneyUtil.format(income));
-        tvBalance.setText(MoneyUtil.format(income - expense));
-        bindBudget(expense);
+        final String ym = currentMonth;
+        // 两次 SUM 放后台：onResume 会频繁调用，账单多时主线程查库会掉帧
+        DbExecutor.io(() -> {
+            final long expense = dao.sumByMonth(ym, 0);
+            final long income = dao.sumByMonth(ym, 1);
+            DbExecutor.main(() -> {
+                // 期间可能已经切月/页面销毁，拿到的旧结果直接丢弃
+                if (isFinishing() || isDestroyed() || !ym.equals(currentMonth)) {
+                    return;
+                }
+                tvTotalExpense.setText(MoneyUtil.format(expense));
+                tvTotalIncome.setText(MoneyUtil.format(income));
+                tvBalance.setText(MoneyUtil.format(income - expense));
+                bindBudget(expense);
+            });
+        });
     }
 
     private void refreshAll() {
