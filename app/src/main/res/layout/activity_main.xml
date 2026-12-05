@@ -37,9 +37,22 @@
                 android:id="@+id/tv_month"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:layout_marginEnd="6dp"
                 android:textColor="#CCFFFFFF"
                 android:textSize="14sp"
                 tools:text="2026年12月" />
+
+            <!-- 菜单入口：后台统计 / 每日提醒。用 PopupMenu 实现，不依赖 ActionBar -->
+            <TextView
+                android:id="@+id/tv_menu"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/menu_more"
+                android:gravity="center"
+                android:text="@string/menu_more_symbol"
+                android:textColor="@color/white"
+                android:textSize="22sp" />
         </LinearLayout>
 
         <LinearLayout

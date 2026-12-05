@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 首页右上角「⋮」的菜单：后台任务的两个入口都放在这里，方便演示与验收 -->
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <item
+        android:id="@+id/action_run_stats"
+        android:title="@string/menu_run_stats"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/action_reminder_time"
+        android:title="@string/menu_reminder_time"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/action_monthly_job"
+        android:title="@string/menu_monthly_job_off"
+        app:showAsAction="never" />
+</menu>

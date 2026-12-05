@@ -11,6 +11,11 @@
 - 收支两个列表页（长按弹出上下文菜单，可编辑、删除）
 - 记一笔：收入/支出切换、Spinner 选分类、金额输入、日期选择、SeekBar 调预算
 - 统计页：分类占比饼图、近 6 个月趋势柱状图、分类排行、预算超支变红
+- 后台月度统计：`⋮` → 立即统计（前台 Service 计算，结果写 SharedPreferences，页面读快照）
+- 每月 1 号自动统计：`⋮` 可开关（JobScheduler 一次性 Job 链式重排）
+- 每日记账提醒：`⋮` → 提醒时间（NotificationChannel + AlarmManager，开机/升级后自动恢复）
+- CSV 导出与分享：统计页底部「导出本月 CSV」（FileProvider + ACTION_SEND，UTF-8 BOM）
+- 外币记账辅助：记一笔选币种→按接口汇率折成人民币入库，原币金额写进备注
 
 ## 技术栈
 
@@ -99,11 +104,19 @@ Gradle 依赖走腾讯镜像（已在 `settings.gradle` 与 wrapper 配置中）
 
 ## 待补技术点
 
-- 每日提醒（#IL0NHY）
-- 后台月度统计 Service（#IL0NI2）
-- CSV 导出与分享（#IL0NI5）
-- 汇率 JSON 解析（#IL0NI8）
 - 深色模式的真实适配（当前 `values-night` 与浅色一致，属于临时规避）
+
+## 后台模块：技术点与入口
+
+| 模块 | 技术点 | 入口 |
+|---|---|---|
+| 月度统计后台计算 | started service + 前台通知 + SharedPreferences 落盘 | `⋮` → 立即统计 |
+| 每月 1 号自动统计 | JobScheduler（一次性 Job、链式重排） | `⋮` → 每月 1 号自动统计 |
+| 每日记账提醒 | NotificationChannel + AlarmManager + 开机恢复 + 精确闹钟降级 | `⋮` → 提醒时间 |
+| CSV 导出与分享 | FileProvider + ACTION_SEND + UTF-8 BOM | 统计页「导出本月 CSV」 |
+| 外币记账辅助 | HttpURLConnection + org.json + 本地汇率缓存 | 记一笔 → 币种 Spinner |
+
+实现细节与答辩要点见 `docs/后台任务-实现与答辩说明.md`、`docs/CSV导出与外币折算-实现说明.md`。
 
 ## 常见问题
 

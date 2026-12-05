@@ -1,9 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     package="com.jzteam.ledger">
 
+    <!-- 每日提醒：AlarmManager 到点发广播，需要允许接收开机广播来恢复闹钟 -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Android 12（API 31）起，精确闹钟（setExactAndAllowWhileIdle）需要这个权限 -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <!-- Android 13（API 33）起，发通知需要运行时权限；targetSdk 32 下系统会自动授予 -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- 前台服务 + 常驻通知（Android 9 起 startForeground 需要该权限） -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <!-- 外币记账：拉取汇率（HttpURLConnection 走 https） -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <application
+        tools:ignore="UnusedAttribute"
         android:allowBackup="true"
+        android:fullBackupContent="@xml/backup_rules"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
@@ -28,6 +43,54 @@
             android:name=".AddBillActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
+
+        <!-- started service：后台算月度统计，不对外暴露 -->
+        <service
+            android:name=".service.StatsService"
+            android:exported="false" />
+
+        <!-- JobScheduler 的执行体：必须带 BIND_JOB_SERVICE 权限，否则系统 bind 会失败 -->
+        <service
+            android:name=".service.StatsJobService"
+            android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <!-- 每日提醒：AlarmManager 的 PendingIntent 显式指向它 -->
+        <receiver
+            android:name=".reminder.ReminderReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.jzteam.ledger.action.DAILY_REMINDER" />
+            </intent-filter>
+        </receiver>
+
+        <!-- 开机 / 应用升级 / 改时区 / 改时间 之后重新注册闹钟与月度任务。
+             这些都是系统受保护广播，exported=false 同样能收到；设成 false 后
+             第三方应用无法用显式 Intent 触发我们的恢复逻辑。
+              注：LOCKED_BOOT_COMPLETED 需要 directBootAware，本应用没有，已移除；
+              QUICKBOOT_POWERON 不是受保护动作，也一并移除，减少可被外部触发的面。 -->
+        <receiver
+            android:name=".reminder.BootReceiver"
+            android:enabled="true"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
+            </intent-filter>
+        </receiver>
+        <!-- CSV 导出分享：把 files 目录受控地暴露成 content:// URI，
+             不写这个 provider 就只能用 file://，Android 7.0+ 会抛 FileUriExposedException -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
     </application>
 
 </manifest>
