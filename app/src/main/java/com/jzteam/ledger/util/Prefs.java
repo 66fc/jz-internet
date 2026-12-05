@@ -3,8 +3,14 @@ package com.jzteam.ledger.util;
 import android.content.Context;
 import android.content.SharedPreferences;
 
+import java.util.Locale;
+
 /**
- * 轻量设置存储：登录信息、每月预算、每日提醒的开关与时间。
+/**
+ * 轻量设置存储：本地账号、当前登录态、每月预算、每日提醒的开关与时间。
+ * <p>
+ * 账号不是「输入什么就当什么」：注册时把密码用随机盐做 SHA-256 存哈希，
+ * 登录时算一遍比对，SharedPreferences 里永远不会出现明文密码。
  * <p>
  * 预算按月份分开存（key = budget_2026-12），切月份自动切换；
  * 月度统计结果也用同一个文件存，key 见 {@code StatsStore}（last_stats_2026-12）。
@@ -14,8 +20,13 @@ public class Prefs {
     /** 文件名对外可见，StatsStore 复用同一个文件，避免出现两份配置 */
     public static final String FILE = "xiaozhangben_prefs";
 
-    private static final String KEY_USERNAME = "username";
-    private static final String KEY_LOGGED_IN = "logged_in";
+    // ---------------- 本地账号 ----------------
+    /** 当前登录的用户名（仅用户名，不含任何凭据） */
+    private static final String KEY_CURRENT_USER = "current_user";
+    private static final String KEY_ACCOUNT_PREFIX = "account_";
+    private static final String KEY_SALT_SUFFIX = "_salt";
+    private static final String KEY_HASH_SUFFIX = "_hash";
+
     private static final String KEY_BUDGET_PREFIX = "budget_";
 
     // ---- 每日提醒（Notification + AlarmManager）----
@@ -33,27 +44,80 @@ public class Prefs {
     public static final int DEFAULT_REMINDER_HOUR = 21;
     public static final int DEFAULT_REMINDER_MINUTE = 0;
 
+    /** 注册 / 登录的结果，交给界面决定提示什么 */
+    public enum Result {
+        OK,
+        USER_EXISTS,
+        NO_SUCH_USER,
+        WRONG_PASSWORD
+    }
+
     private final SharedPreferences sp;
 
     public Prefs(Context context) {
         sp = context.getApplicationContext().getSharedPreferences(FILE, Context.MODE_PRIVATE);
     }
 
-    public void saveLogin(String username) {
-        sp.edit().putString(KEY_USERNAME, username).putBoolean(KEY_LOGGED_IN, true).apply();
+    // ---------------- 账号 ----------------
+
+    private String key(String username, String suffix) {
+        return KEY_ACCOUNT_PREFIX + username.trim().toLowerCase(Locale.ROOT) + suffix;
+    }
+
+    /** 该用户名是否已注册（本机） */
+    public boolean hasAccount(String username) {
+        return sp.contains(key(username, KEY_HASH_SUFFIX));
+    }
+
+    /**
+     * 注册新账号：用户名已存在则拒绝，成功则直接记为已登录。
+     */
+    public Result register(String username, String password) {
+        if (hasAccount(username)) {
+            return Result.USER_EXISTS;
+        }
+        String salt = PasswordUtils.newSalt();
+        String hash = PasswordUtils.hash(password, salt);
+        sp.edit()
+                .putString(key(username, KEY_SALT_SUFFIX), salt)
+                .putString(key(username, KEY_HASH_SUFFIX), hash)
+                .putString(KEY_CURRENT_USER, username.trim())
+                .apply();
+        return Result.OK;
+    }
+
+    /**
+     * 登录：先用账号是否存在区分"没注册"和"密码错"，便于界面给出准确提示。
+     */
+    public Result login(String username, String password) {
+        if (!hasAccount(username)) {
+            return Result.NO_SUCH_USER;
+        }
+        String salt = sp.getString(key(username, KEY_SALT_SUFFIX), null);
+        String hash = sp.getString(key(username, KEY_HASH_SUFFIX), null);
+        if (!PasswordUtils.matches(password, salt, hash)) {
+            return Result.WRONG_PASSWORD;
+        }
+        sp.edit().putString(KEY_CURRENT_USER, username.trim()).apply();
+        return Result.OK;
     }
 
     public boolean isLoggedIn() {
-        return sp.getBoolean(KEY_LOGGED_IN, false) && !getUsername().isEmpty();
+        String user = getUsername();
+        return !user.isEmpty() && hasAccount(user);
     }
 
+    /** 当前登录用户名，未登录返回空串 */
     public String getUsername() {
-        return sp.getString(KEY_USERNAME, "");
+        return sp.getString(KEY_CURRENT_USER, "");
     }
 
+    /** 退出登录：只清登录态，账号与账单都保留 */
     public void logout() {
-        sp.edit().putBoolean(KEY_LOGGED_IN, false).apply();
+        sp.edit().remove(KEY_CURRENT_USER).apply();
     }
+
+    // ---------------- 预算 ----------------
 
     /** 单位：分，未设置返回 0 */
     public long getBudget(String ym) {
