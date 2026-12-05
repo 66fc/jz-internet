@@ -22,6 +22,7 @@ import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.app.AppCompatDelegate;
 import androidx.core.app.NotificationManagerCompat;
+import androidx.core.content.ContextCompat;
 import androidx.fragment.app.Fragment;
 import androidx.viewpager2.adapter.FragmentStateAdapter;
 import androidx.viewpager2.widget.ViewPager2;
@@ -37,10 +38,11 @@ import com.jzteam.ledger.db.BillDao;
 import com.jzteam.ledger.fragment.BillListFragment;
 import com.jzteam.ledger.fragment.StatsFragment;
 import com.jzteam.ledger.reminder.ReminderScheduler;
+import com.jzteam.ledger.service.StatsJobScheduler;
 import com.jzteam.ledger.util.BillImporter;
 import com.jzteam.ledger.util.Category;
-import com.jzteam.ledger.util.CsvExporter;
 import com.jzteam.ledger.util.DateUtil;
+import com.jzteam.ledger.util.DbExecutor;
 import com.jzteam.ledger.util.MoneyUtil;
 import com.jzteam.ledger.util.Prefs;
 
@@ -48,11 +50,8 @@ import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.Calendar;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-
-import java.util.Calendar;
 
 /**
  * 首页（方案 B）：顶部汇总 + 快切月份胶囊 + 预算微卡弹窗 + 账号抽屉 + Tab（支出/收入/统计）。
@@ -62,6 +61,19 @@ public class MainActivity extends AppCompatActivity {
     private static final int[] BUDGET_PRESETS_YUAN = {300, 500, 1000, 2000};
     private static final int REQ_EXPORT_CSV = 1001;
     private static final int REQ_IMPORT_CSV = 1002;
+
+    /**
+     * 导入导出用的后台线程池。
+     * <p>
+     * 单线程保证顺序（先写后读不会读到旧值）；页面在回调里要自己判断是否还存活
+     * （isFinishing / isDestroyed），避免回调到已销毁的界面。
+     */
+    private static final java.util.concurrent.ExecutorService IO =
+            java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+                Thread t = new Thread(r, "ledger-io");
+                t.setPriority(Thread.NORM_PRIORITY - 1);
+                return t;
+            });
 
     private TextView tvHello;
     private TextView tvUser;
@@ -272,6 +284,15 @@ public class MainActivity extends AppCompatActivity {
         showConfirmSheet(R.string.account_logout, R.string.account_logout_confirm,
                 R.string.account_logout_yes, true, () -> {
                     prefs.logout();
+                    // 退出登录必须把每日提醒与月度统计 Job 一起停掉：
+                    // 闹钟只认 isReminderEnabled()，不认登录态——不取消的话，
+                    // 之后每天仍会把「本月还剩 ¥xxx」推到锁屏通知栏，
+                    // 多用户共用设备时等于泄露账单金额，而且此时点通知也进不去首页。
+                    ReminderScheduler.disable(this);
+                    // Job 同理；开关也一起关掉，否则重新登录后 UI 显示「已开启」
+                    // 而 Job 早已被取消，状态对不上
+                    prefs.setMonthlyJobEnabled(false);
+                    StatsJobScheduler.cancel(this);
                     Intent intent = new Intent(MainActivity.this, LoginActivity.class);
                     intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
                     startActivity(intent);
@@ -294,21 +315,32 @@ public class MainActivity extends AppCompatActivity {
     /** 分享：写缓存文件 → 系统分享面板（FileProvider，不申请存储权限） */
     private void shareCsv() {
         final String ym = currentMonth;
-        new Thread(() -> {
+        // 用 applicationContext：子线程里拿着 Activity 引用容易泄漏
+        final android.content.Context appCtx = getApplicationContext();
+        IO.execute(() -> {
             try {
-                java.io.File file = com.jzteam.ledger.export.CsvExporter.export(MainActivity.this, ym);
+                java.io.File file = com.jzteam.ledger.export.CsvExporter.export(appCtx, ym);
                 runOnUiThread(() -> {
+                    // 期间用户可能已经退出页面，Toast 与 startActivity 都会抛
+                    if (isFinishing() || isDestroyed()) {
+                        return;
+                    }
                     if (file == null) {
                         Toast.makeText(this, R.string.export_share_empty, Toast.LENGTH_SHORT).show();
                         return;
                     }
-                    com.jzteam.ledger.export.CsvExporter.share(MainActivity.this, ym, file);
+                    com.jzteam.ledger.export.CsvExporter.share(this, ym, file);
                 });
             } catch (Exception e) {
-                runOnUiThread(() -> Toast.makeText(this, R.string.export_share_failed,
-                        Toast.LENGTH_SHORT).show());
+                runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) {
+                        return;
+                    }
+                    Toast.makeText(this, R.string.export_share_failed,
+                            Toast.LENGTH_SHORT).show();
+                });
             }
-        }).start();
+        });
     }
 
     /** 每日提醒：开关 + 时间（半小时步进），保存即排闹钟 */
@@ -366,16 +398,25 @@ public class MainActivity extends AppCompatActivity {
 
     /** 导出：走系统文件选择器，不需要存储权限，用户自己决定存哪 */
     private void exportCsv() {
-        List<Bill> all = dao.queryAll();
-        if (all.isEmpty()) {
-            Toast.makeText(this, R.string.profile_export_empty, Toast.LENGTH_SHORT).show();
-            return;
-        }
-        Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
-        intent.addCategory(Intent.CATEGORY_OPENABLE);
-        intent.setType("text/csv");
-        intent.putExtra(Intent.EXTRA_TITLE, "小账本账单_" + currentMonth + ".csv");
-        startActivityForResult(intent, REQ_EXPORT_CSV);
+        // 判空用 COUNT(*)，不必为此把全表拉进内存（原来这里查一次全表，
+        // onActivityResult 里又查一次，两次结果第一次还直接丢掉）
+        IO.execute(() -> {
+            final int total = dao.count();
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
+                if (total == 0) {
+                    Toast.makeText(this, R.string.profile_export_empty, Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                intent.addCategory(Intent.CATEGORY_OPENABLE);
+                intent.setType("text/csv");
+                intent.putExtra(Intent.EXTRA_TITLE, "小账本账单_" + currentMonth + ".csv");
+                startActivityForResult(intent, REQ_EXPORT_CSV);
+            });
+        });
     }
 
     @Override
@@ -386,22 +427,48 @@ public class MainActivity extends AppCompatActivity {
         }
         Uri uri = data.getData();
         if (requestCode == REQ_EXPORT_CSV) {
-            List<Bill> all = dao.queryAll();
-            try (OutputStream os = getContentResolver().openOutputStream(uri)) {
-                if (os == null) {
-                    throw new IllegalStateException("empty stream");
-                }
-                os.write(CsvExporter.build(all).getBytes("UTF-8"));
-                os.flush();
-                Toast.makeText(this, getString(R.string.profile_export_done, all.size()),
-                        Toast.LENGTH_SHORT).show();
-            } catch (Exception e) {
-                Toast.makeText(this, R.string.profile_export_fail, Toast.LENGTH_SHORT).show();
-            }
+            exportToUri(uri);
         } else if (requestCode == REQ_IMPORT_CSV) {
             handleImport(uri);
         }
     }
+
+    /** 查库 + 拼 CSV + 写文件全在子线程；主线程只弹结果 */
+    private void exportToUri(Uri uri) {
+        Toast.makeText(this, R.string.csv_export_doing, Toast.LENGTH_SHORT).show();
+        final android.content.Context appCtx = getApplicationContext();
+        IO.execute(() -> {
+            try {
+                List<Bill> all = dao.queryAll();
+                String csv = com.jzteam.ledger.export.CsvExporter.buildCsv(appCtx, all);
+                try (OutputStream os = getContentResolver().openOutputStream(uri)) {
+                    if (os == null) {
+                        throw new IllegalStateException("empty stream");
+                    }
+                    os.write(csv.getBytes("UTF-8"));
+                    os.flush();
+                }
+                final int size = all.size();
+                runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) {
+                        return;
+                    }
+                    Toast.makeText(this, getString(R.string.profile_export_done, size),
+                            Toast.LENGTH_SHORT).show();
+                });
+            } catch (Exception e) {
+                runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) {
+                        return;
+                    }
+                    Toast.makeText(this, R.string.profile_export_fail, Toast.LENGTH_SHORT).show();
+                });
+            }
+        });
+    }
+
+    /** 导入上限：8MB。超过就明确报错，而不是静默截断后照常提示「已导入 N 笔」 */
+    private static final int IMPORT_MAX_BYTES = 8 * 1024 * 1024;
 
     /** 导入：系统文件选择器 → 解析 → 预览 → 确认后落库 */
     private void importCsv() {
@@ -414,43 +481,63 @@ public class MainActivity extends AppCompatActivity {
         startActivityForResult(intent, REQ_IMPORT_CSV);
     }
 
+    /**
+     * 读文件 + 查已有单号 + 全量解析都在子线程。
+     * <p>
+     * 原来这一整段跑在主线程：读 8MB 文件、拉全表、解析成 {@code List<List<String>>}，
+     * 导入支付宝/微信一年账单时必然 ANR。
+     */
     private void handleImport(Uri uri) {
-        String text;
-        try (InputStream is = getContentResolver().openInputStream(uri);
-             ByteArrayOutputStream bos = new ByteArrayOutputStream()) {
-            if (is == null) {
-                throw new IllegalStateException("no stream");
-            }
-            byte[] buffer = new byte[8192];
-            int read;
-            while ((read = is.read(buffer)) > 0) {
-                bos.write(buffer, 0, read);
-                if (bos.size() > 8 * 1024 * 1024) {
-                    break;
+        Toast.makeText(this, R.string.import_parsing, Toast.LENGTH_SHORT).show();
+        IO.execute(() -> {
+            String text;
+            try (InputStream is = getContentResolver().openInputStream(uri);
+                 ByteArrayOutputStream bos = new ByteArrayOutputStream()) {
+                if (is == null) {
+                    throw new IllegalStateException("no stream");
                 }
+                byte[] buffer = new byte[8192];
+                int read;
+                while ((read = is.read(buffer)) > 0) {
+                    bos.write(buffer, 0, read);
+                    if (bos.size() > IMPORT_MAX_BYTES) {
+                        // 明确中止并告知用户，绝不能截断后照常解析——
+                        // 那会让用户以为「已导入 N 笔」是完整结果
+                        runOnUiThread(() -> {
+                            if (!isFinishing() && !isDestroyed()) {
+                                Toast.makeText(this, R.string.import_too_large,
+                                        Toast.LENGTH_LONG).show();
+                            }
+                        });
+                        return;
+                    }
+                }
+                text = BillImporter.decode(bos.toByteArray());
+            } catch (Exception e) {
+                runOnUiThread(() -> {
+                    if (!isFinishing() && !isDestroyed()) {
+                        Toast.makeText(this, R.string.import_fail, Toast.LENGTH_SHORT).show();
+                    }
+                });
+                return;
             }
-            text = BillImporter.decode(bos.toByteArray());
-        } catch (Exception e) {
-            Toast.makeText(this, R.string.import_fail, Toast.LENGTH_SHORT).show();
-            return;
-        }
 
-        Set<String> existing = new HashSet<>();
-        for (Bill b : dao.queryAll()) {
-            if (b.extId != null) {
-                existing.add(b.extId);
-            }
-        }
-        BillImporter.Result result = BillImporter.parse(text, existing);
-        if (result.bills.isEmpty()) {
-            Toast.makeText(this, result.duplicates > 0
-                            ? getString(R.string.import_all_dup, result.duplicates)
-                            : getString(R.string.import_none),
-                    Toast.LENGTH_LONG).show();
-            return;
-        }
-
-        showImportSheet(result);
+            Set<String> existing = dao.allExtIds();
+            BillImporter.Result result = BillImporter.parse(text, existing);
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
+                if (result.bills.isEmpty()) {
+                    Toast.makeText(this, result.duplicates > 0
+                                    ? getString(R.string.import_all_dup, result.duplicates)
+                                    : getString(R.string.import_none),
+                            Toast.LENGTH_LONG).show();
+                    return;
+                }
+                showImportSheet(result);
+            });
+        });
     }
 
     /** 导入结果用底部弹层呈现：大号合计 + 一行明细，比系统白框更贴整体风格 */
@@ -478,13 +565,21 @@ public class MainActivity extends AppCompatActivity {
         view.findViewById(R.id.btn_import_cancel).setOnClickListener(v -> dialog.dismiss());
         view.findViewById(R.id.btn_import_confirm).setOnClickListener(v -> {
             dialog.dismiss();
-            for (Bill bill : result.bills) {
-                dao.insert(bill);
-            }
-            Toast.makeText(this, getString(R.string.import_done, result.bills.size()),
-                    Toast.LENGTH_SHORT).show();
-            refreshAll();
-            bindProfile();
+            // 批量写库放子线程 + 单事务：要么全成功，要么一条不写，
+            // 中途失败不会留下「导入了一半」的中间状态
+            final List<Bill> pending = result.bills;
+            IO.execute(() -> {
+                final int inserted = dao.insertAll(pending);
+                runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) {
+                        return;
+                    }
+                    Toast.makeText(this, getString(R.string.import_done, inserted),
+                            Toast.LENGTH_SHORT).show();
+                    refreshAll();
+                    bindProfile();
+                });
+            });
         });
         dialog.show();
     }
@@ -555,7 +650,7 @@ public class MainActivity extends AppCompatActivity {
         com.google.android.material.button.MaterialButton ok = view.findViewById(R.id.btn_confirm_ok);
         ok.setText(okRes);
         if (!danger) {
-            ok.setBackgroundTintList(ColorStateList.valueOf(getColor(R.color.brand_primary)));
+            ok.setBackgroundTintList(ColorStateList.valueOf(ContextCompat.getColor(this, R.color.brand_primary)));
         }
         view.findViewById(R.id.btn_confirm_cancel).setOnClickListener(v -> dialog.dismiss());
         ok.setOnClickListener(v -> {
@@ -620,12 +715,22 @@ public class MainActivity extends AppCompatActivity {
 
     /** 列表增删改之后由 Fragment 调用，保证顶部数字立刻变 */
     public void refreshSummary() {
-        long expense = dao.sumByMonth(currentMonth, 0);
-        long income = dao.sumByMonth(currentMonth, 1);
-        tvTotalExpense.setText(MoneyUtil.format(expense));
-        tvTotalIncome.setText(MoneyUtil.format(income));
-        tvBalance.setText(MoneyUtil.format(income - expense));
-        bindBudget(expense);
+        final String ym = currentMonth;
+        // 两次 SUM 放后台：onResume 会频繁调用，账单多时主线程查库会掉帧
+        DbExecutor.io(() -> {
+            final long expense = dao.sumByMonth(ym, 0);
+            final long income = dao.sumByMonth(ym, 1);
+            DbExecutor.main(() -> {
+                // 期间可能已经切月/页面销毁，拿到的旧结果直接丢弃
+                if (isFinishing() || isDestroyed() || !ym.equals(currentMonth)) {
+                    return;
+                }
+                tvTotalExpense.setText(MoneyUtil.format(expense));
+                tvTotalIncome.setText(MoneyUtil.format(income));
+                tvBalance.setText(MoneyUtil.format(income - expense));
+                bindBudget(expense);
+            });
+        });
     }
 
     private void refreshAll() {
@@ -644,10 +749,10 @@ public class MainActivity extends AppCompatActivity {
         long budget = prefs.getBudget(currentMonth);
         if (budget <= 0) {
             tvBudgetLeft.setText(R.string.budget_set_prompt);
-            tvBudgetLeft.setTextColor(getColor(R.color.text_sub));
+            tvBudgetLeft.setTextColor(ContextCompat.getColor(this, R.color.text_sub));
             tvBudgetTotal.setText("✎");
             pbBudget.setProgress(0);
-            pbBudget.setProgressTintList(ColorStateList.valueOf(getColor(R.color.brand_primary)));
+            pbBudget.setProgressTintList(ColorStateList.valueOf(ContextCompat.getColor(this, R.color.brand_primary)));
             return;
         }
         long remain = budget - expense;
@@ -655,14 +760,14 @@ public class MainActivity extends AppCompatActivity {
         tvBudgetLeft.setText(over
                 ? getString(R.string.budget_over_home, MoneyUtil.format(-remain))
                 : getString(R.string.budget_left_home, MoneyUtil.format(remain)));
-        tvBudgetLeft.setTextColor(getColor(over ? R.color.expense_red : R.color.text_main));
+        tvBudgetLeft.setTextColor(ContextCompat.getColor(this, over ? R.color.expense_red : R.color.text_main));
 
         int pct = (int) Math.min(999L, expense * 100L / budget);
         tvBudgetTotal.setText(pct + "% / " + MoneyUtil.format(budget) + " ✎");
         int progress = (int) Math.min(1000L, expense * 1000L / budget);
         pbBudget.setProgress(progress);
         // 超支时用 40% 透明度的红，避免一条满格大红条抢走整页注意力
-        int barColor = getColor(over ? R.color.expense_red : R.color.brand_primary);
+        int barColor = ContextCompat.getColor(this, over ? R.color.expense_red : R.color.brand_primary);
         if (over) {
             barColor = (0x66 << 24) | (barColor & 0x00FFFFFF);
         }
@@ -689,7 +794,7 @@ public class MainActivity extends AppCompatActivity {
             chip.setPadding(0, padV, 0, padV);
             chip.setTextSize(12.5f);
             chip.setBackgroundResource(selected ? R.drawable.bg_chip_brand : R.drawable.bg_chip_soft);
-            chip.setTextColor(getColor(selected ? R.color.white : R.color.text_main));
+            chip.setTextColor(ContextCompat.getColor(this, selected ? R.color.white : R.color.text_main));
 
             GridLayout.LayoutParams lp = new GridLayout.LayoutParams();
             lp.width = 0;
@@ -731,7 +836,7 @@ public class MainActivity extends AppCompatActivity {
             chip.setPadding(dp(12), dp(7), dp(12), dp(7));
             chip.setTextSize(12.5f);
             chip.setBackgroundResource(match ? R.drawable.bg_chip_brand : R.drawable.bg_chip_soft);
-            chip.setTextColor(getColor(match ? R.color.white : R.color.text_main));
+            chip.setTextColor(ContextCompat.getColor(this, match ? R.color.white : R.color.text_main));
 
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);

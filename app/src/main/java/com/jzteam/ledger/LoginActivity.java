@@ -23,6 +23,9 @@ import com.jzteam.ledger.util.Prefs;
  */
 public class LoginActivity extends AppCompatActivity {
 
+    /** 密码长度下限：4 位太弱（纯数字只有一万种组合），提到 6 位 */
+    private static final int MIN_PASSWORD_LENGTH = 6;
+
     private EditText etUsername;
     private EditText etPassword;
     private ImageButton btnTogglePwd;
@@ -101,7 +104,9 @@ public class LoginActivity extends AppCompatActivity {
             toast(R.string.login_error_username_short);
             return false;
         }
-        if (pwd.length() < 4) {
+        // 密码至少 6 位：原来只要 4 位，4 位纯数字只有一万种组合，
+        // 就算哈希换成 PBKDF2 也挡不住穷举——强度下限得一起提上来
+        if (pwd.length() < MIN_PASSWORD_LENGTH) {
             toast(R.string.login_error_password);
             return false;
         }

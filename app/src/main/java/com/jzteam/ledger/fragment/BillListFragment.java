@@ -23,6 +23,7 @@ import com.jzteam.ledger.R;
 import com.jzteam.ledger.adapter.BillAdapter;
 import com.jzteam.ledger.db.Bill;
 import com.jzteam.ledger.db.BillDao;
+import com.jzteam.ledger.util.DbExecutor;
 import com.jzteam.ledger.util.DateUtil;
 
 import java.util.List;
@@ -94,14 +95,23 @@ public class BillListFragment extends Fragment {
         if (dao == null || adapter == null) {
             return;
         }
-        String ym = (getActivity() instanceof MainActivity)
+        final String ym = (getActivity() instanceof MainActivity)
                 ? ((MainActivity) getActivity()).getCurrentMonth()
                 : DateUtil.currentMonth();
-        List<Bill> bills = dao.queryByMonth(ym, type);
-        adapter.setData(bills, type);
-        boolean empty = bills.isEmpty();
-        emptyView.setVisibility(empty ? View.VISIBLE : View.GONE);
-        listView.setVisibility(empty ? View.GONE : View.VISIBLE);
+        final int queryType = type;
+        // 查库放后台，回主线程再改视图；Fragment 已 detach 就丢弃结果
+        DbExecutor.io(() -> {
+            final List<Bill> bills = dao.queryByMonth(ym, queryType);
+            DbExecutor.main(() -> {
+                if (!isAdded() || adapter == null || emptyView == null) {
+                    return;
+                }
+                adapter.setData(bills, queryType);
+                boolean empty = bills.isEmpty();
+                emptyView.setVisibility(empty ? View.VISIBLE : View.GONE);
+                listView.setVisibility(empty ? View.GONE : View.VISIBLE);
+            });
+        });
     }
 
     @Override

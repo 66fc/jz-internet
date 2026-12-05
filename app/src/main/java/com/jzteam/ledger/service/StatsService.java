@@ -30,6 +30,9 @@ import com.jzteam.ledger.util.Notifications;
  * Android 8.0 限制：应用在后台时 startService 会抛 IllegalStateException（或直接被拒），
  * 因此这里用 startForegroundService 启动，并在 onStartCommand 里 5 秒内 startForeground，
  * 让系统把这次执行当成「用户可见的前台任务」——这也是本项目的进阶项。
+ * <p>
+ * 返回值是 {@code START_NOT_STICKY}（不是 STICKY）：统计是一次性任务，结果已经落到
+ * SharedPreferences，系统被杀后替我们重建重跑没有意义，反而可能重复发通知。
  */
 public class StatsService extends Service {
 
@@ -83,7 +86,9 @@ public class StatsService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        // intent 为 null：START_STICKY 被系统重建时会这样回调，兜底用当月
+        // intent 可能为 null（系统按 START_STICKY 重建时会这样回调），
+        // 但本服务返回的是 START_NOT_STICKY，实际不会被重建；这里仍兜底用当月，
+        // 防御的是「某些 ROM 行为不一致」或未来改成 STICKY 的情况
         String ym = DateUtil.currentMonth();
         if (intent != null && intent.getStringExtra(EXTRA_YM) != null) {
             ym = intent.getStringExtra(EXTRA_YM);
@@ -122,9 +127,9 @@ public class StatsService extends Service {
         final Handler mainRef = main;
         try {
             MonthStats stats = StatsCalculator.computeAndSave(this, ym);
-            Log.i(TAG, "统计完成 " + stats.ym
-                    + " 支出=" + stats.expense + "分 收入=" + stats.income + "分"
-                    + " 上月支出=" + stats.prevExpense + "分");
+            // 只记月份，不记金额：logcat 里任何应用都能读，
+            // 把收支金额打出来等于把账单数据公开到日志里
+            Log.i(TAG, "统计完成 " + stats.ym + "（金额不落日志）");
 
             Intent done = new Intent(ACTION_STATS_UPDATED).setPackage(getPackageName());
             done.putExtra(EXTRA_YM, stats.ym);

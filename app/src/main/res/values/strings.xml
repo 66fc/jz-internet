@@ -12,9 +12,9 @@
     <string name="login_switch_to_login">已有本机账号？返回登录</string>
     <string name="login_hint_new">账号与账单只保存在本机，密码以随机盐 + SHA-256 存哈希，不上传、不存明文</string>
     <string name="login_username_hint">输入用户名（至少 2 个字符）</string>
-    <string name="login_password_hint">输入密码（至少 4 位）</string>
+    <string name="login_password_hint">输入密码（至少 6 位）</string>
     <string name="login_error_empty">用户名和密码都不能为空</string>
-    <string name="login_error_password">密码至少 4 位</string>
+    <string name="login_error_password">密码至少 6 位</string>
     <string name="login_error_username_short">用户名至少 2 个字符</string>
     <string name="login_error_no_user">这个用户名还没注册，请先注册</string>
     <string name="login_error_wrong_password">密码错误，请重新输入</string>
@@ -135,6 +135,9 @@
     <string name="category_hint">分类名称（最多 6 个字）</string>
     <string name="category_name_empty">请输入分类名称</string>
     <string name="category_exists">已有同名分类</string>
+    <string name="category_name_too_long">分类名最多 %1$d 个字</string>
+    <string name="category_name_illegal">分类名不能包含换行或逗号</string>
+    <string name="category_renamed_moved">已改名，%1$d 笔历史账单同步更新</string>
     <string name="category_delete_confirm">删除分类「%1$s」？已有账单不会删除，图标会回落到「其他」。</string>
     <string name="category_builtin_only">内置分类</string>
     <string name="category_custom_count">%1$d 个自定义</string>
@@ -173,7 +176,7 @@
     <string name="notify_dialog_cancel">以后再说</string>
     <string name="profile_privacy">隐私政策</string>
     <string name="privacy_title">隐私政策</string>
-    <string name="privacy_body">小账本（课程作业）隐私说明\n\n一、保存什么\n账单、分类、预算、账号密码哈希与外观设置，全部存在本机 SQLite 和本地偏好里。\n\n二、不上传什么\n本应用未申请网络权限，不会把任何数据发往服务器，也没有云端账号。\n\n三、通知监听（自动记账提醒）\n· 用途：仅在微信、支付宝推送支付成功通知时，读取通知标题与正文里的金额，生成一条「记一笔」提醒。\n· 范围：只处理微信（com.tencent.mm）与支付宝（com.eg.android.AlipayGphone）的通知，其它应用一律忽略。\n· 存储：解析结果只用于生成提醒，不写入磁盘、不导出、不上传；你确认后才成为一条账单。\n· 控制：可在「我的 → 自动记账提醒」或系统「通知使用权」里随时关闭，关闭后服务不接收任何通知。\n\n四、导入与导出\n文件由你主动选择路径，应用只读写你选中的那一个文件；导入按交易单号去重。\n\n五、权限清单\n· 通知使用权（可选）：仅用于上述提醒\n· 未申请网络、定位、通讯录、短信、存储权限\n\n六、联系方式\n课程项目，如有疑问请通过课程渠道联系作者。</string>
+    <string name="privacy_body">小账本（课程作业）隐私说明\n\n一、保存什么\n账单、分类、预算、账号密码哈希与外观设置，全部存在本机 SQLite 和本地偏好里。\n\n二、网络用途\n本应用只在「记一笔」页选择外币时联网，请求公开汇率接口（open.er-api.com）获取汇率并缓存在本机。除此之外不联网：没有云端账号，账单、分类、预算、账号信息**从不**发送到任何服务器。\n· 汇率缓存 7 天过期，过期后需重新联网刷新才能按外币记账。\n\n三、系统备份\n应用开启了系统自动备份（allowBackup）。换机迁移或厂商云备份时，**账单数据库会一并被备份**；账号密码哈希与盐已配置为排除，不随备份上传。若不希望账单被备份，可在系统「设置 → 应用 → 小账本 → 备份」里关闭本应用的备份。\n\n四、通知监听（自动记账提醒）\n· 用途：仅在微信、支付宝推送支付成功通知时，读取通知标题与正文里的金额，生成一条「记一笔」提醒。\n· 范围：只处理微信（com.tencent.mm）与支付宝（com.eg.android.AlipayGphone）的通知，其它应用一律忽略。\n· 存储：解析结果只用于生成提醒，不写入磁盘、不导出、不上传；你确认后才成为一条账单。\n· 控制：可在「我的 → 自动记账提醒」或系统「通知使用权」里随时关闭，关闭后服务不接收任何通知。\n\n五、导入与导出\n文件由你主动选择路径，应用只读写你选中的那一个文件；导入按交易单号去重。\n\n六、权限清单\n· 网络（INTERNET）：仅用于拉取汇率\n· 开机自启（RECEIVE_BOOT_COMPLETED）：恢复每日提醒闹钟\n· 精确闹钟（SCHEDULE_EXACT_ALARM）：让每日提醒准点响\n· 通知（POST_NOTIFICATIONS）：发送提醒\n· 前台服务（FOREGROUND_SERVICE）：后台统计时显示进度\n· 通知使用权（可选）：自动记账提醒\n· 未申请定位、通讯录、短信、存储权限\n\n七、联系方式\n课程项目，如有疑问请通过课程渠道联系作者。</string>
     <string name="import_title">导入账单</string>
     <string name="import_none">没识别到可导入的账单，请确认是支付宝或微信导出的 CSV</string>
     <string name="import_all_dup">这 %1$d 笔都已导入过，没有新增</string>
@@ -202,6 +205,8 @@
     <string name="import_confirm">确认导入</string>
     <string name="import_done">已导入 %1$d 笔账单</string>
     <string name="import_fail">读取文件失败，请换个文件再试</string>
+    <string name="import_parsing">正在解析账单…</string>
+    <string name="import_too_large">文件超过 8MB，无法导入。请按月份拆分后再试</string>
 
     <!-- 从 main 合入：后台统计 / 每日提醒 / CSV 分享 / 外币 -->
     <string name="menu_more">更多功能</string>
@@ -261,7 +266,9 @@
     <string name="fx_hint_ready">≈ %1$s（1 %2$s = %3$s CNY · %4$s 更新）</string>
     <string name="fx_hint_cached">≈ %1$s（1 %2$s = %3$s CNY · 用上次汇率，%4$s）</string>
     <string name="fx_hint_no_rate">暂无 %1$s 汇率，联网后才能按外币记账</string>
+    <string name="fx_hint_stale">%1$s 汇率已过期（%2$d 天前），联网刷新后才能记账</string>
     <string name="fx_toast_no_rate">没有可用汇率，请联网后重试</string>
+    <string name="fx_toast_stale">汇率已过期（%1$d 天前），请联网刷新后再记账</string>
     <string name="fx_note_suffix">（%1$s %2$s）</string>
     <string name="stats_export_csv">导出本月 CSV</string>
     <string name="csv_header">日期,类型,分类,金额(元),备注</string>
