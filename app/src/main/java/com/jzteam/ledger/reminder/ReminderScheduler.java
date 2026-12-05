@@ -23,7 +23,7 @@ import java.util.Locale;
  * WAKEUP = 到点把设备唤醒（只亮 CPU 不亮屏），提醒才有意义。相对时间用的 ELAPSED_REALTIME 关机就停，不适合日历提醒。
  * <p>
  * 精确性：setExactAndAllowWhileIdle 在 Doze（打盹）下也能响；
- * Android 12（API 31）起需要 SCHEDULE_EXACT_ALARM 权限，没授权就降级成 setRepeating（不精确，但一定能响）。
+ * Android 12（API 31）起需要 SCHEDULE_EXACT_ALARM 权限，没授权就降级成「非精确的一次性闹钟 + 每天重排」。
  */
 public final class ReminderScheduler {
 
@@ -73,7 +73,7 @@ public final class ReminderScheduler {
     /**
      * 排每天一次的闹钟（下一次触发 = 今天的时间点，已过则明天）。
      *
-     * @return true 用了精确闹钟；false 说明没有精确闹钟权限，已降级为 setRepeating
+     * @return true 用了精确闹钟；false 说明没有精确闹钟权限，已降级为非精确闹钟
      */
     public static boolean scheduleDaily(Context context, int hour, int minute) {
         AlarmManager am = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
@@ -86,9 +86,16 @@ public final class ReminderScheduler {
         long triggerAt = nextTriggerMillis(hour, minute);
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !am.canScheduleExactAlarms()) {
-            // Android 12+ 没给精确闹钟权限：降级。setRepeating 不精确，但不会被系统丢掉
-            am.setRepeating(AlarmManager.RTC_WAKEUP, triggerAt, AlarmManager.INTERVAL_DAY, pi);
-            Log.w(TAG, "无 SCHEDULE_EXACT_ALARM 权限，已降级为 setRepeating");
+            // Android 12+ 没给精确闹钟权限：降级成「一次性」闹钟，响完由 ReminderReceiver 排下一次。
+            // 不用 setRepeating：它是固定 24 小时，跨夏令时/手动改时间会整体漂移，
+            // 而且 setRepeating 在 Doze 下会被合并到维护窗口，可能晚几小时才响。
+            // 每次重排都按「今天的 时:分，已过则明天」重新算，语义上仍尽量贴近「每天这个点」。
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi);
+            } else {
+                am.set(AlarmManager.RTC_WAKEUP, triggerAt, pi);
+            }
+            Log.w(TAG, "无 SCHEDULE_EXACT_ALARM 权限，已降级为非精确的一次性闹钟（每天重排）");
             return false;
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {

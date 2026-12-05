@@ -60,17 +60,20 @@
             </intent-filter>
         </receiver>
 
-        <!-- 开机 / 应用升级后重新注册闹钟。系统广播必须能送到，所以 exported=true；
-             能发 BOOT_COMPLETED 的只有系统，普通应用伪造不了 -->
+        <!-- 开机 / 应用升级 / 改时区 / 改时间 之后重新注册闹钟与月度任务。
+             这些都是系统受保护广播，exported=false 同样能收到；设成 false 后
+             第三方应用无法用显式 Intent 触发我们的恢复逻辑。
+              注：LOCKED_BOOT_COMPLETED 需要 directBootAware，本应用没有，已移除；
+              QUICKBOOT_POWERON 不是受保护动作，也一并移除，减少可被外部触发的面。 -->
         <receiver
             android:name=".reminder.BootReceiver"
             android:enabled="true"
-            android:exported="true">
+            android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
-                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
-                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
             </intent-filter>
         </receiver>
         <!-- CSV 导出分享：把 files 目录受控地暴露成 content:// URI，
