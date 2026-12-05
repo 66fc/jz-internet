@@ -77,14 +77,19 @@ public final class StatsJobScheduler {
 
     /** 距离下个月 1 号 00:05 的毫秒数 */
     public static long millisUntilNextMonthFirst() {
+        long now = System.currentTimeMillis();
         Calendar target = Calendar.getInstance();
-        target.add(Calendar.MONTH, 1);
         target.set(Calendar.DAY_OF_MONTH, 1);
         target.set(Calendar.HOUR_OF_DAY, RUN_HOUR);
         target.set(Calendar.MINUTE, RUN_MINUTE);
         target.set(Calendar.SECOND, 0);
         target.set(Calendar.MILLISECOND, 0);
-        long delay = target.getTimeInMillis() - System.currentTimeMillis();
+        // 本月 1 号 00:05 还没到就用本月（1 号 00:00~00:05 之间触发时不会误跳到下月），
+        // 已经过了才顺延到下个月 1 号。
+        if (target.getTimeInMillis() <= now) {
+            target.add(Calendar.MONTH, 1);
+        }
+        long delay = target.getTimeInMillis() - now;
         // 兜底：万一算出来是负数（改过时间/时区），至少给 1 分钟
         return Math.max(delay, 60 * 1000L);
     }

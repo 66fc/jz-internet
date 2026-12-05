@@ -57,11 +57,17 @@ public class StatsService extends Service {
         Intent intent = new Intent(context, StatsService.class);
         intent.setAction(ACTION_RUN);
         intent.putExtra(EXTRA_YM, ym);
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            // 8.0 起必须用前台服务的方式启动，否则后台会被系统拦住
-            context.startForegroundService(intent);
-        } else {
-            context.startService(intent);
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                // 8.0 起必须用前台服务的方式启动，否则后台会被系统拦住
+                context.startForegroundService(intent);
+            } else {
+                context.startService(intent);
+            }
+        } catch (Exception e) {
+            // Android 12+ 在后台/配额耗尽时会在这里抛 ForegroundServiceStartNotAllowedException，
+            // 不能让调用方（Activity）跟着崩；本次统计放弃，靠 JobScheduler 的月度任务兜底
+            Log.e(TAG, "启动统计服务失败", e);
         }
     }
 
@@ -90,8 +96,12 @@ public class StatsService extends Service {
             startForeground(Notifications.ID_STATS, Notifications.buildStatsNotification(this, targetYm));
             inForeground = true;
         } catch (Exception e) {
+            // 已经被 startForegroundService 拉起却没能进前台：继续跑并在稍后 stopSelf，
+            // 系统会按「没有及时 startForeground」抛 RemoteServiceException，所以这里直接收尾。
             inForeground = false;
-            Log.w(TAG, "startForeground 失败，退化为普通服务执行", e);
+            Log.e(TAG, "startForeground 失败，停止本次统计", e);
+            stopSelf(startId);
+            return START_NOT_STICKY;
         }
 
         final int startIdSnapshot = startId;
@@ -99,10 +109,11 @@ public class StatsService extends Service {
         if (workerRef == null) {
             // 极端情况下服务已被销毁，直接收尾，不留半截状态
             stopSelf(startId);
-            return START_STICKY;
+            return START_NOT_STICKY;
         }
         workerRef.post(() -> runStats(targetYm, startIdSnapshot));
-        return START_STICKY;
+        // 一次性统计任务：结果已落 SharedPreferences，不需要系统被杀后替我们重建重跑
+        return START_NOT_STICKY;
     }
 
     /** 子线程：查库 + 落盘 + 广播 */
