@@ -1,5 +1,30 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- 品牌色（墨绿 + 琥珀） -->
+    <color name="brand_primary">#1F6F5C</color>
+    <color name="brand_primary_dark">#14503F</color>
+    <color name="brand_accent">#F2A93B</color>
+    <color name="bg_page">#F7F7F4</color>
+    <color name="card_white">#FFFFFF</color>
+
+    <!-- 金额语义色 -->
+    <color name="expense_red">#D9534F</color>
+    <color name="income_green">#2E9E6B</color>
+    <color name="text_main">#1F2421</color>
+    <color name="text_sub">#8A8F8C</color>
+    <color name="divider">#E6E6E0</color>
+
+    <!-- 分类色板（固定，不随机） -->
+    <color name="cat_1">#EF8A7B</color>
+    <color name="cat_2">#6FA8DC</color>
+    <color name="cat_3">#F2A93B</color>
+    <color name="cat_4">#7BC47F</color>
+    <color name="cat_5">#B58BD8</color>
+    <color name="cat_6">#E57373</color>
+    <color name="cat_7">#4DB6AC</color>
+    <color name="cat_8">#A0A0A0</color>
+
+    <!-- 模板遗留色，被 themes.xml 引用 -->
     <color name="purple_200">#FFBB86FC</color>
     <color name="purple_500">#FF6200EE</color>
     <color name="purple_700">#FF3700B3</color>
