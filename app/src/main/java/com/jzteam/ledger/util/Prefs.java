@@ -4,6 +4,7 @@ import android.content.Context;
 import android.content.SharedPreferences;
 
 import java.util.Locale;
+import java.util.UUID;
 
 /**
  * 轻量设置存储：本地账号、云端登录态、每月预算、每日提醒的开关与时间。
@@ -32,6 +33,8 @@ public class Prefs {
     private static final String KEY_CLOUD_TOKEN = "cloud_token";
     private static final String KEY_CLOUD_UID = "cloud_user_id";
     private static final String KEY_CLOUD_EXPIRES = "cloud_token_expires";
+    /** 本机设备标识，服务端按它区分多设备，退出登录不清 */
+    private static final String KEY_DEVICE_ID = "cloud_device_id";
 
     // ---- 每日提醒（Notification + AlarmManager）----
     /** 提醒总开关 */
@@ -152,6 +155,23 @@ public class Prefs {
     }
 
     // ---------------- 云端账号 ----------------
+
+    /**
+     * 设备标识：装完 App 第一次用到时生成一个 UUID，之后一直不变。
+     *
+     * <p>服务端靠它区分「同一台手机重新登录」和「换了一台手机」：
+     * 同设备重复登录只换掉自己那条令牌，不同设备各留各的，
+     * 这样两台设备登录同一个账号不会互相顶下线。
+     * 退出登录不清它，否则同一台手机退出再登会被当成新设备。
+     */
+    public String getDeviceId() {
+        String id = sp.getString(KEY_DEVICE_ID, "");
+        if (id == null || id.isEmpty()) {
+            id = UUID.randomUUID().toString().replace("-", "");
+            sp.edit().putString(KEY_DEVICE_ID, id).apply();
+        }
+        return id;
+    }
 
     /** 云端登录/注册成功后落地：令牌 + 当前用户。令牌只存本机，不上传、不打日志 */
     public void saveCloudSession(long userId, String username, String token, long expiresAt) {

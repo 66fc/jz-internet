@@ -389,7 +389,17 @@ public class MainActivity extends AppCompatActivity {
     private void confirmLogout() {
         showConfirmSheet(R.string.account_logout, R.string.account_logout_confirm,
                 R.string.account_logout_yes, true, () -> {
+                    // 令牌要在 prefs.logout() 清掉之前取出来
+                    final String token = prefs.getCloudToken();
                     prefs.logout();
+                    // 顺带把服务端这条令牌作废：只删本地的话，令牌还能用满 30 天。
+                    // 异步执行，失败也不拦退出流程。
+                    if (!token.isEmpty()) {
+                        new Thread(() ->
+                                new com.jzteam.ledger.net.AuthClient(
+                                        com.jzteam.ledger.net.AuthClient.DEFAULT_BASE_URL)
+                                        .logout(token)).start();
+                    }
                     // 退出登录必须把每日提醒与月度统计 Job 一起停掉：
                     // 闹钟只认 isReminderEnabled()，不认登录态——不取消的话，
                     // 之后每天仍会把「本月还剩 ¥xxx」推到锁屏通知栏，

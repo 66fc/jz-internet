@@ -69,23 +69,45 @@ public final class AuthClient {
         this.baseUrl = b.endsWith("/") ? b.substring(0, b.length() - 1) : b;
     }
 
-    public AuthResult register(String username, String password) throws AuthException {
-        return post("/api/auth/register", username, password);
+    public AuthResult register(String username, String password, String deviceId) throws AuthException {
+        return post("/api/auth/register", username, password, deviceId);
     }
 
-    public AuthResult login(String username, String password) throws AuthException {
-        return post("/api/auth/login", username, password);
+    public AuthResult login(String username, String password, String deviceId) throws AuthException {
+        return post("/api/auth/login", username, password, deviceId);
     }
 
-    private AuthResult post(String path, String username, String password) throws AuthException {
+    /**
+     * 退出登录：让服务端把当前设备的令牌作废。
+     *
+     * <p>不做也行（本地删掉就登出了），但那样令牌会在服务端留到 30 天后才失效，
+     * 设备丢了、卖掉了，令牌被人捞走还能用。调用失败不抛出，退出登录不能被网络卡住。
+     */
+    public void logout(String token) {
+        if (token == null || token.isEmpty()) {
+            return;
+        }
+        JSONObject body = new JSONObject();
+        try {
+            request("/api/auth/logout", body.toString(), token);
+        } catch (AuthException e) {
+            Log.w(TAG, "退出登录上报失败: status=" + e.status);
+        }
+    }
+
+    private AuthResult post(String path, String username, String password, String deviceId)
+            throws AuthException {
         JSONObject body = new JSONObject();
         try {
             body.put("username", username);
             body.put("password", password);
+            if (deviceId != null && !deviceId.isEmpty()) {
+                body.put("deviceId", deviceId);
+            }
         } catch (Exception e) {
             throw new AuthException(0, "请求参数有误");
         }
-        String response = request(path, body.toString());
+        String response = request(path, body.toString(), null);
         try {
             JSONObject o = new JSONObject(response);
             AuthResult r = new AuthResult();
@@ -104,7 +126,7 @@ public final class AuthClient {
         }
     }
 
-    private String request(String path, String body) throws AuthException {
+    private String request(String path, String body, String token) throws AuthException {
         HttpURLConnection conn = null;
         try {
             URL url = new URL(baseUrl + path);
@@ -114,6 +136,9 @@ public final class AuthClient {
             conn.setRequestMethod("POST");
             conn.setRequestProperty("Content-Type", "application/json; charset=utf-8");
             conn.setRequestProperty("Accept", "application/json");
+            if (token != null && !token.isEmpty()) {
+                conn.setRequestProperty("Authorization", "Bearer " + token);
+            }
             conn.setDoOutput(true);
 
             byte[] data = body.getBytes(StandardCharsets.UTF_8);

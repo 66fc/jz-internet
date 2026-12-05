@@ -120,7 +120,7 @@ public class LoginActivity extends AppCompatActivity {
         setBusy(true);
         new Thread(() -> {
             try {
-                AuthClient.AuthResult r = authClient.login(name, pwd);
+                AuthClient.AuthResult r = authClient.login(name, pwd, prefs.getDeviceId());
                 prefs.saveCloudSession(r.userId, r.username, r.token, r.expiresAt);
                 runOnUiThread(() -> {
                     setBusy(false);
@@ -158,7 +158,7 @@ public class LoginActivity extends AppCompatActivity {
         setBusy(true);
         new Thread(() -> {
             try {
-                AuthClient.AuthResult r = authClient.register(name, pwd);
+                AuthClient.AuthResult r = authClient.register(name, pwd, prefs.getDeviceId());
                 prefs.saveCloudSession(r.userId, r.username, r.token, r.expiresAt);
                 runOnUiThread(() -> {
                     setBusy(false);
