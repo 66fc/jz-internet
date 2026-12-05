@@ -19,6 +19,7 @@ import com.jzteam.ledger.util.DateUtil;
 import com.jzteam.ledger.util.MoneyUtil;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -37,6 +38,12 @@ public class BillAdapter extends BaseAdapter {
     private static final float ICON_CORNER_DP = 12f;
 
     private final List<RowItem> rows = new ArrayList<>();
+    /** 分类圆角底块缓存：key = 类型|分类，避免每次 bind 都 new GradientDrawable */
+    private final Map<String, GradientDrawable> boxCache = new HashMap<>();
+    private float density;
+    private int expenseColor;
+    private int incomeColor;
+    private boolean initialized;
 
     public void setData(List<Bill> list, int billType) {
         rows.clear();
@@ -146,14 +153,30 @@ public class BillAdapter extends BaseAdapter {
 
         Bill bill = item.bill;
         int color = Category.colorOf(bill.type, bill.category);
-        float density = ctx.getResources().getDisplayMetrics().density;
-        GradientDrawable box = new GradientDrawable();
-        box.setShape(GradientDrawable.RECTANGLE);
-        box.setCornerRadius(ICON_CORNER_DP * density);
-        box.setColor((color & 0x00FFFFFF) | BACKGROUND_ALPHA);
+        if (!initialized) {
+            density = ctx.getResources().getDisplayMetrics().density;
+            expenseColor = ContextCompat.getColor(ctx, R.color.expense_red);
+            incomeColor = ContextCompat.getColor(ctx, R.color.income_green);
+            initialized = true;
+        }
+        // 圆角底色按「类型|分类」缓存，避免每次 bind 都 new GradientDrawable
+        String boxKey = bill.type + "|" + bill.category;
+        GradientDrawable box = boxCache.get(boxKey);
+        if (box == null) {
+            box = new GradientDrawable();
+            box.setShape(GradientDrawable.RECTANGLE);
+            box.setCornerRadius(ICON_CORNER_DP * density);
+            box.setColor((color & 0x00FFFFFF) | BACKGROUND_ALPHA);
+            boxCache.put(boxKey, box);
+        }
         holder.iconBox.setBackground(box);
 
-        holder.icon.setImageResource(Category.iconOf(bill.type, bill.category));
+        // 复用 View 的图标只在分类变化时才重新 setImageResource，省掉滚动时的重复解码
+        int iconRes = Category.iconOf(bill.type, bill.category);
+        if (holder.iconRes != iconRes) {
+            holder.icon.setImageResource(iconRes);
+            holder.iconRes = iconRes;
+        }
         holder.icon.setColorFilter(color);
 
         holder.category.setText(bill.category);
@@ -165,8 +188,7 @@ public class BillAdapter extends BaseAdapter {
         }
 
         holder.amount.setText(MoneyUtil.formatWithSign(bill.amount, bill.type));
-        holder.amount.setTextColor(ContextCompat.getColor(ctx, 
-                bill.isExpense() ? R.color.expense_red : R.color.income_green));
+        holder.amount.setTextColor(bill.isExpense() ? expenseColor : incomeColor);
         holder.divider.setVisibility(item.lastInGroup ? View.INVISIBLE : View.VISIBLE);
         return convertView;
     }
@@ -206,6 +228,8 @@ public class BillAdapter extends BaseAdapter {
     private static class BillHolder {
         FrameLayout iconBox;
         ImageView icon;
+        /** 当前绑定的图标资源 id，用于跳过重复 setImageResource */
+        int iconRes;
         TextView category;
         TextView note;
         TextView amount;

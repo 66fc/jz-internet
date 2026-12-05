@@ -86,6 +86,10 @@ public class AddBillActivity extends AppCompatActivity {
     private boolean fxFetching;
     private long fxFailedAt;
     private boolean fxFromNetwork;
+    private static final String STATE_TYPE = "state_type";
+    private static final String STATE_DATE = "state_date";
+    private static final String STATE_CURRENCY = "state_currency";
+    private static final String STATE_CATEGORY = "state_category";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -97,6 +101,16 @@ public class AddBillActivity extends AppCompatActivity {
         Category.refresh(this);
         billId = getIntent().getLongExtra(EXTRA_BILL_ID, -1);
         date = DateUtil.today();
+
+        // 旋转屏幕 / 切换深浅色会重建 Activity：不恢复的话日期会跳回今天、收支类型/币种/分类回默认
+        String restoreCurrency = null;
+        String restoreCategory = null;
+        if (savedInstanceState != null) {
+            date = savedInstanceState.getString(STATE_DATE, date);
+            type = savedInstanceState.getInt(STATE_TYPE, type);
+            restoreCurrency = savedInstanceState.getString(STATE_CURRENCY);
+            restoreCategory = savedInstanceState.getString(STATE_CATEGORY);
+        }
 
         rgType = findViewById(R.id.rg_type);
         rbExpense = findViewById(R.id.rb_expense);
@@ -116,6 +130,14 @@ public class AddBillActivity extends AppCompatActivity {
         tvDate.setText(date);
 
         bindCurrencies();
+        if (restoreCurrency != null) {
+            for (int i = 0; i < CURRENCY_CODES.length; i++) {
+                if (CURRENCY_CODES[i].equals(restoreCurrency)) {
+                    spCurrency.setSelection(i);
+                    break;
+                }
+            }
+        }
         etAmount.addTextChangedListener(new android.text.TextWatcher() {
             @Override
             public void beforeTextChanged(CharSequence s, int start, int count, int after) {
@@ -145,11 +167,20 @@ public class AddBillActivity extends AppCompatActivity {
             btnDelete.setVisibility(View.VISIBLE);
             loadBill();
         } else {
-            rgType.check(R.id.rb_expense);
+            rgType.check(type == Bill.TYPE_INCOME ? R.id.rb_income : R.id.rb_expense);
             applyTypeStyle();
-            bindCategories(null);
+            bindCategories(restoreCategory);
             applyPrefill();
         }
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putInt(STATE_TYPE, type);
+        outState.putString(STATE_DATE, date);
+        outState.putString(STATE_CURRENCY, currency);
+        outState.putString(STATE_CATEGORY, selectedCategory);
     }
 
     /** 从「检测到支付」通知进来时预填金额、备注与类型，用户仍可修改 */
