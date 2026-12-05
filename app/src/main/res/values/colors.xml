@@ -17,6 +17,17 @@
     <color name="text_sub">#6B716D</color>
     <color name="divider">#E6E6E0</color>
 
+    <!-- 极简版新增：发丝线、进度槽、月份胶囊描边 -->
+    <color name="track">#ECEDE8</color>
+    <color name="chip_border">#DDDED8</color>
+    <color name="surface_soft">#EFEFE9</color>
+    <color name="brand_soft">#171F6F5C</color>
+
+    <!-- 记一笔：分类格子（未选中浅灰底 + 深灰图标，选中墨绿实心 + 白图标） -->
+    <color name="chip_bg">#F1F3EF</color>
+    <color name="chip_icon">#5F6662</color>
+    <color name="chip_selected_bg">#EEF4F1</color>
+
     <!-- 分类色板：低饱和，和墨绿主色同一调性，图表与图标共用 -->
     <color name="cat_1">#C97C6A</color>
     <color name="cat_2">#6E93B8</color>
@@ -26,12 +37,6 @@
     <color name="cat_6">#C27070</color>
     <color name="cat_7">#5E9C97</color>
     <color name="cat_8">#9AA09A</color>
-
-    <!-- 极简版新增：发丝线、进度槽、月份胶囊描边 -->
-    <color name="track">#ECEDE8</color>
-    <color name="chip_border">#DDDED8</color>
-    <color name="surface_soft">#EFEFE9</color>
-    <color name="brand_soft">#171F6F5C</color>
 
     <!-- 模板遗留色，被 themes.xml 引用 -->
     <color name="purple_200">#FFBB86FC</color>
