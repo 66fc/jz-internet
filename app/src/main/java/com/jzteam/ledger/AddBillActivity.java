@@ -1,4 +1,4 @@
-package com.example.myapplication;
+package com.jzteam.ledger;
 
 import android.app.AlertDialog;
 import android.app.DatePickerDialog;
@@ -17,12 +17,12 @@ import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
 
-import com.example.myapplication.db.Bill;
-import com.example.myapplication.db.BillDao;
-import com.example.myapplication.util.Category;
-import com.example.myapplication.util.DateUtil;
-import com.example.myapplication.util.MoneyUtil;
-import com.example.myapplication.util.Prefs;
+import com.jzteam.ledger.db.Bill;
+import com.jzteam.ledger.db.BillDao;
+import com.jzteam.ledger.util.Category;
+import com.jzteam.ledger.util.DateUtil;
+import com.jzteam.ledger.util.MoneyUtil;
+import com.jzteam.ledger.util.Prefs;
 import com.google.android.material.button.MaterialButton;
 
 import java.util.Calendar;

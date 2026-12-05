@@ -1,4 +1,4 @@
-package com.example.myapplication.fragment;
+package com.jzteam.ledger.fragment;
 
 import android.content.res.ColorStateList;
 import android.graphics.Color;
@@ -16,13 +16,13 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 
-import com.example.myapplication.R;
-import com.example.myapplication.db.Bill;
-import com.example.myapplication.db.BillDao;
-import com.example.myapplication.util.Category;
-import com.example.myapplication.util.DateUtil;
-import com.example.myapplication.util.MoneyUtil;
-import com.example.myapplication.util.Prefs;
+import com.jzteam.ledger.R;
+import com.jzteam.ledger.db.Bill;
+import com.jzteam.ledger.db.BillDao;
+import com.jzteam.ledger.util.Category;
+import com.jzteam.ledger.util.DateUtil;
+import com.jzteam.ledger.util.MoneyUtil;
+import com.jzteam.ledger.util.Prefs;
 import com.github.mikephil.charting.charts.BarChart;
 import com.github.mikephil.charting.charts.PieChart;
 import com.github.mikephil.charting.components.XAxis;

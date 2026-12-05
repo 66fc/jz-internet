@@ -1,4 +1,4 @@
-package com.example.myapplication.db;
+package com.jzteam.ledger.db;
 
 /**
  * 一条账单。

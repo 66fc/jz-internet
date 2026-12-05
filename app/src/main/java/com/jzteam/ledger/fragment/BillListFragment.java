@@ -1,4 +1,4 @@
-package com.example.myapplication.fragment;
+package com.jzteam.ledger.fragment;
 
 import android.app.AlertDialog;
 import android.content.Intent;
@@ -17,13 +17,13 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 
-import com.example.myapplication.AddBillActivity;
-import com.example.myapplication.MainActivity;
-import com.example.myapplication.R;
-import com.example.myapplication.adapter.BillAdapter;
-import com.example.myapplication.db.Bill;
-import com.example.myapplication.db.BillDao;
-import com.example.myapplication.util.DateUtil;
+import com.jzteam.ledger.AddBillActivity;
+import com.jzteam.ledger.MainActivity;
+import com.jzteam.ledger.R;
+import com.jzteam.ledger.adapter.BillAdapter;
+import com.jzteam.ledger.db.Bill;
+import com.jzteam.ledger.db.BillDao;
+import com.jzteam.ledger.util.DateUtil;
 
 import java.util.List;
 

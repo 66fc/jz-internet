@@ -1,4 +1,4 @@
-package com.example.myapplication.adapter;
+package com.jzteam.ledger.adapter;
 
 import android.content.Context;
 import android.graphics.drawable.GradientDrawable;
@@ -8,11 +8,11 @@ import android.view.ViewGroup;
 import android.widget.BaseAdapter;
 import android.widget.TextView;
 
-import com.example.myapplication.R;
-import com.example.myapplication.db.Bill;
-import com.example.myapplication.util.Category;
-import com.example.myapplication.util.DateUtil;
-import com.example.myapplication.util.MoneyUtil;
+import com.jzteam.ledger.R;
+import com.jzteam.ledger.db.Bill;
+import com.jzteam.ledger.util.Category;
+import com.jzteam.ledger.util.DateUtil;
+import com.jzteam.ledger.util.MoneyUtil;
 
 import java.util.ArrayList;
 import java.util.List;

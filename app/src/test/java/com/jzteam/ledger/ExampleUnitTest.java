@@ -1,4 +1,4 @@
-package com.example.myapplication;
+package com.jzteam.ledger;
 
 import org.junit.Test;
 
