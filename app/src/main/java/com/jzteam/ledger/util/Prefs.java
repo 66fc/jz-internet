@@ -88,6 +88,9 @@ public class Prefs {
 
     /**
      * 登录：先用账号是否存在区分"没注册"和"密码错"，便于界面给出准确提示。
+     * <p>
+     * 老账号的哈希是单轮 SHA-256，校验通过后立刻用 PBKDF2 重算并覆盖，
+     * 实现「下次登录成功时自动升级」的平滑迁移——用户无感，也不用强制重设密码。
      */
     public Result login(String username, String password) {
         if (!hasAccount(username)) {
@@ -95,10 +98,20 @@ public class Prefs {
         }
         String salt = sp.getString(key(username, KEY_SALT_SUFFIX), null);
         String hash = sp.getString(key(username, KEY_HASH_SUFFIX), null);
-        if (!PasswordUtils.matches(password, salt, hash)) {
+        PasswordUtils.Match match = PasswordUtils.verify(password, salt, hash);
+        if (match == PasswordUtils.Match.FAIL) {
             return Result.WRONG_PASSWORD;
         }
-        sp.edit().putString(KEY_CURRENT_USER, username.trim()).apply();
+        SharedPreferences.Editor editor = sp.edit()
+                .putString(KEY_CURRENT_USER, username.trim());
+        if (match == PasswordUtils.Match.OK_LEGACY) {
+            // 换新盐重算：旧盐已经随老哈希一起泄露过（如果泄露了的话），复用没有意义
+            String newSalt = PasswordUtils.newSalt();
+            editor.putString(key(username, KEY_SALT_SUFFIX), newSalt)
+                    .putString(key(username, KEY_HASH_SUFFIX),
+                            PasswordUtils.hash(password, newSalt));
+        }
+        editor.apply();
         return Result.OK;
     }
 
