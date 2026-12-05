@@ -4,10 +4,10 @@ import android.content.Context;
 import android.content.SharedPreferences;
 
 import java.util.Locale;
+import java.util.UUID;
 
 /**
-/**
- * 轻量设置存储：本地账号、当前登录态、每月预算、每日提醒的开关与时间。
+ * 轻量设置存储：本地账号、云端登录态、每月预算、每日提醒的开关与时间。
  * <p>
  * 账号不是「输入什么就当什么」：注册时把密码用随机盐做 SHA-256 存哈希，
  * 登录时算一遍比对，SharedPreferences 里永远不会出现明文密码。
@@ -28,6 +28,13 @@ public class Prefs {
     private static final String KEY_HASH_SUFFIX = "_hash";
 
     private static final String KEY_BUDGET_PREFIX = "budget_";
+
+    // ---------------- 云端账号（登录令牌由服务端签发） ----------------
+    private static final String KEY_CLOUD_TOKEN = "cloud_token";
+    private static final String KEY_CLOUD_UID = "cloud_user_id";
+    private static final String KEY_CLOUD_EXPIRES = "cloud_token_expires";
+    /** 本机设备标识，服务端按它区分多设备，退出登录不清 */
+    private static final String KEY_DEVICE_ID = "cloud_device_id";
 
     // ---- 每日提醒（Notification + AlarmManager）----
     /** 提醒总开关 */
@@ -115,9 +122,16 @@ public class Prefs {
         return Result.OK;
     }
 
+    /**
+     * 是否已登录：本机有账号，或持有一个未过期的云端令牌。
+     * 云端令牌 30 天有效，没网时也能进自己的账本。
+     */
     public boolean isLoggedIn() {
         String user = getUsername();
-        return !user.isEmpty() && hasAccount(user);
+        if (user.isEmpty()) {
+            return false;
+        }
+        return hasAccount(user) || hasValidCloudToken();
     }
 
     /** 当前登录用户名，未登录返回空串 */
@@ -125,9 +139,62 @@ public class Prefs {
         return sp.getString(KEY_CURRENT_USER, "");
     }
 
-    /** 退出登录：只清登录态，账号与账单都保留 */
+    /** 退出登录：清登录态与云端令牌，账号与账单都保留 */
     public void logout() {
-        sp.edit().remove(KEY_CURRENT_USER).apply();
+        sp.edit()
+                .remove(KEY_CURRENT_USER)
+                .remove(KEY_CLOUD_TOKEN)
+                .remove(KEY_CLOUD_UID)
+                .remove(KEY_CLOUD_EXPIRES)
+                // since 是按账号算的增量游标，换账号后必须清掉，
+                // 否则新账号第一次同步只会拉到「旧账号游标之后」的数据
+                .remove(KEY_LAST_SYNC)
+                .remove(KEY_LAST_SYNC_AT)
+                .remove(KEY_LAST_SYNC_ERROR)
+                .apply();
+    }
+
+    // ---------------- 云端账号 ----------------
+
+    /**
+     * 设备标识：装完 App 第一次用到时生成一个 UUID，之后一直不变。
+     *
+     * <p>服务端靠它区分「同一台手机重新登录」和「换了一台手机」：
+     * 同设备重复登录只换掉自己那条令牌，不同设备各留各的，
+     * 这样两台设备登录同一个账号不会互相顶下线。
+     * 退出登录不清它，否则同一台手机退出再登会被当成新设备。
+     */
+    public String getDeviceId() {
+        String id = sp.getString(KEY_DEVICE_ID, "");
+        if (id == null || id.isEmpty()) {
+            id = UUID.randomUUID().toString().replace("-", "");
+            sp.edit().putString(KEY_DEVICE_ID, id).apply();
+        }
+        return id;
+    }
+
+    /** 云端登录/注册成功后落地：令牌 + 当前用户。令牌只存本机，不上传、不打日志 */
+    public void saveCloudSession(long userId, String username, String token, long expiresAt) {
+        sp.edit()
+                .putString(KEY_CURRENT_USER, username.trim())
+                .putString(KEY_CLOUD_TOKEN, token)
+                .putLong(KEY_CLOUD_UID, userId)
+                .putLong(KEY_CLOUD_EXPIRES, expiresAt)
+                .apply();
+    }
+
+    public String getCloudToken() {
+        return sp.getString(KEY_CLOUD_TOKEN, "");
+    }
+
+    public long getCloudUserId() {
+        return sp.getLong(KEY_CLOUD_UID, 0L);
+    }
+
+    /** 令牌存在且未过期；过期后需要联网重新登录换新令牌 */
+    public boolean hasValidCloudToken() {
+        return !getCloudToken().isEmpty()
+                && sp.getLong(KEY_CLOUD_EXPIRES, 0L) > System.currentTimeMillis();
     }
 
     // ---------------- 预算 ----------------
@@ -279,5 +346,59 @@ public class Prefs {
 
     public void setMonthlyJobEnabled(boolean enabled) {
         sp.edit().putBoolean(KEY_MONTHLY_JOB, enabled).apply();
+    }
+
+    // ---------------- 通知监听 ----------------
+
+    private static final String KEY_NOTIFY_CONNECTED = "notify_listener_connected";
+
+    /**
+     * 通知监听服务是否真的连上过。
+     * <p>
+     * 「通知使用权」有没有开，最权威的是系统设置里的那个列表；但部分 ROM 上
+     * 读出来是空的（授权了却显示未开启）。这时候以服务自己的连接状态为准——
+     * 系统只会在用户授权后才绑定 {@code PayNotificationService}，
+     * 能连上就说明授权确实生效了。
+     */
+    public void setNotifyListenerConnected(boolean connected) {
+        sp.edit().putBoolean(KEY_NOTIFY_CONNECTED, connected).apply();
+    }
+
+    public boolean isNotifyListenerConnected() {
+        return sp.getBoolean(KEY_NOTIFY_CONNECTED, false);
+    }
+
+    // ---------------- 云同步 ----------------
+
+    /** 上次同步拿到的 serverTime，下次作为 since 回传；换账号时必须清掉 */
+    private static final String KEY_LAST_SYNC = "cloud_last_sync";
+    /** 上次同步完成的本地时间（毫秒），只用于界面显示与节流 */
+    private static final String KEY_LAST_SYNC_AT = "cloud_last_sync_at";
+    /** 上次同步失败原因，成功后清空 */
+    private static final String KEY_LAST_SYNC_ERROR = "cloud_last_sync_error";
+
+    public long getLastSync() {
+        return sp.getLong(KEY_LAST_SYNC, 0L);
+    }
+
+    public void setLastSync(long serverTime) {
+        sp.edit().putLong(KEY_LAST_SYNC, serverTime).apply();
+    }
+
+    public long getLastSyncAt() {
+        return sp.getLong(KEY_LAST_SYNC_AT, 0L);
+    }
+
+    public void setLastSyncAt(long millis) {
+        sp.edit().putLong(KEY_LAST_SYNC_AT, millis).apply();
+    }
+
+    public String getLastSyncError() {
+        String s = sp.getString(KEY_LAST_SYNC_ERROR, "");
+        return s == null ? "" : s;
+    }
+
+    public void setLastSyncError(String message) {
+        sp.edit().putString(KEY_LAST_SYNC_ERROR, message == null ? "" : message).apply();
     }
 }

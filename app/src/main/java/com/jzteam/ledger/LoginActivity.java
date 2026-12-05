@@ -9,6 +9,8 @@ import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
 
+import com.jzteam.ledger.net.AuthClient;
+import com.jzteam.ledger.util.PasswordPolicy;
 import com.jzteam.ledger.util.Prefs;
 import com.google.android.material.textfield.TextInputEditText;
 import com.google.android.material.textfield.TextInputLayout;
@@ -16,16 +18,20 @@ import com.google.android.material.textfield.TextInputLayout;
 /**
  * 登录 / 注册页。
  *
- * 账号保存在本机 SharedPreferences：注册时生成随机盐并只存密码哈希，
- * 登录时用同样算法比对。明文密码既不落盘也不写日志。
+ * <p>账号走云端：注册和登录都请求自建服务端（{@link AuthClient}），
+ * 成功后把服务端签发的令牌存本机；明文密码既不落盘也不写日志。
+ * 令牌 30 天有效，期间没网也能进自己的账本。
+ *
+ * <p>没网时的老用户：如果本机还留着以前注册的本地账号，密码对得上就放行（离线登录），
+ * 避免课堂演示没网络时被挡在门外。
  *
  * 报错按设计规范 §5「登录」就地显示在对应字段下方（TextInputLayout.setError），
  * 不再只弹 Toast —— Toast 一闪而过，用户看不到是哪个字段出的问题。
  */
 public class LoginActivity extends AppCompatActivity {
 
-    /** 密码长度下限：4 位太弱（纯数字只有一万种组合），提到 6 位 */
-    private static final int MIN_PASSWORD_LENGTH = 6;
+    /** 与服务端一致：用户名 2~20 个字符 */
+    private static final int USERNAME_MAX_LENGTH = 20;
 
     private TextInputLayout tilUsername;
     private TextInputLayout tilPassword;
@@ -33,11 +39,15 @@ public class LoginActivity extends AppCompatActivity {
     private TextInputEditText etPassword;
 
     private Prefs prefs;
+    private AuthClient authClient;
+    /** 请求进行中，防止连点重复提交 */
+    private boolean busy = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         prefs = new Prefs(this);
+        authClient = new AuthClient(AuthClient.DEFAULT_BASE_URL);
         if (prefs.isLoggedIn()) {
             goHome();
             return;
@@ -65,7 +75,7 @@ public class LoginActivity extends AppCompatActivity {
     }
 
     /** 用户名、密码的基础校验，通过返回 true；不通过时把原因挂到对应字段下方 */
-    private boolean checkInputs(String name, String pwd) {
+    private boolean checkInputs(String name, String pwd, boolean register) {
         clearErrors();
         boolean ok = true;
         if (TextUtils.isEmpty(name)) {
@@ -74,15 +84,21 @@ public class LoginActivity extends AppCompatActivity {
         } else if (name.length() < 2) {
             tilUsername.setError(getString(R.string.login_error_username_short));
             ok = false;
+        } else if (name.length() > USERNAME_MAX_LENGTH) {
+            tilUsername.setError(getString(R.string.login_error_username_long));
+            ok = false;
         }
         if (TextUtils.isEmpty(pwd)) {
             tilPassword.setError(getString(R.string.login_error_password_empty));
             ok = false;
-        } else if (pwd.length() < MIN_PASSWORD_LENGTH) {
-            // 密码至少 6 位：原来只要 4 位，4 位纯数字只有一万种组合，
-            // 就算哈希换成 PBKDF2 也挡不住穷举——强度下限得一起提上来
-            tilPassword.setError(getString(R.string.login_error_password));
-            ok = false;
+        } else if (register) {
+            // 注册按服务端同一套强度规则先拦一遍，少跑一次注定失败的网络请求
+            java.util.List<String> problems = PasswordPolicy.check(pwd, name);
+            if (!problems.isEmpty()) {
+                tilPassword.setError(getString(R.string.login_pass_weak,
+                        TextUtils.join("；", problems)));
+                ok = false;
+            }
         }
         if (!ok) {
             // 焦点落到第一个出错的字段，省得用户自己找
@@ -96,45 +112,84 @@ public class LoginActivity extends AppCompatActivity {
     }
 
     private void doLogin() {
-        String name = inputName();
-        String pwd = inputPwd();
-        if (!checkInputs(name, pwd)) {
+        final String name = inputName();
+        final String pwd = inputPwd();
+        if (busy || !checkInputs(name, pwd, false)) {
             return;
         }
-        Prefs.Result result = prefs.login(name, pwd);
-        switch (result) {
-            case OK:
-                goHome();
-                break;
-            case NO_SUCH_USER:
-                // 账号不存在：问题在用户名字段
-                tilUsername.setError(getString(R.string.login_error_no_user));
-                etUsername.requestFocus();
-                break;
-            case WRONG_PASSWORD:
-                tilPassword.setError(getString(R.string.login_error_wrong_password));
-                etPassword.requestFocus();
-                break;
-            default:
-                break;
-        }
+        setBusy(true);
+        new Thread(() -> {
+            try {
+                AuthClient.AuthResult r = authClient.login(name, pwd, prefs.getDeviceId());
+                prefs.saveCloudSession(r.userId, r.username, r.token, r.expiresAt);
+                runOnUiThread(() -> {
+                    setBusy(false);
+                    goHome();
+                });
+            } catch (AuthClient.AuthException e) {
+                // 没网时退回本机账号：课堂演示、地铁里也能进自己的账本
+                final boolean offlineOk = e.isNetworkError()
+                        && prefs.login(name, pwd) == Prefs.Result.OK;
+                runOnUiThread(() -> {
+                    setBusy(false);
+                    if (offlineOk) {
+                        Toast.makeText(LoginActivity.this,
+                                R.string.login_offline_success, Toast.LENGTH_LONG).show();
+                        goHome();
+                    } else if (e.isNetworkError()) {
+                        tilPassword.setError(getString(R.string.login_error_network));
+                        etPassword.requestFocus();
+                    } else {
+                        // 服务端不区分「没注册」和「密码错」，统一挂到密码字段，避免枚举账号
+                        tilPassword.setError(e.getMessage());
+                        etPassword.requestFocus();
+                    }
+                });
+            }
+        }, "cloud-login").start();
     }
 
     private void doRegister() {
-        String name = inputName();
-        String pwd = inputPwd();
-        if (!checkInputs(name, pwd)) {
+        final String name = inputName();
+        final String pwd = inputPwd();
+        if (busy || !checkInputs(name, pwd, true)) {
             return;
         }
-        Prefs.Result result = prefs.register(name, pwd);
-        if (result == Prefs.Result.USER_EXISTS) {
-            tilUsername.setError(getString(R.string.login_error_user_exists));
-            etUsername.requestFocus();
-            return;
-        }
-        // 成功是唯一还值得用 Toast 的场景：它不是错误，且下一步就是跳走
-        Toast.makeText(this, R.string.login_toast_registered, Toast.LENGTH_SHORT).show();
-        goHome();
+        setBusy(true);
+        new Thread(() -> {
+            try {
+                AuthClient.AuthResult r = authClient.register(name, pwd, prefs.getDeviceId());
+                prefs.saveCloudSession(r.userId, r.username, r.token, r.expiresAt);
+                runOnUiThread(() -> {
+                    setBusy(false);
+                    Toast.makeText(LoginActivity.this,
+                            R.string.login_toast_registered, Toast.LENGTH_SHORT).show();
+                    goHome();
+                });
+            } catch (AuthClient.AuthException e) {
+                runOnUiThread(() -> {
+                    setBusy(false);
+                    if (e.status == 409) {
+                        // 用户名被占用：问题在用户名
+                        tilUsername.setError(e.getMessage());
+                        etUsername.requestFocus();
+                    } else if (e.isNetworkError()) {
+                        tilPassword.setError(getString(R.string.login_error_network));
+                        etPassword.requestFocus();
+                    } else {
+                        tilPassword.setError(e.getMessage());
+                        etPassword.requestFocus();
+                    }
+                });
+            }
+        }, "cloud-register").start();
+    }
+
+    /** 请求期间锁住两个按钮，避免连点发出多次请求 */
+    private void setBusy(boolean value) {
+        busy = value;
+        findViewById(R.id.btn_login).setEnabled(!value);
+        findViewById(R.id.btn_register).setEnabled(!value);
     }
 
     private void clearErrors() {

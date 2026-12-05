@@ -9,7 +9,7 @@
     <string name="login_action">登录</string>
     <!-- 设计规范 §5「登录」：次按钮文案 -->
     <string name="login_action_register">注册新账号</string>
-    <string name="login_hint_new">账号与账单只保存在本机，密码以随机盐 + SHA-256 存哈希，不上传、不存明文</string>
+    <string name="login_hint_new">账号存在云端（只上传用户名与密码哈希），账单、预算、分类只保存在本机</string>
     <string name="login_error_username_empty">请输入用户名</string>
     <string name="login_error_password_empty">请输入密码</string>
     <string name="login_error_password">密码至少 6 位</string>
@@ -18,6 +18,10 @@
     <string name="login_error_wrong_password">密码错误，请重新输入</string>
     <string name="login_error_user_exists">该用户名已被注册，请直接登录</string>
     <string name="login_toast_registered">注册成功，已自动登录</string>
+    <string name="login_error_username_long">用户名最多 20 个字符</string>
+    <string name="login_error_network">连不上服务器，请检查网络后再试</string>
+    <string name="login_offline_success">离线登录成功：网络恢复后需要联网校验一次</string>
+    <string name="login_pass_weak">密码强度不够：%1$s</string>
 
     <!-- 首页 -->
     <string name="tab_expense">支出</string>
@@ -50,7 +54,7 @@
     <string name="budget_confirm">确定</string>
     <string name="budget_cleared_toast">已清除本月预算</string>
     <string name="budget_saved_toast">本月预算已保存</string>
-    <string name="account_subtitle">本机离线账号 · 账单数据仅存本地</string>
+    <string name="account_subtitle">云端账号 · 账单自动同步</string>
     <string name="account_budget_entry">本月预算设置</string>
     <string name="account_logout">退出当前登录</string>
     <string name="account_logout_confirm">退出后将返回登录页，本地账单数据不会丢失。</string>
@@ -137,6 +141,19 @@
     <string name="profile_notify_on">已开启</string>
     <string name="profile_notify_off">未开启</string>
 
+    <!-- 云同步：账单在后台自动上传，这里只显示状态并留一个手动入口 -->
+    <string name="profile_cloud_sync">云同步</string>
+    <string name="cloud_state_never">尚未同步</string>
+    <string name="cloud_state_syncing">同步中…</string>
+    <string name="cloud_state_done">%1$s 已同步</string>
+    <string name="cloud_state_failed">同步失败</string>
+    <string name="cloud_state_off">未登录</string>
+    <string name="cloud_sync_done">同步完成：上传 %1$d 条，下载 %2$d 条</string>
+    <string name="cloud_sync_up_to_date">已是最新，上传 %1$d 条</string>
+    <string name="cloud_sync_failed">同步失败：%1$s</string>
+    <string name="cloud_sync_need_login">登录已过期，请重新登录</string>
+    <string name="cloud_sync_running">正在同步…</string>
+
     <!-- 每日提醒 / 导出分享 -->
     <string name="profile_reminder">每日提醒</string>
     <string name="reminder_on">已开启 · %1$s</string>
@@ -170,9 +187,11 @@
     <string name="notify_dialog_disable">去关闭</string>
     <string name="notify_dialog_ok">知道了</string>
     <string name="notify_dialog_cancel">以后再说</string>
+    <string name="notify_dialog_status">当前状态：%1$s</string>
+    <string name="notify_dialog_path">要开的是「通知使用权」，不是「允许通知」——这是两个不同的权限。\n路径一般是：系统设置 → 应用 → 特殊权限（或「更多安全设置」）→ 通知使用权 → 选中「小账本」。\n部分品牌在「设置 → 通知与控制中心 → 通知使用权」。\n勾选后回到 App 会自动更新；若仍显示未开启，重启一次 App 即可。</string>
     <string name="profile_privacy">隐私政策</string>
     <string name="privacy_title">隐私政策</string>
-    <string name="privacy_body">小账本（课程作业）隐私说明\n\n一、保存什么\n账单、分类、预算、账号密码哈希与外观设置，全部存在本机 SQLite 和本地偏好里。\n\n二、网络用途\n本应用只在「记一笔」页选择外币时联网，请求公开汇率接口（open.er-api.com）获取汇率并缓存在本机。除此之外不联网：没有云端账号，账单、分类、预算、账号信息**从不**发送到任何服务器。\n· 汇率缓存 7 天过期，过期后需重新联网刷新才能按外币记账。\n\n三、系统备份\n应用开启了系统自动备份（allowBackup）。换机迁移或厂商云备份时，**账单数据库会一并被备份**；账号密码哈希与盐已配置为排除，不随备份上传。若不希望账单被备份，可在系统「设置 → 应用 → 小账本 → 备份」里关闭本应用的备份。\n\n四、通知监听（自动记账提醒）\n· 用途：仅在微信、支付宝推送支付成功通知时，读取通知标题与正文里的金额，生成一条「记一笔」提醒。\n· 范围：只处理微信（com.tencent.mm）与支付宝（com.eg.android.AlipayGphone）的通知，其它应用一律忽略。\n· 存储：解析结果只用于生成提醒，不写入磁盘、不导出、不上传；你确认后才成为一条账单。\n· 控制：可在「我的 → 自动记账提醒」或系统「通知使用权」里随时关闭，关闭后服务不接收任何通知。\n\n五、导入与导出\n文件由你主动选择路径，应用只读写你选中的那一个文件；导入按交易单号去重。\n\n六、权限清单\n· 网络（INTERNET）：仅用于拉取汇率\n· 网络状态（ACCESS_NETWORK_STATE）：仅用于判断当前是否联网，离线时直接跳过汇率请求（不弹授权框，不读取任何网络信息）\n· 开机自启（RECEIVE_BOOT_COMPLETED）：恢复每日提醒闹钟\n· 精确闹钟（SCHEDULE_EXACT_ALARM）：让每日提醒准点响\n· 通知（POST_NOTIFICATIONS）：发送提醒\n· 前台服务（FOREGROUND_SERVICE）：后台统计时显示进度\n· 通知使用权（可选）：自动记账提醒\n· 未申请定位、通讯录、短信、存储权限\n\n七、联系方式\n课程项目，如有疑问请通过课程渠道联系作者。</string>
+    <string name="privacy_body">小账本（课程作业）隐私说明\n\n一、保存什么\n账单、分类、预算与外观设置都存在本机 SQLite 和本地偏好里，同时账单会自动备份到自建服务器（见第二条）；账号（用户名 + 密码哈希）也存在自建服务器，用于换设备登录。\n\n二、网络用途\n联网只有三处：① 注册 / 登录时把用户名与密码哈希发到自建服务器（ledger.leoplod.fun，全程 HTTPS）；② 账单自动同步：新增、修改、删除账单后，账单内容（金额、分类、日期、备注）会通过 HTTPS 上传到自建服务器，用于换设备时拉回；③ 「记一笔」页选择外币时请求公开汇率接口（open.er-api.com），汇率缓存在本机。服务器按账号隔离数据，只保存你自己的账单，不用于任何其它用途。\n· 汇率缓存 7 天过期，过期后需重新联网刷新才能按外币记账。\n\n三、系统备份\n应用开启了系统自动备份（allowBackup）。换机迁移或厂商云备份时，**账单数据库会一并被备份**；登录令牌已配置为排除，不随备份上传。若不希望账单被备份，可在系统「设置 → 应用 → 小账本 → 备份」里关闭本应用的备份。\n\n四、通知监听（自动记账提醒）\n· 用途：仅在微信、支付宝推送支付成功通知时，读取通知标题与正文里的金额，生成一条「记一笔」提醒。\n· 范围：只处理微信（com.tencent.mm）与支付宝（com.eg.android.AlipayGphone）的通知，其它应用一律忽略。\n· 存储：解析结果只用于生成提醒，不写入磁盘、不导出、不上传；你确认后才成为一条账单。\n· 控制：可在「我的 → 自动记账提醒」或系统「通知使用权」里随时关闭，关闭后服务不接收任何通知。\n\n五、导入与导出\n文件由你主动选择路径，应用只读写你选中的那一个文件；导入按交易单号去重。\n\n六、权限清单\n· 网络（INTERNET）：注册 / 登录、账单同步、拉取汇率\n· 网络状态（ACCESS_NETWORK_STATE）：仅用于判断当前是否联网，离线时直接跳过汇率请求（不弹授权框，不读取任何网络信息）\n· 开机自启（RECEIVE_BOOT_COMPLETED）：恢复每日提醒闹钟\n· 精确闹钟（SCHEDULE_EXACT_ALARM）：让每日提醒准点响\n· 通知（POST_NOTIFICATIONS）：发送提醒\n· 前台服务（FOREGROUND_SERVICE）：后台统计时显示进度\n· 通知使用权（可选）：自动记账提醒\n· 未申请定位、通讯录、短信、存储权限\n\n七、联系方式\n课程项目，如有疑问请通过课程渠道联系作者。</string>
     <string name="import_title">导入账单</string>
     <string name="import_none">没识别到可导入的账单，请确认是支付宝或微信导出的 CSV</string>
     <string name="import_all_dup">这 %1$d 笔都已导入过，没有新增</string>

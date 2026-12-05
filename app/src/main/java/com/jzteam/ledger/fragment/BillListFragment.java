@@ -171,6 +171,7 @@ public class BillListFragment extends Fragment {
                         if (getActivity() instanceof MainActivity) {
                             ((MainActivity) getActivity()).refreshSummary();
                         }
+                        com.jzteam.ledger.sync.SyncManager.get(requireContext()).requestSync();
                     })
                     .show();
             return true;

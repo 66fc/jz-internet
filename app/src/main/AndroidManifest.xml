@@ -73,6 +73,12 @@
             android:exported="true"
             android:permission="android.permission.BIND_JOB_SERVICE" />
 
+        <!-- 云同步的周期任务执行体：同样必须是 BIND_JOB_SERVICE 的 JobService -->
+        <service
+            android:name=".service.SyncJobService"
+            android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
         <!-- 每日提醒：AlarmManager 的 PendingIntent 显式指向它 -->
         <receiver
             android:name=".reminder.ReminderReceiver"

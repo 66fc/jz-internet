@@ -50,6 +50,12 @@ public class BootReceiver extends BroadcastReceiver {
             StatsJobScheduler.scheduleMonthly(app);
         }
 
+        // 3）恢复云同步的周期任务：同样 setPersisted(true) 但各 ROM 表现不一，
+        //    登录着才排（没登录同步只会立刻失败，白唤醒）。
+        if (prefs.isLoggedIn()) {
+            com.jzteam.ledger.service.SyncJobScheduler.schedule(app);
+        }
+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             // 渠道要在任何通知之前建好，开机时补建一次，保证系统重启后渠道没被清
             com.jzteam.ledger.util.Notifications.ensureChannels(app);

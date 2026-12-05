@@ -1,11 +1,13 @@
 package com.jzteam.ledger;
 
 import android.app.AlertDialog;
+import android.content.ComponentName;
 import android.content.Intent;
 import android.content.res.ColorStateList;
 import android.content.res.Configuration;
 import android.net.Uri;
 import android.provider.Settings;
+import android.service.notification.NotificationListenerService;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.Gravity;
@@ -40,6 +42,8 @@ import com.jzteam.ledger.fragment.BillListFragment;
 import com.jzteam.ledger.fragment.StatsFragment;
 import com.jzteam.ledger.reminder.ReminderScheduler;
 import com.jzteam.ledger.service.StatsJobScheduler;
+import com.jzteam.ledger.service.SyncJobScheduler;
+import com.jzteam.ledger.sync.SyncManager;
 import com.jzteam.ledger.util.BillImporter;
 import com.jzteam.ledger.util.Category;
 import com.jzteam.ledger.util.DateFormat;
@@ -105,11 +109,28 @@ public class MainActivity extends AppCompatActivity {
     private TextView tvProfileCategoryCount;
     private TextView tvProfileNotifyState;
     private TextView tvProfileReminderState;
+    private TextView tvProfileCloudState;
 
     private BillDao dao;
     private Prefs prefs;
     private String currentMonth;
     private int currentSection = R.id.nav_home;
+    /** 本次页面生命周期里是否已经尝试过让系统重绑通知监听，避免反复请求 */
+    private boolean listenerRebindTried;
+
+    /**
+     * 自动同步拉回新数据时刷新界面。
+     * 只在 onResume~onPause 之间注册，避免 SyncManager（单例）长期持有 Activity。
+     */
+    private final SyncManager.Callback syncObserver = result -> {
+        if (isFinishing() || isDestroyed()) {
+            return;
+        }
+        refreshAll();
+        if (profilePage != null && profilePage.getVisibility() == View.VISIBLE) {
+            bindProfile();
+        }
+    };
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -119,6 +140,11 @@ public class MainActivity extends AppCompatActivity {
         Category.refresh(this);
         // 开机/升级后闹钟会丢，进应用时按 Prefs 恢复一次（幂等）
         ReminderScheduler.applyFromPrefs(this);
+        // 云同步的周期任务（每 2 小时、有网时）：幂等，重复排期只会覆盖同一个 JobId
+        SyncJobScheduler.schedule(this);
+        // 已授权但服务没连上的设备（换 APK、部分 ROM 上很常见）：主动让系统重绑一次，
+        // 绑上会回调 onListenerConnected，把「已连接」标记写进 Prefs，界面才不会再显示未开启
+        requestListenerRebind();
         // 外观：用户手动设过就按设置，没设过跟随系统
         boolean night = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
                 == Configuration.UI_MODE_NIGHT_YES;
@@ -170,6 +196,7 @@ public class MainActivity extends AppCompatActivity {
         tvProfileCategoryCount = profilePage.findViewById(R.id.tv_profile_category_count);
         tvProfileNotifyState = profilePage.findViewById(R.id.tv_profile_notify_state);
         tvProfileReminderState = profilePage.findViewById(R.id.tv_profile_reminder_state);
+        tvProfileCloudState = profilePage.findViewById(R.id.tv_profile_cloud_state);
 
         viewPager.setAdapter(new HomePagerAdapter(this));
         new TabLayoutMediator(tabLayout, viewPager, (tab, position) ->
@@ -188,6 +215,8 @@ public class MainActivity extends AppCompatActivity {
                 .setOnClickListener(v -> showReminderSheet());
         profilePage.findViewById(R.id.row_profile_import)
                 .setOnClickListener(v -> importCsv());
+        profilePage.findViewById(R.id.row_profile_cloud_sync)
+                .setOnClickListener(v -> syncNowFromProfile());
         profilePage.findViewById(R.id.row_profile_notify)
                 .setOnClickListener(v -> showNotifyDialog());
         profilePage.findViewById(R.id.row_profile_privacy)
@@ -289,17 +318,88 @@ public class MainActivity extends AppCompatActivity {
                 ? getString(R.string.category_builtin_only)
                 : getString(R.string.category_custom_count, customCount));
 
-        tvProfileNotifyState.setText(isNotificationListenerEnabled()
+        boolean notifyOn = isNotificationListenerEnabled();
+        tvProfileNotifyState.setText(notifyOn
                 ? R.string.profile_notify_on : R.string.profile_notify_off);
+        if (!notifyOn && !listenerRebindTried) {
+            // 可能刚在系统设置里勾选完、服务还没重连：主动重绑一次，1.2 秒后再读状态。
+            // 只在本页面生命周期里试一次，避免每次刷新都请求系统。
+            listenerRebindTried = true;
+            requestListenerRebind();
+            profilePage.postDelayed(() -> {
+                if (!isFinishing() && !isDestroyed()) {
+                    bindProfile();
+                }
+            }, 1200);
+        }
         tvProfileReminderState.setText(prefs.isReminderEnabled()
                 ? getString(R.string.reminder_on, timeText(prefs.getReminderHour(), prefs.getReminderMinute()))
                 : getString(R.string.profile_notify_off));
+        tvProfileCloudState.setText(cloudStateText());
+    }
+
+    // ==================== 云同步 ====================
+
+    /** 「我的」页右上角那行小字：没登录 / 同步中 / 几点同步过 / 失败 */
+    private String cloudStateText() {
+        if (!prefs.hasValidCloudToken()) {
+            return getString(R.string.cloud_state_off);
+        }
+        String error = prefs.getLastSyncError();
+        long at = prefs.getLastSyncAt();
+        if (!error.isEmpty() && at == 0) {
+            return getString(R.string.cloud_state_failed);
+        }
+        if (at <= 0) {
+            return getString(R.string.cloud_state_never);
+        }
+        String time = new java.text.SimpleDateFormat("HH:mm", Locale.CHINA)
+                .format(new java.util.Date(at));
+        return !error.isEmpty()
+                ? getString(R.string.cloud_state_failed)
+                : getString(R.string.cloud_state_done, time);
+    }
+
+    /** 点「云同步」：立刻同步一次，结果用 Toast 告诉用户 */
+    private void syncNowFromProfile() {
+        if (!prefs.hasValidCloudToken()) {
+            Toast.makeText(this, R.string.cloud_sync_need_login, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        tvProfileCloudState.setText(R.string.cloud_state_syncing);
+        Toast.makeText(this, R.string.cloud_sync_running, Toast.LENGTH_SHORT).show();
+        SyncManager.get(this).syncNow(result -> {
+            if (isFinishing() || isDestroyed()) {
+                return;
+            }
+            if (result.ok) {
+                String msg = result.applied > 0
+                        ? getString(R.string.cloud_sync_done, result.pushed, result.applied)
+                        : getString(R.string.cloud_sync_up_to_date, result.pushed);
+                Toast.makeText(this, msg, Toast.LENGTH_SHORT).show();
+                refreshAll();
+            } else {
+                Toast.makeText(this, getString(R.string.cloud_sync_failed, result.message),
+                        Toast.LENGTH_LONG).show();
+            }
+            tvProfileCloudState.setText(cloudStateText());
+        });
     }
 
     private void confirmLogout() {
         showConfirmSheet(R.string.account_logout, R.string.account_logout_confirm,
                 R.string.account_logout_yes, true, () -> {
+                    // 令牌要在 prefs.logout() 清掉之前取出来
+                    final String token = prefs.getCloudToken();
                     prefs.logout();
+                    // 顺带把服务端这条令牌作废：只删本地的话，令牌还能用满 30 天。
+                    // 异步执行，失败也不拦退出流程。
+                    if (!token.isEmpty()) {
+                        new Thread(() ->
+                                new com.jzteam.ledger.net.AuthClient(
+                                        com.jzteam.ledger.net.AuthClient.DEFAULT_BASE_URL)
+                                        .logout(token)).start();
+                    }
                     // 退出登录必须把每日提醒与月度统计 Job 一起停掉：
                     // 闹钟只认 isReminderEnabled()，不认登录态——不取消的话，
                     // 之后每天仍会把「本月还剩 ¥xxx」推到锁屏通知栏，
@@ -309,6 +409,8 @@ public class MainActivity extends AppCompatActivity {
                     // 而 Job 早已被取消，状态对不上
                     prefs.setMonthlyJobEnabled(false);
                     StatsJobScheduler.cancel(this);
+                    // 云同步的周期任务也要停：没令牌时它每次都会立刻失败，白唤醒
+                    SyncJobScheduler.cancel(this);
                     Intent intent = new Intent(MainActivity.this, LoginActivity.class);
                     intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
                     startActivity(intent);
@@ -493,7 +595,9 @@ public class MainActivity extends AppCompatActivity {
         intent.setType("*/*");
         intent.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{
                 "text/csv", "text/comma-separated-values", "text/plain",
-                "application/csv", "application/vnd.ms-excel", "application/octet-stream"});
+                "application/csv", "application/vnd.ms-excel", "application/octet-stream",
+                // 微信新版账单是 xlsx，不列出来的话部分机型的选择器里是灰的
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
         startActivityForResult(intent, REQ_IMPORT_CSV);
     }
 
@@ -506,7 +610,7 @@ public class MainActivity extends AppCompatActivity {
     private void handleImport(Uri uri) {
         Toast.makeText(this, R.string.import_parsing, Toast.LENGTH_SHORT).show();
         IO.execute(() -> {
-            String text;
+            byte[] data;
             try (InputStream is = getContentResolver().openInputStream(uri);
                  ByteArrayOutputStream bos = new ByteArrayOutputStream()) {
                 if (is == null) {
@@ -528,7 +632,7 @@ public class MainActivity extends AppCompatActivity {
                         return;
                     }
                 }
-                text = BillImporter.decode(bos.toByteArray());
+                data = bos.toByteArray();
             } catch (Exception e) {
                 runOnUiThread(() -> {
                     if (!isFinishing() && !isDestroyed()) {
@@ -539,7 +643,11 @@ public class MainActivity extends AppCompatActivity {
             }
 
             Set<String> existing = dao.allExtIds();
-            BillImporter.Result result = BillImporter.parse(text, existing);
+            // 微信新版账单是 xlsx（zip 包），按文件头判断，不依赖后缀和 MIME——
+            // 用户从邮箱下载时文件名经常被改成 download、download(1) 这种
+            BillImporter.Result result = BillImporter.isXlsx(data)
+                    ? BillImporter.parseXlsx(data, existing)
+                    : BillImporter.parse(BillImporter.decode(data), existing);
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed()) {
                     return;
@@ -594,6 +702,8 @@ public class MainActivity extends AppCompatActivity {
                             Toast.LENGTH_SHORT).show();
                     refreshAll();
                     bindProfile();
+                    // 导入的几十上百条不该等用户手动同步
+                    SyncManager.get(this).requestSync();
                 });
             });
         });
@@ -678,15 +788,65 @@ public class MainActivity extends AppCompatActivity {
         dialog.show();
     }
 
+    /** 主动请求系统重新绑定监听服务；未授权时请求是无害的，系统不会绑 */
+    private void requestListenerRebind() {
+        try {
+            NotificationListenerService.requestRebind(new ComponentName(
+                    this, com.jzteam.ledger.service.PayNotificationService.class));
+        } catch (Exception ignored) {
+            // 个别 ROM 上这个调用会抛，忽略即可，不影响手动去设置里授权
+        }
+    }
+
+    /**
+     * 通知使用权是否生效。
+     * <p>
+     * 判定分两层，任一成立就算已开启：
+     * 1）系统设置里勾选了本应用（官方 API + 直接读 Settings.Secure，兼容部分 ROM
+     *    上 {@code getEnabledListenerPackages} 返回空的情况）；
+     * 2）监听服务真的连上过——系统只会在授权后才绑定它，连上就是铁证。
+     * 只看第 1 层就会出现「明明授权了却显示未开启」。
+     */
     private boolean isNotificationListenerEnabled() {
-        Set<String> packages = NotificationManagerCompat.from(this)
-                .getEnabledListenerPackages(this);
-        return packages.contains(getPackageName());
+        return isListenerEnabledInSettings() || prefs.isNotifyListenerConnected();
+    }
+
+    private boolean isListenerEnabledInSettings() {
+        try {
+            Set<String> packages = NotificationManagerCompat.from(this)
+                    .getEnabledListenerPackages(this);
+            if (packages != null && packages.contains(getPackageName())) {
+                return true;
+            }
+        } catch (Exception ignored) {
+            // 个别 ROM 上这个 API 本身会抛，继续走下面的兜底
+        }
+        try {
+            String flat = Settings.Secure.getString(getContentResolver(),
+                    "enabled_notification_listeners");
+            if (flat != null && !flat.isEmpty()) {
+                String me = com.jzteam.ledger.service.PayNotificationService.class.getName();
+                for (String item : flat.split(":")) {
+                    String trimmed = item.trim();
+                    // 标准写法是「包名/服务全名」；有的 ROM 只写包名
+                    if (trimmed.equals(getPackageName())
+                            || (trimmed.startsWith(getPackageName() + "/") && trimmed.contains(me))) {
+                        return true;
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return false;
     }
 
     private void showNotifyDialog() {
         boolean enabled = isNotificationListenerEnabled();
-        showInfoSheet(R.string.notify_dialog_title, getString(R.string.notify_dialog_desc),
+        String body = getString(R.string.notify_dialog_desc)
+                + "\n\n" + getString(R.string.notify_dialog_status,
+                        getString(enabled ? R.string.profile_notify_on : R.string.profile_notify_off))
+                + "\n\n" + getString(R.string.notify_dialog_path);
+        showInfoSheet(R.string.notify_dialog_title, body,
                 R.string.notify_dialog_cancel,
                 enabled ? R.string.notify_dialog_disable : R.string.notify_dialog_open,
                 this::openNotificationListenerSettings);
@@ -722,6 +882,8 @@ public class MainActivity extends AppCompatActivity {
                             Toast.LENGTH_SHORT).show();
                     refreshAll();
                     bindProfile();
+                    // 清空也要同步：deleteAll 记的是墓碑，推上去云端才会一起清掉
+                    SyncManager.get(this).requestSync();
                 });
     }
 
@@ -734,6 +896,16 @@ public class MainActivity extends AppCompatActivity {
         if (profilePage.getVisibility() == View.VISIBLE) {
             bindProfile();
         }
+        // 回到前台补一次云同步：5 分钟内不重复拉，失败不弹窗（状态显示在「我的」页）
+        SyncManager.get(this).syncIfStale();
+        // 自动同步是后台发生的，没有等待者；注册观察者，拉回数据后立刻刷新界面
+        SyncManager.get(this).addObserver(syncObserver);
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        SyncManager.get(this).removeObserver(syncObserver);
     }
 
     public String getCurrentMonth() {

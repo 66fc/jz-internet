@@ -1,0 +1,220 @@
+package com.jzteam.ledger.server.auth;
+
+import com.jzteam.ledger.server.dto.AuthRequest;
+import com.jzteam.ledger.server.dto.AuthResponse;
+import com.jzteam.ledger.server.dto.ChangePasswordRequest;
+import com.jzteam.ledger.server.entity.UserEntity;
+import com.jzteam.ledger.server.entity.UserTokenEntity;
+import com.jzteam.ledger.server.repo.UserRepository;
+import com.jzteam.ledger.server.repo.UserTokenRepository;
+import com.jzteam.ledger.server.web.ApiException;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.Optional;
+import java.util.UUID;
+
+@Service
+public class AuthService {
+
+    /** 令牌有效期 30 天，过期后重新登录换新令牌 */
+    private static final long TOKEN_TTL_MS = 30L * 24 * 3600 * 1000;
+
+    private final UserRepository users;
+    private final UserTokenRepository tokens;
+    private final PasswordEncoder encoder = new BCryptPasswordEncoder();
+
+    public AuthService(UserRepository users, UserTokenRepository tokens) {
+        this.users = users;
+        this.tokens = tokens;
+    }
+
+    @Transactional
+    public AuthResponse register(AuthRequest req) {
+        String username = normalize(req == null ? null : req.username);
+        String password = req == null ? null : req.password;
+        if (username.length() < 2 || username.length() > 20) {
+            throw new ApiException(400, "用户名需要 2~20 个字符");
+        }
+        // 密码强度由 PasswordPolicy 统一把关，注册和改密走同一套规则
+        PasswordPolicy.requireStrong(password, username);
+        if (users.findByUsername(username).isPresent()) {
+            throw new ApiException(409, "用户名已被占用");
+        }
+
+        UserEntity user = new UserEntity();
+        user.setUsername(username);
+        user.setPasswordHash(encoder.encode(password));
+        users.save(user);
+        return issueToken(user, req.deviceId);
+    }
+
+    @Transactional
+    public AuthResponse login(AuthRequest req) {
+        String username = normalize(req == null ? null : req.username);
+        String password = req == null ? "" : req.password;
+        UserEntity user = users.findByUsername(username)
+                .orElseThrow(() -> new ApiException(401, "用户名或密码不对"));
+        if (!encoder.matches(password, user.getPasswordHash())) {
+            throw new ApiException(401, "用户名或密码不对");
+        }
+        // 按设备发令牌：同设备换新，其他设备继续有效
+        return issueToken(user, req.deviceId);
+    }
+
+    /**
+     * 修改密码：必须同时满足「持有有效令牌」+「知道旧密码」。
+     *
+     * <p>只验令牌就够的话，令牌一旦泄露（设备丢失、日志泄露）攻击者就能直接改密码
+     * 把真主人锁在外面；只验旧密码的话，等于给了一个不需要登录态的爆破入口。
+     * 两样都要，缺一不可。
+     *
+     * <p>改密后清掉该账号所有设备上的令牌，只给发起请求的这台重新发一个。
+     * 这样「密码疑似泄露 → 改密」才能真正把其他设备踢下线。
+     *
+     * @return 新的登录信息（含新令牌），客户端需要替换本地保存的令牌
+     */
+    @Transactional
+    public AuthResponse changePassword(String authHeader, ChangePasswordRequest req) {
+        TokenInfo info = require(authHeader);
+        UserEntity user = info.user;
+        String oldPassword = req == null || req.oldPassword == null ? "" : req.oldPassword;
+        String newPassword = req == null ? null : req.newPassword;
+
+        if (!encoder.matches(oldPassword, user.getPasswordHash())) {
+            throw new ApiException(401, "旧密码不对");
+        }
+        if (newPassword != null && newPassword.equals(oldPassword)) {
+            throw new ApiException(400, "新密码不能和旧密码一样");
+        }
+        PasswordPolicy.requireStrong(newPassword, user.getUsername());
+
+        user.setPasswordHash(encoder.encode(newPassword));
+        // 老字段上的令牌一并作废，避免它还走兜底通道
+        user.setToken(null);
+        user.setTokenExpires(null);
+        users.save(user);
+
+        tokens.deleteAllOfUser(user.getId());
+        return issueToken(user, info.deviceId);
+    }
+
+    /** 退出登录：只删当前这台设备的令牌，其他设备不受影响 */
+    @Transactional
+    public void logout(String authHeader) {
+        String token = extractToken(authHeader);
+        if (token == null) {
+            return;
+        }
+        tokens.findByToken(token).ifPresent(tokens::delete);
+        // 迁移前签发的老令牌挂在 user 表上，也一并清掉
+        users.findByToken(token).ifPresent(user -> {
+            user.setToken(null);
+            user.setTokenExpires(null);
+            users.save(user);
+        });
+    }
+
+    /** 从 Authorization: Bearer xxx 解析出当前用户，失败一律 401 */
+    public UserEntity requireUser(String authHeader) {
+        return require(authHeader).user;
+    }
+
+    /**
+     * 解析令牌。先查新的 user_token 表；查不到再落到 app_user.token 上兜底，
+     * 让升级前已经登录过的设备不至于全被踢下线（这些老令牌到期后自然消失）。
+     */
+    private TokenInfo require(String authHeader) {
+        String token = extractToken(authHeader);
+        if (token == null) {
+            throw new ApiException(401, "缺少登录令牌");
+        }
+        long now = System.currentTimeMillis();
+
+        Optional<UserTokenEntity> hit = tokens.findByToken(token);
+        if (hit.isPresent()) {
+            UserTokenEntity t = hit.get();
+            if (t.getExpiresAt() < now) {
+                throw new ApiException(401, "登录令牌已过期，请重新登录");
+            }
+            UserEntity user = users.findById(t.getUserId())
+                    .orElseThrow(() -> new ApiException(401, "登录令牌无效，请重新登录"));
+            return new TokenInfo(user, t.getDeviceId());
+        }
+
+        UserEntity legacy = users.findByToken(token).orElse(null);
+        if (legacy == null) {
+            throw new ApiException(401, "登录令牌无效，请重新登录");
+        }
+        Long expires = legacy.getTokenExpires();
+        if (expires == null || expires < now) {
+            throw new ApiException(401, "登录令牌已过期，请重新登录");
+        }
+        return new TokenInfo(legacy, null);
+    }
+
+    /**
+     * 发一个新令牌。
+     *
+     * <p>设备标识相同的旧令牌先删掉（同一台手机重复登录不会堆一堆记录），
+     * 不同设备标识的保留 —— 这就是多设备同时在线的关键。
+     * 不带设备标识的旧客户端仍然按单槽位处理。
+     */
+    private AuthResponse issueToken(UserEntity user, String rawDeviceId) {
+        String deviceId = normalizeDevice(rawDeviceId);
+        long now = System.currentTimeMillis();
+
+        if (deviceId == null) {
+            tokens.deleteLegacyTokens(user.getId());
+        } else {
+            tokens.deleteSameDevice(user.getId(), deviceId);
+        }
+        tokens.deleteExpired(now);
+
+        UserTokenEntity t = new UserTokenEntity();
+        t.setUserId(user.getId());
+        t.setToken(UUID.randomUUID().toString().replace("-", ""));
+        t.setDeviceId(deviceId);
+        t.setCreatedAt(now);
+        t.setExpiresAt(now + TOKEN_TTL_MS);
+        tokens.save(t);
+
+        return new AuthResponse(user.getId(), user.getUsername(), t.getToken(), t.getExpiresAt());
+    }
+
+    private String extractToken(String authHeader) {
+        if (authHeader == null || !authHeader.startsWith("Bearer ")) {
+            return null;
+        }
+        String token = authHeader.substring("Bearer ".length()).trim();
+        return token.isEmpty() ? null : token;
+    }
+
+    private String normalizeDevice(String raw) {
+        if (raw == null) {
+            return null;
+        }
+        String v = raw.trim();
+        if (v.isEmpty()) {
+            return null;
+        }
+        return v.length() > 64 ? v.substring(0, 64) : v;
+    }
+
+    private String normalize(String username) {
+        return username == null ? "" : username.trim();
+    }
+
+    /** 令牌 + 它属于哪台设备，改密后要给同一台设备补发新令牌 */
+    private static final class TokenInfo {
+        final UserEntity user;
+        final String deviceId;
+
+        TokenInfo(UserEntity user, String deviceId) {
+            this.user = user;
+            this.deviceId = deviceId;
+        }
+    }
+}
