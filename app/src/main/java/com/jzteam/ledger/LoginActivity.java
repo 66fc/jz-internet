@@ -11,8 +11,10 @@ import com.jzteam.ledger.util.Prefs;
 import com.google.android.material.textfield.TextInputEditText;
 
 /**
- * 登录 / 注册页：账号信息只存 SharedPreferences，不联网。
- * 首次输入的用户名直接创建本地账号（作业演示够用）。
+ * 登录 / 注册页。
+ *
+ * 账号保存在本机 SharedPreferences：注册时生成随机盐并只存密码哈希，
+ * 登录时用同样算法比对。明文密码既不落盘也不写日志。
  */
 public class LoginActivity extends AppCompatActivity {
 
@@ -33,22 +35,73 @@ public class LoginActivity extends AppCompatActivity {
         etUsername = findViewById(R.id.et_username);
         etPassword = findViewById(R.id.et_password);
         findViewById(R.id.btn_login).setOnClickListener(v -> doLogin());
+        findViewById(R.id.btn_register).setOnClickListener(v -> doRegister());
+    }
+
+    private String inputName() {
+        return etUsername.getText() == null ? "" : etUsername.getText().toString().trim();
+    }
+
+    private String inputPwd() {
+        return etPassword.getText() == null ? "" : etPassword.getText().toString();
+    }
+
+    /** 用户名、密码的基础校验，通过返回 true */
+    private boolean checkInputs(String name, String pwd) {
+        if (TextUtils.isEmpty(name) || TextUtils.isEmpty(pwd)) {
+            toast(R.string.login_error_empty);
+            return false;
+        }
+        if (name.length() < 2) {
+            toast(R.string.login_error_username_short);
+            return false;
+        }
+        if (pwd.length() < 4) {
+            toast(R.string.login_error_password);
+            return false;
+        }
+        return true;
     }
 
     private void doLogin() {
-        String name = etUsername.getText() == null ? "" : etUsername.getText().toString().trim();
-        String pwd = etPassword.getText() == null ? "" : etPassword.getText().toString().trim();
+        String name = inputName();
+        String pwd = inputPwd();
+        if (!checkInputs(name, pwd)) {
+            return;
+        }
+        Prefs.Result result = prefs.login(name, pwd);
+        switch (result) {
+            case OK:
+                goHome();
+                break;
+            case NO_SUCH_USER:
+                toast(R.string.login_error_no_user);
+                break;
+            case WRONG_PASSWORD:
+                toast(R.string.login_error_wrong_password);
+                break;
+            default:
+                break;
+        }
+    }
 
-        if (TextUtils.isEmpty(name) || TextUtils.isEmpty(pwd)) {
-            Toast.makeText(this, R.string.login_error_empty, Toast.LENGTH_SHORT).show();
+    private void doRegister() {
+        String name = inputName();
+        String pwd = inputPwd();
+        if (!checkInputs(name, pwd)) {
             return;
         }
-        if (pwd.length() < 4) {
-            Toast.makeText(this, R.string.login_error_password, Toast.LENGTH_SHORT).show();
+        Prefs.Result result = prefs.register(name, pwd);
+        if (result == Prefs.Result.USER_EXISTS) {
+            toast(R.string.login_error_user_exists);
             return;
         }
-        prefs.saveLogin(name);
+        toast(R.string.login_toast_registered);
         goHome();
+    }
+
+    private void toast(int resId) {
+        Toast.makeText(this, resId, Toast.LENGTH_SHORT).show();
     }
 
     private void goHome() {

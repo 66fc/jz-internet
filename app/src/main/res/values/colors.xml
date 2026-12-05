@@ -3,6 +3,8 @@
     <!-- 品牌色（墨绿 + 琥珀） -->
     <color name="brand_primary">#1F6F5C</color>
     <color name="brand_primary_dark">#14503F</color>
+    <!-- 首页头部底色：浅色与主色一致，深色模式下换成深卡片色，避免大面积亮绿刺眼 -->
+    <color name="brand_header">#1F6F5C</color>
     <color name="brand_accent">#F2A93B</color>
     <color name="bg_page">#F7F7F4</color>
     <color name="card_white">#FFFFFF</color>
@@ -11,7 +13,8 @@
     <color name="expense_red">#D9534F</color>
     <color name="income_green">#2E9E6B</color>
     <color name="text_main">#1F2421</color>
-    <color name="text_sub">#8A8F8C</color>
+    <!-- 原 #8A8F8C 在 #F7F7F4 上对比度仅约 2.9:1，不达 4.5:1，按设计规范调深 -->
+    <color name="text_sub">#6B716D</color>
     <color name="divider">#E6E6E0</color>
 
     <!-- 分类色板（固定，不随机） -->

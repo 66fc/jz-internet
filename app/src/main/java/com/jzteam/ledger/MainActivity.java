@@ -13,6 +13,8 @@ import android.os.Bundle;
 import android.provider.Settings;
 import android.view.Menu;
 import android.view.MenuItem;
+import android.view.View;
+import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -40,6 +42,8 @@ import com.google.android.material.floatingactionbutton.FloatingActionButton;
 import com.google.android.material.tabs.TabLayout;
 import com.google.android.material.tabs.TabLayoutMediator;
 
+import java.util.Calendar;
+
 /**
  * 首页：顶部汇总 + Tab（支出 / 收入 / 统计）+ FAB 记一笔。
  * <p>
@@ -51,11 +55,18 @@ public class MainActivity extends AppCompatActivity {
 
     private static final int REQ_NOTIFICATION = 1001;
 
+    private TextView tvHello;
+    private TextView tvUser;
     private TextView tvTotalExpense;
     private TextView tvTotalIncome;
     private TextView tvBalance;
     private TextView tvMonth;
     private TextView tvMenu;
+
+    private View budgetBlock;
+    private TextView tvBudgetLeft;
+    private TextView tvBudgetTotal;
+    private ProgressBar pbBudget;
 
     private BillDao dao;
     private Prefs prefs;
@@ -95,12 +106,22 @@ public class MainActivity extends AppCompatActivity {
         // 每次进首页都按 Prefs 自愈一次闹钟：被 ROM 清后台、改过时区后也能回到正确状态
         ReminderScheduler.applyFromPrefs(this);
 
+        tvHello = findViewById(R.id.tv_hello);
+        tvUser = findViewById(R.id.tv_user);
         tvTotalExpense = findViewById(R.id.tv_total_expense);
         tvTotalIncome = findViewById(R.id.tv_total_income);
         tvBalance = findViewById(R.id.tv_balance);
         tvMonth = findViewById(R.id.tv_month);
         tvMenu = findViewById(R.id.tv_menu);
+
+        budgetBlock = findViewById(R.id.budget_block);
+        tvBudgetLeft = findViewById(R.id.tv_budget_left);
+        tvBudgetTotal = findViewById(R.id.tv_budget_total);
+        pbBudget = findViewById(R.id.pb_budget);
+
         tvMonth.setText(DateUtil.displayMonth(currentMonth));
+        tvHello.setText(greeting());
+        tvUser.setText(prefs.getUsername());
 
         tvMenu.setOnClickListener(v -> showHomeMenu());
 
@@ -165,6 +186,37 @@ public class MainActivity extends AppCompatActivity {
         tvTotalExpense.setText(MoneyUtil.format(expense));
         tvTotalIncome.setText(MoneyUtil.format(income));
         tvBalance.setText(MoneyUtil.format(income - expense));
+        bindBudget(expense);
+    }
+
+    /** 预算没设过就不占位，设过才显示进度；超支时进度满格但数字不为负 */
+    private void bindBudget(long expense) {
+        long budget = prefs.getBudget(currentMonth);
+        if (budget <= 0) {
+            budgetBlock.setVisibility(View.GONE);
+            return;
+        }
+        budgetBlock.setVisibility(View.VISIBLE);
+        long remain = budget - expense;
+        tvBudgetLeft.setText(getString(R.string.budget_left,
+                MoneyUtil.format(remain > 0 ? remain : 0L)));
+        tvBudgetTotal.setText(getString(R.string.budget_total, MoneyUtil.format(budget)));
+        int progress = (int) Math.min(1000L, expense * 1000L / budget);
+        pbBudget.setProgress(progress);
+    }
+
+    private String greeting() {
+        int hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
+        if (hour < 5) {
+            return getString(R.string.greeting_night);
+        } else if (hour < 11) {
+            return getString(R.string.greeting_morning);
+        } else if (hour < 14) {
+            return getString(R.string.greeting_noon);
+        } else if (hour < 18) {
+            return getString(R.string.greeting_afternoon);
+        }
+        return getString(R.string.greeting_evening);
     }
 
     // ======================= 右上角「⋮」菜单 =======================

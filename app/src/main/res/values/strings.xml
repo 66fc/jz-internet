@@ -6,10 +6,16 @@
     <string name="login_slogan">三秒记一笔，一眼看清这个月花在哪</string>
     <string name="login_username">用户名</string>
     <string name="login_password">密码</string>
-    <string name="login_action">登录 / 注册</string>
-    <string name="login_hint_new">首次使用的用户名会自动创建账号，数据只保存在本机</string>
+    <string name="login_action">登录</string>
+    <string name="login_action_register">注册新账号</string>
+    <string name="login_hint_new">账号与账单只保存在本机，密码以随机盐 + SHA-256 存哈希，不上传、不存明文</string>
     <string name="login_error_empty">用户名和密码都不能为空</string>
     <string name="login_error_password">密码至少 4 位</string>
+    <string name="login_error_username_short">用户名至少 2 个字符</string>
+    <string name="login_error_no_user">这个用户名还没注册，请先注册</string>
+    <string name="login_error_wrong_password">密码错误，请重新输入</string>
+    <string name="login_error_user_exists">该用户名已被注册，请直接登录</string>
+    <string name="login_toast_registered">注册成功，已自动登录</string>
 
     <!-- 首页 -->
     <string name="home_title">小账本</string>
@@ -17,11 +23,20 @@
     <string name="tab_income">收入</string>
     <string name="tab_stats">统计</string>
     <string name="label_expense">支出</string>
+    <string name="label_expense_month">本月支出</string>
+    <string name="budget_left">剩余 %1$s</string>
+    <string name="budget_total">预算 %1$s</string>
+    <string name="greeting_night">凌晨好</string>
+    <string name="greeting_morning">早上好</string>
+    <string name="greeting_noon">中午好</string>
+    <string name="greeting_afternoon">下午好</string>
+    <string name="greeting_evening">晚上好</string>
     <string name="label_income">收入</string>
     <string name="label_balance">结余</string>
     <string name="fab_add">记一笔</string>
-    <string name="empty_expense">还没有支出记录\n点右下角「记一笔」开始</string>
-    <string name="empty_income">还没有收入记录</string>
+    <string name="empty_expense">这个月还没有支出</string>
+    <string name="empty_income">这个月还没有收入</string>
+    <string name="empty_desc">点右下角的「+」，记下第一笔</string>
 
     <!-- 记一笔 -->
     <string name="add_title">记一笔</string>

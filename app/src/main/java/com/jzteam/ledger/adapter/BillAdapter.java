@@ -8,6 +8,8 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.BaseAdapter;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.TextView;
 
 import com.jzteam.ledger.R;
@@ -20,9 +22,14 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 账单列表适配器（ListView）：左边 emoji 圆底，右边金额按收支着色。
+ * 账单列表适配器（ListView）：左边分类色图标块，右边金额按收支着色。
+ * 分类底块用分类色的低透明度版本，图标本身用分类色，深浅色模式下都压得住。
  */
 public class BillAdapter extends BaseAdapter {
+
+    /** 分类底块的透明度：约 18%，太浅看不清、太深盖住图标 */
+    private static final int BACKGROUND_ALPHA = 0x2E000000;
+    private static final float ICON_CORNER_DP = 14f;
 
     private final List<Bill> data = new ArrayList<>();
 
@@ -60,7 +67,8 @@ public class BillAdapter extends BaseAdapter {
             convertView = LayoutInflater.from(parent.getContext())
                     .inflate(R.layout.item_bill, parent, false);
             holder = new ViewHolder();
-            holder.emoji = convertView.findViewById(R.id.tv_emoji);
+            holder.iconBox = convertView.findViewById(R.id.icon_box);
+            holder.icon = convertView.findViewById(R.id.iv_cat);
             holder.category = convertView.findViewById(R.id.tv_category);
             holder.note = convertView.findViewById(R.id.tv_note);
             holder.amount = convertView.findViewById(R.id.tv_amount);
@@ -73,11 +81,16 @@ public class BillAdapter extends BaseAdapter {
         Context ctx = parent.getContext();
         Bill bill = data.get(position);
 
-        holder.emoji.setText(Category.emojiOf(bill.type, bill.category));
-        GradientDrawable circle = new GradientDrawable();
-        circle.setShape(GradientDrawable.OVAL);
-        circle.setColor(Category.colorOf(bill.type, bill.category));
-        holder.emoji.setBackground(circle);
+        int color = Category.colorOf(bill.type, bill.category);
+        float density = ctx.getResources().getDisplayMetrics().density;
+        GradientDrawable box = new GradientDrawable();
+        box.setShape(GradientDrawable.RECTANGLE);
+        box.setCornerRadius(ICON_CORNER_DP * density);
+        box.setColor((color & 0x00FFFFFF) | BACKGROUND_ALPHA);
+        holder.iconBox.setBackground(box);
+
+        holder.icon.setImageResource(Category.iconOf(bill.type, bill.category));
+        holder.icon.setColorFilter(color);
 
         holder.category.setText(bill.category);
         if (bill.note == null || bill.note.isEmpty()) {
@@ -95,7 +108,8 @@ public class BillAdapter extends BaseAdapter {
     }
 
     private static class ViewHolder {
-        TextView emoji;
+        FrameLayout iconBox;
+        ImageView icon;
         TextView category;
         TextView note;
         TextView amount;
