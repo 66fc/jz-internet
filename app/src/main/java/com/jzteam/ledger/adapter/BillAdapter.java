@@ -1,5 +1,7 @@
 package com.jzteam.ledger.adapter;
 
+import androidx.core.content.ContextCompat;
+
 import android.content.Context;
 import android.graphics.drawable.GradientDrawable;
 import android.view.LayoutInflater;
@@ -86,7 +88,7 @@ public class BillAdapter extends BaseAdapter {
         }
 
         holder.amount.setText(MoneyUtil.formatWithSign(bill.amount, bill.type));
-        holder.amount.setTextColor(ctx.getColor(
+        holder.amount.setTextColor(ContextCompat.getColor(ctx, 
                 bill.isExpense() ? R.color.expense_red : R.color.income_green));
         holder.date.setText(DateUtil.displayDay(bill.date));
         return convertView;

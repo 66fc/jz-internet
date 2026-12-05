@@ -15,6 +15,7 @@ import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.core.content.ContextCompat;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.jzteam.ledger.db.Bill;
@@ -124,8 +125,8 @@ public class AddBillActivity extends AppCompatActivity {
         boolean expense = type == Bill.TYPE_EXPENSE;
         rbExpense.setBackgroundResource(expense ? R.drawable.bg_tab_selected : 0);
         rbIncome.setBackgroundResource(expense ? 0 : R.drawable.bg_tab_selected);
-        rbExpense.setTextColor(getColor(expense ? R.color.brand_primary : R.color.text_sub));
-        rbIncome.setTextColor(getColor(expense ? R.color.text_sub : R.color.brand_primary));
+        rbExpense.setTextColor(ContextCompat.getColor(this, expense ? R.color.brand_primary : R.color.text_sub));
+        rbIncome.setTextColor(ContextCompat.getColor(this, expense ? R.color.text_sub : R.color.brand_primary));
     }
 
     private void bindCategories(String selected) {

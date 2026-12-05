@@ -53,4 +53,62 @@
     <string name="delete_confirm_yes">删除</string>
     <string name="delete_confirm_no">取消</string>
     <string name="deleted">已删除</string>
+
+    <!-- 首页「⋮」菜单：后台任务入口 -->
+    <string name="menu_more">更多功能</string>
+    <string name="menu_more_symbol">⋮</string>
+    <string name="menu_run_stats">立即统计（后台 Service）</string>
+    <string name="menu_reminder_time">提醒时间 · %1$s</string>
+    <string name="menu_reminder_off">提醒时间 · 未开启</string>
+    <string name="menu_monthly_job_off">每月 1 号自动统计 · 未开启</string>
+    <string name="menu_monthly_job_on">每月 1 号自动统计 · 已开启</string>
+    <string name="cancel">取消</string>
+
+    <!-- 统计页：后台统计卡片 -->
+    <string name="stats_service_title">后台统计（Service 计算）</string>
+    <string name="stats_service_empty">还没有后台统计结果\n点右上角 ⋮ →「立即统计」跑一次</string>
+    <string name="stats_service_summary">%1$s 支出 %2$s · 收入 %3$s</string>
+    <string name="stats_service_rate">较上月支出 %1$s（上月 %2$s）</string>
+    <string name="stats_service_no_prev">上月（%1$s）没有支出，暂无环比</string>
+    <string name="stats_service_meta">计算时间 %1$s · key=%2$s\n%3$s</string>
+    <string name="stats_service_consistent">口径校验：与上面统计页数字一致</string>
+    <string name="stats_service_stale">口径校验：账单已变动，建议重新统计</string>
+
+    <!-- 通知渠道 -->
+    <string name="channel_reminder_name">记账提醒</string>
+    <string name="channel_reminder_desc">每天固定时间提醒记一笔，文案会带上本月预算剩余</string>
+    <string name="channel_stats_name">后台统计</string>
+    <string name="channel_stats_desc">后台统计账单时显示的进行中通知</string>
+
+    <!-- 提醒通知 -->
+    <string name="reminder_notify_title">今天还没记账</string>
+    <string name="reminder_notify_left">本月还剩 ¥%1$s，点一下记一笔</string>
+    <string name="reminder_notify_over">本月已超支 ¥%1$s，今天先别再花了？</string>
+    <string name="reminder_notify_no_budget">点一下记一笔，顺手设个本月预算更好管</string>
+    <string name="stats_running_title">正在统计本月账单</string>
+    <string name="stats_running_text">%1$s 的收支与环比正在后台计算…</string>
+
+    <!-- 后台任务的提示 -->
+    <string name="stats_started">已交给后台统计，完成后这里会刷新</string>
+    <string name="stats_done">统计完成：支出 %1$s，收入 %2$s</string>
+    <string name="reminder_set">已设置每天 %1$s 提醒，下次 %2$s</string>
+    <string name="reminder_set_repeat">已设置每天 %1$s 提醒，但没有精确闹钟权限，已降级为重复闹钟（可能延迟几分钟）</string>
+    <string name="reminder_off">已关闭每日提醒</string>
+    <string name="job_on">已排入 JobScheduler：下月 1 号 00:05 自动统计</string>
+    <string name="job_off">已取消每月自动统计</string>
+    <string name="job_failed">排期失败，请稍后重试</string>
+    <string name="notif_denied">通知权限未开启，提醒不会显示</string>
+
+    <!-- 提醒设置对话框 -->
+    <string name="reminder_dialog_title">每日记账提醒</string>
+    <string name="reminder_item_change">修改提醒时间（当前 %1$s）</string>
+    <string name="reminder_item_enable">开启每日提醒（默认 %1$s）</string>
+    <string name="reminder_item_disable">关闭每日提醒</string>
+    <string name="reminder_time_picker_title">每天几点提醒你记账</string>
+
+    <!-- 精确闹钟权限 -->
+    <string name="exact_alarm_title">没有精确闹钟权限</string>
+    <string name="exact_alarm_message">Android 12 起，要在指定的分钟准时提醒，需要「闹钟和提醒」权限。\n当前已降级为不精确的重复闹钟，可能延迟几分钟。可以到系统设置里打开该权限。</string>
+    <string name="exact_alarm_open">去开启</string>
+    <string name="exact_alarm_later">先用着</string>
 </resources>
