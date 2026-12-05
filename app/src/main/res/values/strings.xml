@@ -9,7 +9,7 @@
     <string name="login_action">登录</string>
     <!-- 设计规范 §5「登录」：次按钮文案 -->
     <string name="login_action_register">注册新账号</string>
-    <string name="login_hint_new">账号存在云端（只上传用户名与密码哈希），账单、预算、分类只保存在本机</string>
+    <string name="login_hint_new">账号与账单存在自建服务器，换设备登录自动拉回</string>
     <string name="login_error_username_empty">请输入用户名</string>
     <string name="login_error_password_empty">请输入密码</string>
     <string name="login_error_password">密码至少 6 位</string>
@@ -101,19 +101,19 @@
     <string name="nav_profile">我的</string>
     <string name="profile_title">我的</string>
     <string name="profile_about">关于小账本</string>
-    <string name="profile_version">v1.0</string>
+    <string name="profile_version">v1.1</string>
     <string name="profile_section_settings">设置</string>
     <string name="profile_section_other">其他</string>
     <string name="profile_export">导出账单 CSV</string>
     <string name="profile_export_hint">全部记录</string>
     <string name="profile_theme">深色模式</string>
-    <string name="profile_clear_data">清空本地账单</string>
-    <string name="profile_clear_confirm">将删除本机保存的全部账单，且无法恢复，确定继续？</string>
+    <string name="profile_clear_data">清空全部账单</string>
+    <string name="profile_clear_confirm">将删除全部账单（已同步到云端的也会一并删除），且无法恢复，确定继续？</string>
     <string name="profile_cleared">已清空本地账单</string>
     <string name="profile_export_done">已导出 %1$d 条记录</string>
     <string name="profile_export_fail">导出失败，请重试</string>
     <string name="profile_export_empty">还没有可导出的账单</string>
-    <string name="profile_about_message">小账本 v1.0\n课程作业 · 本地记账\n账单只保存在本机，不上传服务器</string>
+    <string name="profile_about_message">小账本 v1.1\n课程作业 · 云端记账\n\n· 账号与账单存在自建服务器，换设备登录自动拉回\n· 支持导入微信 / 支付宝账单（xlsx、csv），按交易单号去重\n· 微信、支付宝支付通知可一键记一笔\n· 除自建服务器（ledger.leoplod.fun）与公开汇率接口外，不向任何第三方发送数据</string>
 
     <!-- 分类管理 -->
     <string name="profile_category_manage">分类管理</string>
@@ -201,7 +201,24 @@
     <string name="import_count">%1$d 笔</string>
     <string name="import_skipped_line">重复 %1$d 笔 · 无法识别 %2$d 笔</string>
     <string name="import_clean_line">没有重复，也没有无法识别的记录</string>
-    <string name="import_sheet_hint">确认后写入本机。分类可在「我的 → 分类管理」里调整，重复导入不会产生重复账单。</string>
+    <string name="import_sheet_hint">分类可在「我的 → 分类管理」里调整；重复导入不会产生重复账单。</string>
+
+    <!-- 修改密码 -->
+    <string name="profile_change_password">修改密码</string>
+    <string name="pwd_old">当前密码</string>
+    <string name="pwd_new">新密码</string>
+    <string name="pwd_confirm">再输一次新密码</string>
+    <string name="pwd_note">改完密码，其它设备上的登录会失效，需要用新密码重新登录</string>
+    <string name="pwd_action_confirm">确认修改</string>
+    <string name="pwd_action_cancel">取消</string>
+    <string name="pwd_changing">正在修改…</string>
+    <string name="pwd_empty_old">请输入当前密码</string>
+    <string name="pwd_empty_new">请输入新密码</string>
+    <string name="pwd_mismatch">两次输入的新密码不一致</string>
+    <string name="pwd_same">新密码不能和当前密码一样</string>
+    <string name="pwd_changed_note">密码已修改，其它设备已退出登录</string>
+    <string name="pwd_fail">修改失败：%1$s</string>
+    <string name="pwd_need_login">登录已过期，请重新登录后再改密码</string>
 
     <!-- 日期选择 -->
     <string name="date_pick_title">选择日期</string>

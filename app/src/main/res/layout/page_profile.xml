@@ -308,6 +308,44 @@
             android:background="@color/divider" />
 
         <LinearLayout
+            android:id="@+id/row_profile_change_pwd"
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:background="?attr/selectableItemBackground"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <ImageView
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_row_lock"
+                app:tint="@color/text_sub" />
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="@dimen/space_3"
+                android:layout_weight="1"
+                android:text="@string/profile_change_password"
+                android:textColor="@color/text_main"
+                android:textSize="14sp" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:text="@string/chevron_right"
+                android:textColor="@color/text_sub"
+                android:textSize="16sp" />
+        </LinearLayout>
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="@color/divider" />
+
+        <LinearLayout
             android:id="@+id/row_profile_import"
             android:layout_width="match_parent"
             android:layout_height="56dp"
@@ -330,13 +368,6 @@
                 android:text="@string/profile_import"
                 android:textColor="@color/text_main"
                 android:textSize="14sp" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/profile_import_hint"
-                android:textColor="@color/text_sub"
-                android:textSize="12sp" />
 
             <TextView
                 android:layout_width="wrap_content"
@@ -375,13 +406,6 @@
                 android:text="@string/profile_export"
                 android:textColor="@color/text_main"
                 android:textSize="14sp" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/profile_export_hint"
-                android:textColor="@color/text_sub"
-                android:textSize="12sp" />
 
             <TextView
                 android:layout_width="wrap_content"

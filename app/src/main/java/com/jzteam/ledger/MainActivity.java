@@ -32,14 +32,17 @@ import androidx.viewpager2.widget.ViewPager2;
 
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
+import com.google.android.material.button.MaterialButton;
 import com.google.android.material.floatingactionbutton.FloatingActionButton;
 import com.google.android.material.tabs.TabLayout;
 import com.google.android.material.tabs.TabLayoutMediator;
 import com.google.android.material.switchmaterial.SwitchMaterial;
+import com.google.android.material.textfield.TextInputLayout;
 import com.jzteam.ledger.db.Bill;
 import com.jzteam.ledger.db.BillDao;
 import com.jzteam.ledger.fragment.BillListFragment;
 import com.jzteam.ledger.fragment.StatsFragment;
+import com.jzteam.ledger.net.AuthClient;
 import com.jzteam.ledger.reminder.ReminderScheduler;
 import com.jzteam.ledger.service.StatsJobScheduler;
 import com.jzteam.ledger.service.SyncJobScheduler;
@@ -50,6 +53,7 @@ import com.jzteam.ledger.util.DateFormat;
 import com.jzteam.ledger.util.DateUtil;
 import com.jzteam.ledger.util.DbExecutor;
 import com.jzteam.ledger.util.MoneyUtil;
+import com.jzteam.ledger.util.PasswordPolicy;
 import com.jzteam.ledger.util.Prefs;
 
 import java.io.ByteArrayOutputStream;
@@ -217,6 +221,8 @@ public class MainActivity extends AppCompatActivity {
                 .setOnClickListener(v -> importCsv());
         profilePage.findViewById(R.id.row_profile_cloud_sync)
                 .setOnClickListener(v -> syncNowFromProfile());
+        profilePage.findViewById(R.id.row_profile_change_pwd)
+                .setOnClickListener(v -> showChangePasswordSheet());
         profilePage.findViewById(R.id.row_profile_notify)
                 .setOnClickListener(v -> showNotifyDialog());
         profilePage.findViewById(R.id.row_profile_privacy)
@@ -336,6 +342,104 @@ public class MainActivity extends AppCompatActivity {
                 ? getString(R.string.reminder_on, timeText(prefs.getReminderHour(), prefs.getReminderMinute()))
                 : getString(R.string.profile_notify_off));
         tvProfileCloudState.setText(cloudStateText());
+    }
+
+    // ==================== 修改密码 ====================
+
+    /**
+     * 修改密码弹层。
+     *
+     * <p>服务端改密成功后会作废该账号所有设备的令牌，只补发一枚给当前设备。
+     * 所以这里必须把本地 token 换成返回的新值——否则下一次同步就是 401，
+     * 用户刚改完密码就看到「登录已过期」，会以为改坏了。
+     */
+    private void showChangePasswordSheet() {
+        if (!prefs.hasValidCloudToken()) {
+            Toast.makeText(this, R.string.pwd_need_login, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        BottomSheetDialog dialog = new BottomSheetDialog(this);
+        View view = getLayoutInflater().inflate(R.layout.sheet_change_password, null);
+        dialog.setContentView(view);
+        makeSheetTransparent(view);
+
+        TextInputLayout tilOld = view.findViewById(R.id.til_pwd_old);
+        TextInputLayout tilNew = view.findViewById(R.id.til_pwd_new);
+        TextInputLayout tilConfirm = view.findViewById(R.id.til_pwd_confirm);
+        EditText etOld = view.findViewById(R.id.et_pwd_old);
+        EditText etNew = view.findViewById(R.id.et_pwd_new);
+        EditText etConfirm = view.findViewById(R.id.et_pwd_confirm);
+        MaterialButton confirm = view.findViewById(R.id.btn_pwd_confirm);
+
+        view.findViewById(R.id.btn_pwd_cancel).setOnClickListener(v -> dialog.dismiss());
+
+        confirm.setOnClickListener(v -> {
+            tilOld.setError(null);
+            tilNew.setError(null);
+            tilConfirm.setError(null);
+
+            String oldPwd = etOld.getText().toString();
+            String newPwd = etNew.getText().toString();
+            String again = etConfirm.getText().toString();
+
+            if (oldPwd.isEmpty()) {
+                tilOld.setError(getString(R.string.pwd_empty_old));
+                return;
+            }
+            if (newPwd.isEmpty()) {
+                tilNew.setError(getString(R.string.pwd_empty_new));
+                return;
+            }
+            // 和服务端同一套规则，先在本地拦掉，省一次往返
+            List<String> problems = PasswordPolicy.check(newPwd, prefs.getUsername());
+            if (!problems.isEmpty()) {
+                tilNew.setError(problems.get(0));
+                return;
+            }
+            if (newPwd.equals(oldPwd)) {
+                tilNew.setError(getString(R.string.pwd_same));
+                return;
+            }
+            if (!newPwd.equals(again)) {
+                tilConfirm.setError(getString(R.string.pwd_mismatch));
+                return;
+            }
+
+            confirm.setEnabled(false);
+            confirm.setText(R.string.pwd_changing);
+            String token = prefs.getCloudToken();
+            IO.execute(() -> {
+                try {
+                    AuthClient.AuthResult r = new AuthClient(AuthClient.DEFAULT_BASE_URL)
+                            .changePassword(token, oldPwd, newPwd);
+                    prefs.saveCloudSession(r.userId, r.username, r.token, r.expiresAt);
+                    runOnUiThread(() -> {
+                        if (isFinishing() || isDestroyed()) {
+                            return;
+                        }
+                        dialog.dismiss();
+                        Toast.makeText(this, R.string.pwd_changed_note, Toast.LENGTH_LONG).show();
+                    });
+                } catch (AuthClient.AuthException e) {
+                    runOnUiThread(() -> {
+                        if (isFinishing() || isDestroyed()) {
+                            return;
+                        }
+                        confirm.setEnabled(true);
+                        confirm.setText(R.string.pwd_action_confirm);
+                        String msg = e.getMessage() == null ? "" : e.getMessage();
+                        if (e.status == 401) {
+                            // 旧密码不对，或令牌已过期，服务端的中文提示更具体
+                            tilOld.setError(msg.isEmpty() ? getString(R.string.pwd_need_login) : msg);
+                        } else {
+                            Toast.makeText(MainActivity.this,
+                                    getString(R.string.pwd_fail, msg), Toast.LENGTH_LONG).show();
+                        }
+                    });
+                }
+            });
+        });
+        dialog.show();
     }
 
     // ==================== 云同步 ====================

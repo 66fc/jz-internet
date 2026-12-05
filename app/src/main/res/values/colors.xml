@@ -31,4 +31,7 @@
 
     <!-- 模板遗留色，被 themes.xml 引用 -->
     <color name="white">#FFFFFFFF</color>
+
+    <!-- 启动图标底色：与 brand_primary 一致，前景是白色账本 -->
+    <color name="ic_launcher_background">#1F6F5C</color>
 </resources>
