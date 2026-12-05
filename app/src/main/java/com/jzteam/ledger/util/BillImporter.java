@@ -144,9 +144,25 @@ public final class BillImporter {
         return result;
     }
 
-    private static int findHeader(List<List<String>> rows, Result result) {
-        for (int i = 0; i < Math.min(rows.size(), 12); i++) {
-            String joined = String.join(",", rows.get(i));
+    /**
+     * 把一行单元格用逗号拼起来，供表头识别用。
+     * <p>
+     * 不用 {@code String.join}：那是 API 26 才有的方法，而本应用 minSdk 21，
+     * 在 Android 5/6/7 真机上会 {@code NoSuchMethodError}。
+     */
+    private static String joinRow(List<String> cells) {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < cells.size(); i++) {
+            if (i > 0) {
+                sb.append(',');
+            }
+            sb.append(cells.get(i));
+        }
+        return sb.toString();
+    }
+
+    private static int findHeader(List<List<String>> rows, Result result) {        for (int i = 0; i < Math.min(rows.size(), 12); i++) {
+            String joined = joinRow(rows.get(i));
             if (joined.contains("交易单号") || joined.contains("收/支")) {
                 result.source = "微信支付";
                 return i;

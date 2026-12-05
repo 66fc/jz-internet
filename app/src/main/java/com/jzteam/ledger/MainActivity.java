@@ -22,6 +22,7 @@ import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.app.AppCompatDelegate;
 import androidx.core.app.NotificationManagerCompat;
+import androidx.core.content.ContextCompat;
 import androidx.fragment.app.Fragment;
 import androidx.viewpager2.adapter.FragmentStateAdapter;
 import androidx.viewpager2.widget.ViewPager2;
@@ -52,8 +53,6 @@ import java.util.Calendar;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-
-import java.util.Calendar;
 
 /**
  * 首页（方案 B）：顶部汇总 + 快切月份胶囊 + 预算微卡弹窗 + 账号抽屉 + Tab（支出/收入/统计）。
@@ -556,7 +555,7 @@ public class MainActivity extends AppCompatActivity {
         com.google.android.material.button.MaterialButton ok = view.findViewById(R.id.btn_confirm_ok);
         ok.setText(okRes);
         if (!danger) {
-            ok.setBackgroundTintList(ColorStateList.valueOf(getColor(R.color.brand_primary)));
+            ok.setBackgroundTintList(ColorStateList.valueOf(ContextCompat.getColor(this, R.color.brand_primary)));
         }
         view.findViewById(R.id.btn_confirm_cancel).setOnClickListener(v -> dialog.dismiss());
         ok.setOnClickListener(v -> {
@@ -655,10 +654,10 @@ public class MainActivity extends AppCompatActivity {
         long budget = prefs.getBudget(currentMonth);
         if (budget <= 0) {
             tvBudgetLeft.setText(R.string.budget_set_prompt);
-            tvBudgetLeft.setTextColor(getColor(R.color.text_sub));
+            tvBudgetLeft.setTextColor(ContextCompat.getColor(this, R.color.text_sub));
             tvBudgetTotal.setText("✎");
             pbBudget.setProgress(0);
-            pbBudget.setProgressTintList(ColorStateList.valueOf(getColor(R.color.brand_primary)));
+            pbBudget.setProgressTintList(ColorStateList.valueOf(ContextCompat.getColor(this, R.color.brand_primary)));
             return;
         }
         long remain = budget - expense;
@@ -666,14 +665,14 @@ public class MainActivity extends AppCompatActivity {
         tvBudgetLeft.setText(over
                 ? getString(R.string.budget_over_home, MoneyUtil.format(-remain))
                 : getString(R.string.budget_left_home, MoneyUtil.format(remain)));
-        tvBudgetLeft.setTextColor(getColor(over ? R.color.expense_red : R.color.text_main));
+        tvBudgetLeft.setTextColor(ContextCompat.getColor(this, over ? R.color.expense_red : R.color.text_main));
 
         int pct = (int) Math.min(999L, expense * 100L / budget);
         tvBudgetTotal.setText(pct + "% / " + MoneyUtil.format(budget) + " ✎");
         int progress = (int) Math.min(1000L, expense * 1000L / budget);
         pbBudget.setProgress(progress);
         // 超支时用 40% 透明度的红，避免一条满格大红条抢走整页注意力
-        int barColor = getColor(over ? R.color.expense_red : R.color.brand_primary);
+        int barColor = ContextCompat.getColor(this, over ? R.color.expense_red : R.color.brand_primary);
         if (over) {
             barColor = (0x66 << 24) | (barColor & 0x00FFFFFF);
         }
@@ -700,7 +699,7 @@ public class MainActivity extends AppCompatActivity {
             chip.setPadding(0, padV, 0, padV);
             chip.setTextSize(12.5f);
             chip.setBackgroundResource(selected ? R.drawable.bg_chip_brand : R.drawable.bg_chip_soft);
-            chip.setTextColor(getColor(selected ? R.color.white : R.color.text_main));
+            chip.setTextColor(ContextCompat.getColor(this, selected ? R.color.white : R.color.text_main));
 
             GridLayout.LayoutParams lp = new GridLayout.LayoutParams();
             lp.width = 0;
@@ -742,7 +741,7 @@ public class MainActivity extends AppCompatActivity {
             chip.setPadding(dp(12), dp(7), dp(12), dp(7));
             chip.setTextSize(12.5f);
             chip.setBackgroundResource(match ? R.drawable.bg_chip_brand : R.drawable.bg_chip_soft);
-            chip.setTextColor(getColor(match ? R.color.white : R.color.text_main));
+            chip.setTextColor(ContextCompat.getColor(this, match ? R.color.white : R.color.text_main));
 
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);

@@ -39,7 +39,7 @@
             android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="@string/category_add"
             android:src="@drawable/ic_action_add"
-            android:tint="@color/brand_primary" />
+            app:tint="@color/brand_primary" />
     </LinearLayout>
 
     <View

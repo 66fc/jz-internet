@@ -205,8 +205,8 @@ public class AddBillActivity extends AppCompatActivity {
         boolean expense = type == Bill.TYPE_EXPENSE;
         rbExpense.setBackgroundResource(expense ? R.drawable.bg_pill_selected : 0);
         rbIncome.setBackgroundResource(expense ? 0 : R.drawable.bg_pill_selected);
-        rbExpense.setTextColor(getColor(expense ? R.color.brand_primary : R.color.text_sub));
-        rbIncome.setTextColor(getColor(expense ? R.color.text_sub : R.color.income_green));
+        rbExpense.setTextColor(ContextCompat.getColor(this, expense ? R.color.brand_primary : R.color.text_sub));
+        rbIncome.setTextColor(ContextCompat.getColor(this, expense ? R.color.text_sub : R.color.income_green));
     }
 
     private void bindCategories(String preferred) {
@@ -242,7 +242,7 @@ public class AddBillActivity extends AppCompatActivity {
             if (selected) {
                 GradientDrawable cellBg = new GradientDrawable();
                 cellBg.setCornerRadius(12f * density);
-                cellBg.setColor(getColor(R.color.brand_soft));
+                cellBg.setColor(ContextCompat.getColor(this, R.color.brand_soft));
                 root.setBackground(cellBg);
             } else {
                 root.setBackground(null);
@@ -253,14 +253,14 @@ public class AddBillActivity extends AppCompatActivity {
             box.setCornerRadius(12f * density);
             box.setColor((catColor & 0x00FFFFFF) | (selected ? ALPHA_SELECTED : ALPHA_NORMAL));
             if (selected) {
-                box.setStroke(Math.round(1.5f * density), getColor(R.color.brand_primary));
+                box.setStroke(Math.round(1.5f * density), ContextCompat.getColor(this, R.color.brand_primary));
             }
             iconBox.setBackground(box);
 
             ivIcon.setImageResource(Category.iconOf(type, catName));
             ivIcon.setColorFilter(catColor);
             tvName.setText(catName);
-            tvName.setTextColor(getColor(selected ? R.color.brand_primary : R.color.text_sub));
+            tvName.setTextColor(ContextCompat.getColor(this, selected ? R.color.brand_primary : R.color.text_sub));
 
             cell.setOnClickListener(v -> {
                 // 「其他」不是终点：点开二级分类，选完自动加入列表
@@ -395,13 +395,13 @@ public class AddBillActivity extends AppCompatActivity {
             if (ds.equals(date)) {
                 cell.setBackgroundResource(R.drawable.bg_circle);
                 cell.setBackgroundTintList(android.content.res.ColorStateList.valueOf(
-                        getColor(R.color.brand_primary)));
-                cell.setTextColor(getColor(R.color.white));
+                        ContextCompat.getColor(this, R.color.brand_primary)));
+                cell.setTextColor(ContextCompat.getColor(this, R.color.white));
             } else if (ds.equals(today)) {
-                cell.setTextColor(getColor(R.color.brand_primary));
+                cell.setTextColor(ContextCompat.getColor(this, R.color.brand_primary));
                 cell.setTypeface(null, android.graphics.Typeface.BOLD);
             } else {
-                cell.setTextColor(getColor(R.color.text_main));
+                cell.setTextColor(ContextCompat.getColor(this, R.color.text_main));
             }
             cell.setOnClickListener(v -> {
                 date = ds;

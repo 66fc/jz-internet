@@ -36,7 +36,7 @@
             android:alpha="0.35"
             android:contentDescription="@null"
             android:src="@drawable/ic_empty_bill"
-            android:tint="@color/brand_primary" />
+            app:tint="@color/brand_primary" />
 
         <TextView
             android:id="@+id/tv_empty_title"
