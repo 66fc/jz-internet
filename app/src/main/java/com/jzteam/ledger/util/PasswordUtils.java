@@ -143,9 +143,14 @@ public final class PasswordUtils {
         byte[] y = b.getBytes(UTF8);
         // 长度不同直接判失败，但仍然跑完整个循环，避免长度差异本身泄露时序信息
         int result = x.length ^ y.length;
-        int yLen = Math.max(y.length, 1);
+        if (y.length == 0) {
+            // b 是空串：一个字节都没得比，直接按长度差判不相等。
+            // 这里必须提前返回：下面的 y[i % y.length] 会取模成 0，越界取 y[0] 直接抛
+            // ArrayIndexOutOfBoundsException——存的用户数据一旦损坏，登录就会崩。
+            return result == 0;
+        }
         for (int i = 0; i < x.length; i++) {
-            result |= x[i] ^ y[i % yLen];
+            result |= x[i] ^ y[i % y.length];
         }
         return result == 0;
     }

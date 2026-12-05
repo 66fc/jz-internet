@@ -15,7 +15,7 @@ import android.widget.TextView;
 import com.jzteam.ledger.R;
 import com.jzteam.ledger.db.Bill;
 import com.jzteam.ledger.util.Category;
-import com.jzteam.ledger.util.DateUtil;
+import com.jzteam.ledger.util.DateFormat;
 import com.jzteam.ledger.util.MoneyUtil;
 
 import java.util.ArrayList;
@@ -45,7 +45,7 @@ public class BillAdapter extends BaseAdapter {
     private int incomeColor;
     private boolean initialized;
 
-    public void setData(List<Bill> list, int billType) {
+    public void setData(Context context, List<Bill> list, int billType) {
         rows.clear();
         if (list != null && !list.isEmpty()) {
             Map<String, List<Bill>> grouped = new LinkedHashMap<>();
@@ -64,7 +64,7 @@ public class BillAdapter extends BaseAdapter {
                 for (Bill b : dayBills) {
                     daySum += b.amount;
                 }
-                rows.add(RowItem.header(DateUtil.displayDay(entry.getKey()), daySum, billType));
+                rows.add(RowItem.header(DateFormat.day(context, entry.getKey()), daySum, billType));
                 for (int i = 0; i < dayBills.size(); i++) {
                     rows.add(RowItem.bill(dayBills.get(i), i == dayBills.size() - 1));
                 }
@@ -78,6 +78,21 @@ public class BillAdapter extends BaseAdapter {
             return null;
         }
         return rows.get(position).bill;
+    }
+
+    /**
+     * 按账单 id 取，位置无关。
+     * <p>
+     * 长按菜单弹出后列表可能被刷新，position 已经不可靠（会删错账单），
+     * 所以菜单操作统一走 id 查。
+     */
+    public Bill getBillById(long id) {
+        for (RowItem row : rows) {
+            if (row.bill != null && row.bill.id == id) {
+                return row.bill;
+            }
+        }
+        return null;
     }
 
     @Override

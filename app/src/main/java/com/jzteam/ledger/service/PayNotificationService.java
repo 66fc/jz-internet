@@ -32,7 +32,6 @@ public class PayNotificationService extends NotificationListenerService {
     private static final String PKG_ALIPAY = "com.eg.android.AlipayGphone";
 
     private static final String CHANNEL_ID = "pay_capture";
-    private static final String CHANNEL_NAME = "自动记账提醒";
 
     private static final Pattern AMOUNT = Pattern.compile("[¥￥]\\s*(\\d{1,7}(?:\\.\\d{1,2})?)");
 
@@ -109,9 +108,10 @@ public class PayNotificationService extends NotificationListenerService {
             return;
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            NotificationChannel channel = new NotificationChannel(CHANNEL_ID, CHANNEL_NAME,
+            NotificationChannel channel = new NotificationChannel(CHANNEL_ID,
+                    getString(R.string.pay_capture_channel_name),
                     NotificationManager.IMPORTANCE_HIGH);
-            channel.setDescription("检测到微信 / 支付宝支付后提醒记一笔");
+            channel.setDescription(getString(R.string.pay_capture_channel_desc));
             manager.createNotificationChannel(channel);
         }
 
@@ -133,8 +133,10 @@ public class PayNotificationService extends NotificationListenerService {
 
         Notification notification = new NotificationCompat.Builder(this, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_row_notify)
-                .setContentTitle((income ? "检测到收入 " : "检测到支出 ") + "¥" + amount)
-                .setContentText(note + " · 点一下记进小账本")
+                .setContentTitle(getString(
+                        income ? R.string.pay_capture_title_income : R.string.pay_capture_title_expense,
+                        amount))
+                .setContentText(getString(R.string.pay_capture_text, note))
                 .setStyle(new NotificationCompat.BigTextStyle().bigText(note))
                 .setAutoCancel(true)
                 .setContentIntent(pending)

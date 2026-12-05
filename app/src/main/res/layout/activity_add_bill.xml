@@ -109,7 +109,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:fontFamily="sans-serif-medium"
-                    android:text="¥"
+                    android:text="@string/currency_symbol"
                     android:textColor="@color/text_sub"
                     android:textSize="22sp" />
 
