@@ -1,0 +1,135 @@
+package com.example.myapplication.fragment;
+
+import android.app.AlertDialog;
+import android.content.Intent;
+import android.os.Bundle;
+import android.view.ContextMenu;
+import android.view.LayoutInflater;
+import android.view.MenuItem;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.AdapterView;
+import android.widget.ListView;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.fragment.app.Fragment;
+
+import com.example.myapplication.AddBillActivity;
+import com.example.myapplication.MainActivity;
+import com.example.myapplication.R;
+import com.example.myapplication.adapter.BillAdapter;
+import com.example.myapplication.db.Bill;
+import com.example.myapplication.db.BillDao;
+import com.example.myapplication.util.DateUtil;
+
+import java.util.List;
+
+/**
+ * 收支列表页：支出/收入两种类型共用这一个 Fragment。
+ * 长按列表项弹出上下文菜单（编辑 / 删除）。
+ */
+public class BillListFragment extends Fragment {
+
+    private static final String ARG_TYPE = "arg_type";
+
+    private int type;
+    private BillDao dao;
+    private BillAdapter adapter;
+    private ListView listView;
+    private TextView tvEmpty;
+
+    public static BillListFragment newInstance(int type) {
+        Bundle args = new Bundle();
+        args.putInt(ARG_TYPE, type);
+        BillListFragment fragment = new BillListFragment();
+        fragment.setArguments(args);
+        return fragment;
+    }
+
+    @Override
+    public void onCreate(@Nullable Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        type = getArguments() == null ? Bill.TYPE_EXPENSE : getArguments().getInt(ARG_TYPE);
+    }
+
+    @Nullable
+    @Override
+    public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
+                             @Nullable Bundle savedInstanceState) {
+        View root = inflater.inflate(R.layout.fragment_bill_list, container, false);
+        dao = new BillDao(requireContext());
+        adapter = new BillAdapter();
+
+        listView = root.findViewById(R.id.list_bill);
+        tvEmpty = root.findViewById(R.id.tv_empty);
+        listView.setAdapter(adapter);
+        tvEmpty.setText(type == Bill.TYPE_EXPENSE ? R.string.empty_expense : R.string.empty_income);
+        registerForContextMenu(listView);
+
+        listView.setOnItemClickListener((parent, view, position, id) -> {
+            Bill bill = adapter.getItem(position);
+            Intent intent = new Intent(requireContext(), AddBillActivity.class);
+            intent.putExtra(AddBillActivity.EXTRA_BILL_ID, bill.id);
+            startActivity(intent);
+        });
+        return root;
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        refresh();
+    }
+
+    private void refresh() {
+        List<Bill> bills = dao.queryByMonth(DateUtil.currentMonth(), type);
+        adapter.setData(bills);
+        boolean empty = bills.isEmpty();
+        tvEmpty.setVisibility(empty ? View.VISIBLE : View.GONE);
+        listView.setVisibility(empty ? View.GONE : View.VISIBLE);
+    }
+
+    @Override
+    public void onCreateContextMenu(@NonNull ContextMenu menu, @NonNull View v,
+                                    @Nullable ContextMenu.ContextMenuInfo menuInfo) {
+        super.onCreateContextMenu(menu, v, menuInfo);
+        requireActivity().getMenuInflater().inflate(R.menu.bill_context, menu);
+        menu.setHeaderTitle(R.string.app_name);
+    }
+
+    @Override
+    public boolean onContextItemSelected(@NonNull MenuItem item) {
+        AdapterView.AdapterContextMenuInfo info =
+                (AdapterView.AdapterContextMenuInfo) item.getMenuInfo();
+        if (info == null || info.position < 0 || info.position >= adapter.getCount()) {
+            return super.onContextItemSelected(item);
+        }
+        Bill bill = adapter.getItem(info.position);
+
+        if (item.getItemId() == R.id.action_edit) {
+            Intent intent = new Intent(requireContext(), AddBillActivity.class);
+            intent.putExtra(AddBillActivity.EXTRA_BILL_ID, bill.id);
+            startActivity(intent);
+            return true;
+        }
+        if (item.getItemId() == R.id.action_delete) {
+            new AlertDialog.Builder(requireContext())
+                    .setMessage(R.string.delete_confirm)
+                    .setNegativeButton(R.string.delete_confirm_no, null)
+                    .setPositiveButton(R.string.delete_confirm_yes, (dialog, which) -> {
+                        dao.delete(bill.id);
+                        Toast.makeText(requireContext(), R.string.deleted, Toast.LENGTH_SHORT).show();
+                        refresh();
+                        if (getActivity() instanceof MainActivity) {
+                            ((MainActivity) getActivity()).refreshSummary();
+                        }
+                    })
+                    .show();
+            return true;
+        }
+        return super.onContextItemSelected(item);
+    }
+}

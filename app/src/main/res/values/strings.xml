@@ -1,3 +1,56 @@
 <resources>
-    <string name="app_name">MyApplication</string>
+    <string name="app_name">小账本</string>
+
+    <!-- 登录 -->
+    <string name="login_title">小账本</string>
+    <string name="login_slogan">三秒记一笔，一眼看清这个月花在哪</string>
+    <string name="login_username">用户名</string>
+    <string name="login_password">密码</string>
+    <string name="login_action">登录 / 注册</string>
+    <string name="login_hint_new">首次使用的用户名会自动创建账号，数据只保存在本机</string>
+    <string name="login_error_empty">用户名和密码都不能为空</string>
+    <string name="login_error_password">密码至少 4 位</string>
+
+    <!-- 首页 -->
+    <string name="home_title">小账本</string>
+    <string name="tab_expense">支出</string>
+    <string name="tab_income">收入</string>
+    <string name="tab_stats">统计</string>
+    <string name="label_expense">支出</string>
+    <string name="label_income">收入</string>
+    <string name="label_balance">结余</string>
+    <string name="fab_add">记一笔</string>
+    <string name="empty_expense">还没有支出记录\n点右下角「记一笔」开始</string>
+    <string name="empty_income">还没有收入记录</string>
+
+    <!-- 记一笔 -->
+    <string name="add_title">记一笔</string>
+    <string name="edit_title">编辑账单</string>
+    <string name="add_type_expense">支出</string>
+    <string name="add_type_income">收入</string>
+    <string name="add_amount_hint">0.00</string>
+    <string name="add_category">类别</string>
+    <string name="add_date">日期</string>
+    <string name="add_note">备注（选填，最多 20 字）</string>
+    <string name="add_budget">本月预算</string>
+    <string name="add_save">保存</string>
+    <string name="add_toast_saved">已保存</string>
+    <string name="add_error_amount">请输入大于 0 的金额</string>
+
+    <!-- 统计 -->
+    <string name="stats_pie_title">本月分类占比</string>
+    <string name="stats_bar_title">近 6 个月支出</string>
+    <string name="stats_rank_title">分类排行</string>
+    <string name="stats_budget_title">本月预算</string>
+    <string name="stats_budget_empty">还没有设置预算，去记一笔页面下方拖动滑块设置</string>
+    <string name="stats_over_budget">已超支 %1$s 元</string>
+    <string name="stats_left_budget">还剩 %1$s 元</string>
+
+    <!-- 菜单 -->
+    <string name="menu_edit">编辑</string>
+    <string name="menu_delete">删除</string>
+    <string name="delete_confirm">确定删除这条记录？</string>
+    <string name="delete_confirm_yes">删除</string>
+    <string name="delete_confirm_no">取消</string>
+    <string name="deleted">已删除</string>
 </resources>
