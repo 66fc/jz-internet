@@ -328,6 +328,26 @@ public class Prefs {
         sp.edit().putBoolean(KEY_MONTHLY_JOB, enabled).apply();
     }
 
+    // ---------------- 通知监听 ----------------
+
+    private static final String KEY_NOTIFY_CONNECTED = "notify_listener_connected";
+
+    /**
+     * 通知监听服务是否真的连上过。
+     * <p>
+     * 「通知使用权」有没有开，最权威的是系统设置里的那个列表；但部分 ROM 上
+     * 读出来是空的（授权了却显示未开启）。这时候以服务自己的连接状态为准——
+     * 系统只会在用户授权后才绑定 {@code PayNotificationService}，
+     * 能连上就说明授权确实生效了。
+     */
+    public void setNotifyListenerConnected(boolean connected) {
+        sp.edit().putBoolean(KEY_NOTIFY_CONNECTED, connected).apply();
+    }
+
+    public boolean isNotifyListenerConnected() {
+        return sp.getBoolean(KEY_NOTIFY_CONNECTED, false);
+    }
+
     // ---------------- 云同步 ----------------
 
     /** 上次同步拿到的 serverTime，下次作为 since 回传；换账号时必须清掉 */

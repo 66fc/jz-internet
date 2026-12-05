@@ -64,12 +64,15 @@ public class PayNotificationService extends NotificationListenerService {
         super.onListenerConnected();
         // 服务连上时打一条：排查「通知使用权给了但没反应」时，先看有没有这行
         Log.i(TAG, "通知监听已连接");
+        // 记下来给界面用：部分 ROM 读系统设置读不到已授权状态，但服务连上就是铁证
+        new com.jzteam.ledger.util.Prefs(this).setNotifyListenerConnected(true);
     }
 
     @Override
     public void onListenerDisconnected() {
         super.onListenerDisconnected();
         Log.w(TAG, "通知监听已断开");
+        new com.jzteam.ledger.util.Prefs(this).setNotifyListenerConnected(false);
     }
 
     @Override

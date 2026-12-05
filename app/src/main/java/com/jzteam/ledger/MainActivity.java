@@ -1,11 +1,13 @@
 package com.jzteam.ledger;
 
 import android.app.AlertDialog;
+import android.content.ComponentName;
 import android.content.Intent;
 import android.content.res.ColorStateList;
 import android.content.res.Configuration;
 import android.net.Uri;
 import android.provider.Settings;
+import android.service.notification.NotificationListenerService;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.Gravity;
@@ -113,6 +115,8 @@ public class MainActivity extends AppCompatActivity {
     private Prefs prefs;
     private String currentMonth;
     private int currentSection = R.id.nav_home;
+    /** 本次页面生命周期里是否已经尝试过让系统重绑通知监听，避免反复请求 */
+    private boolean listenerRebindTried;
 
     /**
      * 自动同步拉回新数据时刷新界面。
@@ -138,6 +142,9 @@ public class MainActivity extends AppCompatActivity {
         ReminderScheduler.applyFromPrefs(this);
         // 云同步的周期任务（每 2 小时、有网时）：幂等，重复排期只会覆盖同一个 JobId
         SyncJobScheduler.schedule(this);
+        // 已授权但服务没连上的设备（换 APK、部分 ROM 上很常见）：主动让系统重绑一次，
+        // 绑上会回调 onListenerConnected，把「已连接」标记写进 Prefs，界面才不会再显示未开启
+        requestListenerRebind();
         // 外观：用户手动设过就按设置，没设过跟随系统
         boolean night = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
                 == Configuration.UI_MODE_NIGHT_YES;
@@ -311,8 +318,20 @@ public class MainActivity extends AppCompatActivity {
                 ? getString(R.string.category_builtin_only)
                 : getString(R.string.category_custom_count, customCount));
 
-        tvProfileNotifyState.setText(isNotificationListenerEnabled()
+        boolean notifyOn = isNotificationListenerEnabled();
+        tvProfileNotifyState.setText(notifyOn
                 ? R.string.profile_notify_on : R.string.profile_notify_off);
+        if (!notifyOn && !listenerRebindTried) {
+            // 可能刚在系统设置里勾选完、服务还没重连：主动重绑一次，1.2 秒后再读状态。
+            // 只在本页面生命周期里试一次，避免每次刷新都请求系统。
+            listenerRebindTried = true;
+            requestListenerRebind();
+            profilePage.postDelayed(() -> {
+                if (!isFinishing() && !isDestroyed()) {
+                    bindProfile();
+                }
+            }, 1200);
+        }
         tvProfileReminderState.setText(prefs.isReminderEnabled()
                 ? getString(R.string.reminder_on, timeText(prefs.getReminderHour(), prefs.getReminderMinute()))
                 : getString(R.string.profile_notify_off));
@@ -753,15 +772,65 @@ public class MainActivity extends AppCompatActivity {
         dialog.show();
     }
 
+    /** 主动请求系统重新绑定监听服务；未授权时请求是无害的，系统不会绑 */
+    private void requestListenerRebind() {
+        try {
+            NotificationListenerService.requestRebind(new ComponentName(
+                    this, com.jzteam.ledger.service.PayNotificationService.class));
+        } catch (Exception ignored) {
+            // 个别 ROM 上这个调用会抛，忽略即可，不影响手动去设置里授权
+        }
+    }
+
+    /**
+     * 通知使用权是否生效。
+     * <p>
+     * 判定分两层，任一成立就算已开启：
+     * 1）系统设置里勾选了本应用（官方 API + 直接读 Settings.Secure，兼容部分 ROM
+     *    上 {@code getEnabledListenerPackages} 返回空的情况）；
+     * 2）监听服务真的连上过——系统只会在授权后才绑定它，连上就是铁证。
+     * 只看第 1 层就会出现「明明授权了却显示未开启」。
+     */
     private boolean isNotificationListenerEnabled() {
-        Set<String> packages = NotificationManagerCompat.from(this)
-                .getEnabledListenerPackages(this);
-        return packages.contains(getPackageName());
+        return isListenerEnabledInSettings() || prefs.isNotifyListenerConnected();
+    }
+
+    private boolean isListenerEnabledInSettings() {
+        try {
+            Set<String> packages = NotificationManagerCompat.from(this)
+                    .getEnabledListenerPackages(this);
+            if (packages != null && packages.contains(getPackageName())) {
+                return true;
+            }
+        } catch (Exception ignored) {
+            // 个别 ROM 上这个 API 本身会抛，继续走下面的兜底
+        }
+        try {
+            String flat = Settings.Secure.getString(getContentResolver(),
+                    "enabled_notification_listeners");
+            if (flat != null && !flat.isEmpty()) {
+                String me = com.jzteam.ledger.service.PayNotificationService.class.getName();
+                for (String item : flat.split(":")) {
+                    String trimmed = item.trim();
+                    // 标准写法是「包名/服务全名」；有的 ROM 只写包名
+                    if (trimmed.equals(getPackageName())
+                            || (trimmed.startsWith(getPackageName() + "/") && trimmed.contains(me))) {
+                        return true;
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return false;
     }
 
     private void showNotifyDialog() {
         boolean enabled = isNotificationListenerEnabled();
-        showInfoSheet(R.string.notify_dialog_title, getString(R.string.notify_dialog_desc),
+        String body = getString(R.string.notify_dialog_desc)
+                + "\n\n" + getString(R.string.notify_dialog_status,
+                        getString(enabled ? R.string.profile_notify_on : R.string.profile_notify_off))
+                + "\n\n" + getString(R.string.notify_dialog_path);
+        showInfoSheet(R.string.notify_dialog_title, body,
                 R.string.notify_dialog_cancel,
                 enabled ? R.string.notify_dialog_disable : R.string.notify_dialog_open,
                 this::openNotificationListenerSettings);
