@@ -6,8 +6,7 @@ import android.content.SharedPreferences;
 import java.util.Locale;
 
 /**
-/**
- * 轻量设置存储：本地账号、当前登录态、每月预算、每日提醒的开关与时间。
+ * 轻量设置存储：本地账号、云端登录态、每月预算、每日提醒的开关与时间。
  * <p>
  * 账号不是「输入什么就当什么」：注册时把密码用随机盐做 SHA-256 存哈希，
  * 登录时算一遍比对，SharedPreferences 里永远不会出现明文密码。
@@ -28,6 +27,11 @@ public class Prefs {
     private static final String KEY_HASH_SUFFIX = "_hash";
 
     private static final String KEY_BUDGET_PREFIX = "budget_";
+
+    // ---------------- 云端账号（登录令牌由服务端签发） ----------------
+    private static final String KEY_CLOUD_TOKEN = "cloud_token";
+    private static final String KEY_CLOUD_UID = "cloud_user_id";
+    private static final String KEY_CLOUD_EXPIRES = "cloud_token_expires";
 
     // ---- 每日提醒（Notification + AlarmManager）----
     /** 提醒总开关 */
@@ -115,9 +119,16 @@ public class Prefs {
         return Result.OK;
     }
 
+    /**
+     * 是否已登录：本机有账号，或持有一个未过期的云端令牌。
+     * 云端令牌 30 天有效，没网时也能进自己的账本。
+     */
     public boolean isLoggedIn() {
         String user = getUsername();
-        return !user.isEmpty() && hasAccount(user);
+        if (user.isEmpty()) {
+            return false;
+        }
+        return hasAccount(user) || hasValidCloudToken();
     }
 
     /** 当前登录用户名，未登录返回空串 */
@@ -125,9 +136,40 @@ public class Prefs {
         return sp.getString(KEY_CURRENT_USER, "");
     }
 
-    /** 退出登录：只清登录态，账号与账单都保留 */
+    /** 退出登录：清登录态与云端令牌，账号与账单都保留 */
     public void logout() {
-        sp.edit().remove(KEY_CURRENT_USER).apply();
+        sp.edit()
+                .remove(KEY_CURRENT_USER)
+                .remove(KEY_CLOUD_TOKEN)
+                .remove(KEY_CLOUD_UID)
+                .remove(KEY_CLOUD_EXPIRES)
+                .apply();
+    }
+
+    // ---------------- 云端账号 ----------------
+
+    /** 云端登录/注册成功后落地：令牌 + 当前用户。令牌只存本机，不上传、不打日志 */
+    public void saveCloudSession(long userId, String username, String token, long expiresAt) {
+        sp.edit()
+                .putString(KEY_CURRENT_USER, username.trim())
+                .putString(KEY_CLOUD_TOKEN, token)
+                .putLong(KEY_CLOUD_UID, userId)
+                .putLong(KEY_CLOUD_EXPIRES, expiresAt)
+                .apply();
+    }
+
+    public String getCloudToken() {
+        return sp.getString(KEY_CLOUD_TOKEN, "");
+    }
+
+    public long getCloudUserId() {
+        return sp.getLong(KEY_CLOUD_UID, 0L);
+    }
+
+    /** 令牌存在且未过期；过期后需要联网重新登录换新令牌 */
+    public boolean hasValidCloudToken() {
+        return !getCloudToken().isEmpty()
+                && sp.getLong(KEY_CLOUD_EXPIRES, 0L) > System.currentTimeMillis();
     }
 
     // ---------------- 预算 ----------------
