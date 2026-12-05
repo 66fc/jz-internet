@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 夜间语义色覆盖：布局里都用语义名，这里换值即可，不用改布局 -->
+<resources>
+    <color name="bg_page">#12161A</color>
+    <color name="card_white">#1B2127</color>
+    <color name="text_main">#EDF1EE</color>
+    <color name="text_sub">#8B968F</color>
+    <color name="divider">#2A3137</color>
+
+    <!-- 主色在深底上要提亮，否则按钮像禁用态 -->
+    <color name="brand_primary">#2F8A73</color>
+    <color name="brand_primary_dark">#0E3A2E</color>
+    <!-- 头部不用亮主色，改成比页面略浅的深色卡片，夜间不刺眼 -->
+    <color name="brand_header">#1B2228</color>
+
+    <!-- 金额语义色深底提亮，保证 4.5:1 -->
+    <color name="expense_red">#F08A84</color>
+    <color name="income_green">#5CC08F</color>
+</resources>
