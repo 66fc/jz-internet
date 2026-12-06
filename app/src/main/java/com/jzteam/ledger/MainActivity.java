@@ -325,21 +325,22 @@ public class MainActivity extends AppCompatActivity {
     }
 
     /**
-     * 切换底部导航：选中项展开成金箔胶囊（墨色图标 + 墨色文字），未选中只留灰金图标。
-     * 托盘是金库黑，所以「未选中」不能用浅灰（text_sub 在深底上发闷），
-     * 「选中」也不能用金高光（金上金看不清），统一换成墨色压在金箔上。
+     * 切换底部导航：三枚金库徽章，选中项从暗盘金环变成实心金币（墨色图案 + 右上红宝石），
+     * 未选中是暗盘金环 + 金线图案；三个文字常显，选中为金高光、未选中为暖灰。
      */
     private void selectSection(int itemId) {
-        int on = ContextCompat.getColor(this, R.color.vault);
-        int off = ContextCompat.getColor(this, R.color.nav_off);
+        int iconOn = ContextCompat.getColor(this, R.color.vault);
+        int iconOff = ContextCompat.getColor(this, R.color.gold);
+        int labelOn = ContextCompat.getColor(this, R.color.gold_hi);
+        int labelOff = ContextCompat.getColor(this, R.color.text_sub);
         for (int i = 0; i < NAV_ITEMS.length; i++) {
             boolean active = NAV_ITEMS[i] == itemId;
             findViewById(NAV_ITEMS[i]).setSelected(active);
             ((ImageView) findViewById(NAV_ICONS[i])).setImageTintList(
-                    ColorStateList.valueOf(active ? on : off));
+                    ColorStateList.valueOf(active ? iconOn : iconOff));
             TextView label = findViewById(NAV_LABELS[i]);
-            label.setTextColor(active ? on : off);
-            label.setVisibility(active ? View.VISIBLE : View.GONE);
+            label.setTextColor(active ? labelOn : labelOff);
+            label.setVisibility(View.VISIBLE);
         }
         showSection(itemId);
     }
