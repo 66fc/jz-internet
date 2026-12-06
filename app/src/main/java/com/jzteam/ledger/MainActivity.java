@@ -10,6 +10,7 @@ import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
+import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.net.Uri;
 import android.provider.Settings;
@@ -39,7 +40,6 @@ import androidx.viewpager2.widget.ViewPager2;
 
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.button.MaterialButton;
-import com.google.android.material.floatingactionbutton.FloatingActionButton;
 import com.google.android.material.switchmaterial.SwitchMaterial;
 import com.google.android.material.textfield.TextInputLayout;
 import com.jzteam.ledger.db.Bill;
@@ -115,7 +115,8 @@ public class MainActivity extends AppCompatActivity {
     private ViewPager2 viewPager;
     private View statsContainer;
     private View profilePage;
-    private FloatingActionButton fab;
+    private android.view.View fab;
+    private View fabDock;
     /** 底部导航三个分组：容器、图标、文字 id 一一对应 */
     private static final int[] NAV_ITEMS = {R.id.nav_home, R.id.nav_stats, R.id.nav_profile};
     private static final int[] NAV_ICONS = {R.id.nav_home_icon, R.id.nav_stats_icon, R.id.nav_profile_icon};
@@ -219,6 +220,7 @@ public class MainActivity extends AppCompatActivity {
         statsContainer = findViewById(R.id.stats_container);
         profilePage = findViewById(R.id.profile_page);
         fab = findViewById(R.id.fab_add);
+        fabDock = findViewById(R.id.fab_dock);
         tvProfileName = profilePage.findViewById(R.id.tv_profile_name);
         tvProfileAvatar = profilePage.findViewById(R.id.tv_profile_avatar);
         tvProfileBudget = profilePage.findViewById(R.id.tv_profile_budget);
@@ -304,7 +306,14 @@ public class MainActivity extends AppCompatActivity {
 
         for (int i = 0; i < NAV_ITEMS.length; i++) {
             final int section = NAV_ITEMS[i];
-            findViewById(section).setOnClickListener(v -> selectSection(section));
+            View nav = findViewById(section);
+            nav.setOnClickListener(v -> selectSection(section));
+            // 未选中项只剩 22dp 图标 + 内边距，整条底栏里会留下两段点不动的空白。
+            // 把同一个点击也挂到外层占位列上：视觉仍是「选中才展开的胶囊」，
+            // 热区却是三等分的整列，符合图标台「热区 ≥48dp、热区间距 ≥8dp」。
+            if (nav.getParent() instanceof View) {
+                ((View) nav.getParent()).setOnClickListener(v -> selectSection(section));
+            }
         }
         int startSection = savedInstanceState != null
                 ? savedInstanceState.getInt("section", R.id.nav_home) : R.id.nav_home;
@@ -318,20 +327,22 @@ public class MainActivity extends AppCompatActivity {
     }
 
     /**
-     * 切换底部导航：选中项展开成墨绿胶囊（图标 + 文字），未选中只留灰色图标。
-     * 图标和文字颜色都在这里统一刷，不依赖 selected 状态层层传递。
+     * 切换底部导航：三枚金库徽章，选中项从暗盘金环变成实心金币（墨色图案 + 右上红宝石），
+     * 未选中是暗盘金环 + 金线图案；三个文字常显，选中为金高光、未选中为暖灰。
      */
     private void selectSection(int itemId) {
-        int on = ContextCompat.getColor(this, R.color.hero_on);
-        int off = ContextCompat.getColor(this, R.color.text_sub);
+        int iconOn = ContextCompat.getColor(this, R.color.vault);
+        int iconOff = ContextCompat.getColor(this, R.color.gold);
+        int labelOn = ContextCompat.getColor(this, R.color.gold_hi);
+        int labelOff = ContextCompat.getColor(this, R.color.text_sub);
         for (int i = 0; i < NAV_ITEMS.length; i++) {
             boolean active = NAV_ITEMS[i] == itemId;
             findViewById(NAV_ITEMS[i]).setSelected(active);
             ((ImageView) findViewById(NAV_ICONS[i])).setImageTintList(
-                    ColorStateList.valueOf(active ? on : off));
+                    ColorStateList.valueOf(active ? iconOn : iconOff));
             TextView label = findViewById(NAV_LABELS[i]);
-            label.setTextColor(active ? on : off);
-            label.setVisibility(active ? View.VISIBLE : View.GONE);
+            label.setTextColor(active ? labelOn : labelOff);
+            label.setVisibility(View.VISIBLE);
         }
         showSection(itemId);
     }
@@ -348,7 +359,7 @@ public class MainActivity extends AppCompatActivity {
     private void setSegment(TextView v, boolean selected) {
         v.setBackgroundResource(selected ? R.drawable.bg_pill_selected : 0);
         v.setTextColor(ContextCompat.getColor(this,
-                selected ? R.color.brand_primary : R.color.text_sub));
+                selected ? R.color.glyph_on : R.color.text_sub));
     }
 
     /** 底部导航：首页（汇总 + 支出/收入） / 统计 / 我的 */
@@ -361,7 +372,7 @@ public class MainActivity extends AppCompatActivity {
         headerDivider.setVisibility(home ? View.VISIBLE : View.GONE);
         homeSegment.setVisibility(home ? View.VISIBLE : View.GONE);
         viewPager.setVisibility(home ? View.VISIBLE : View.GONE);
-        fab.setVisibility(home ? View.VISIBLE : View.GONE);
+        fabDock.setVisibility(home ? View.VISIBLE : View.GONE);
         statsContainer.setVisibility(stats ? View.VISIBLE : View.GONE);
         profilePage.setVisibility(itemId == R.id.nav_profile ? View.VISIBLE : View.GONE);
 
@@ -1613,7 +1624,7 @@ public class MainActivity extends AppCompatActivity {
             chip.setTextSize(13f);
             chip.setBackgroundResource(selected ? R.drawable.bg_chip_brand : R.drawable.bg_chip_soft);
             chip.setTextColor(ContextCompat.getColor(this,
-                    selected ? R.color.white
+                    selected ? R.color.glyph_on
                             : isCurrentMonth ? R.color.brand_primary : R.color.text_main));
 
             GridLayout.LayoutParams lp = new GridLayout.LayoutParams();
@@ -1843,7 +1854,7 @@ public class MainActivity extends AppCompatActivity {
             chip.setPadding(dp(12), dp(7), dp(12), dp(7));
             chip.setTextSize(12.5f);
             chip.setBackgroundResource(match ? R.drawable.bg_chip_brand : R.drawable.bg_chip_soft);
-            chip.setTextColor(ContextCompat.getColor(this, match ? R.color.white : R.color.text_main));
+            chip.setTextColor(ContextCompat.getColor(this, match ? R.color.glyph_on : R.color.text_main));
 
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);

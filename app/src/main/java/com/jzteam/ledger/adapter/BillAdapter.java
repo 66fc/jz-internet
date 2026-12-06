@@ -3,12 +3,11 @@ package com.jzteam.ledger.adapter;
 import androidx.core.content.ContextCompat;
 
 import android.content.Context;
-import android.graphics.drawable.GradientDrawable;
+import android.content.res.ColorStateList;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.BaseAdapter;
-import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.TextView;
 
@@ -19,7 +18,6 @@ import com.jzteam.ledger.util.DateFormat;
 import com.jzteam.ledger.util.MoneyUtil;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -33,16 +31,10 @@ public class BillAdapter extends BaseAdapter {
     private static final int TYPE_HEADER = 0;
     private static final int TYPE_BILL = 1;
 
-    /** 分类底块的透明度：约 18%，浅深色下都柔和耐看 */
-    private static final int BACKGROUND_ALPHA = 0x2E000000;
-    private static final float ICON_CORNER_DP = 12f;
-
     private final List<RowItem> rows = new ArrayList<>();
-    /** 分类圆角底块缓存：key = 类型|分类，避免每次 bind 都 new GradientDrawable */
-    private final Map<String, GradientDrawable> boxCache = new HashMap<>();
-    private float density;
     private int expenseColor;
     private int incomeColor;
+    private int glyphColor;
     private boolean initialized;
 
     public void setData(Context context, List<Bill> list, int billType) {
@@ -176,7 +168,6 @@ public class BillAdapter extends BaseAdapter {
             convertView = LayoutInflater.from(ctx)
                     .inflate(R.layout.item_bill, parent, false);
             holder = new BillHolder();
-            holder.iconBox = convertView.findViewById(R.id.icon_box);
             holder.icon = convertView.findViewById(R.id.iv_cat);
             holder.category = convertView.findViewById(R.id.tv_category);
             holder.note = convertView.findViewById(R.id.tv_note);
@@ -188,24 +179,15 @@ public class BillAdapter extends BaseAdapter {
         }
 
         Bill bill = item.bill;
-        int color = Category.colorOf(bill.type, bill.category);
         if (!initialized) {
-            density = ctx.getResources().getDisplayMetrics().density;
             expenseColor = ContextCompat.getColor(ctx, R.color.expense_red);
             incomeColor = ContextCompat.getColor(ctx, R.color.income_green);
+            glyphColor = ContextCompat.getColor(ctx, R.color.row_glyph);
             initialized = true;
         }
-        // 圆角底色按「类型|分类」缓存，避免每次 bind 都 new GradientDrawable
-        String boxKey = bill.type + "|" + bill.category;
-        GradientDrawable box = boxCache.get(boxKey);
-        if (box == null) {
-            box = new GradientDrawable();
-            box.setShape(GradientDrawable.RECTANGLE);
-            box.setCornerRadius(ICON_CORNER_DP * density);
-            box.setColor((color & 0x00FFFFFF) | BACKGROUND_ALPHA);
-            boxCache.put(boxKey, box);
-        }
-        holder.iconBox.setBackground(box);
+        // 图标台 §06：列表行走金线轨——36dp 纸槽徽章 + 金暗部线稿，全列表同一个底。
+        // 原来按分类色各染一块底，8 种色就是 8 种便利贴，滚动时抢金额的注意力。
+        holder.icon.setImageTintList(ColorStateList.valueOf(glyphColor));
 
         // 复用 View 的图标只在分类变化时才重新 setImageResource，省掉滚动时的重复解码
         int iconRes = Category.iconOf(bill.type, bill.category);
@@ -213,7 +195,6 @@ public class BillAdapter extends BaseAdapter {
             holder.icon.setImageResource(iconRes);
             holder.iconRes = iconRes;
         }
-        holder.icon.setColorFilter(color);
 
         holder.category.setText(bill.category);
         String note = bill.note == null ? "" : bill.note.trim();
@@ -282,7 +263,6 @@ public class BillAdapter extends BaseAdapter {
     }
 
     private static class BillHolder {
-        FrameLayout iconBox;
         ImageView icon;
         /** 当前绑定的图标资源 id，用于跳过重复 setImageResource */
         int iconRes;

@@ -48,6 +48,14 @@
                     android:paddingBottom="2dp">
 
                     <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:letterSpacing="0.3"
+                        android:text="私 人 金 库"
+                        android:textColor="@color/gold"
+                        android:textSize="9sp" />
+
+                    <TextView
                         android:id="@+id/tv_hello"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
@@ -121,21 +129,28 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="18dp"
                 android:text="@string/label_expense_month"
+                android:letterSpacing="0.24"
                 android:textColor="@color/hero_on_sub"
-                android:textSize="@dimen/text_aux" />
+                android:textSize="11sp" />
 
             <TextView
                 android:id="@+id/tv_total_expense"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
-                android:fontFamily="sans-serif-medium"
+                android:fontFamily="serif"
                 android:fontFeatureSettings="tnum"
                 android:includeFontPadding="false"
                 android:letterSpacing="-0.02"
                 android:text="@string/amount_zero"
                 android:textColor="@color/hero_on"
                 android:textSize="@dimen/text_hero" />
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_marginTop="14dp"
+                android:background="@drawable/bg_gold_line" />
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -334,7 +349,46 @@
 
     </FrameLayout>
 
-    <View
+    <!-- 记一笔：从底栏摘出，独立成条停在底栏上方 -->
+    <FrameLayout
+        android:id="@+id/fab_dock"
+        android:layout_width="match_parent"
+        android:layout_height="64dp"
+        android:background="@android:color/transparent"
+        android:paddingStart="14dp"
+        android:paddingTop="8dp"
+        android:paddingEnd="14dp"
+        android:paddingBottom="8dp">
+
+        <LinearLayout
+            android:id="@+id/fab_add"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:background="@drawable/bg_btn_imperial"
+            android:clickable="true"
+            android:contentDescription="@string/fab_add"
+            android:focusable="true"
+            android:gravity="center"
+            android:orientation="horizontal">
+
+            <ImageView
+                android:layout_width="17dp"
+                android:layout_height="17dp"
+                android:contentDescription="@null"
+                android:src="@android:drawable/ic_input_add"
+                app:tint="@color/gold_ink" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:fontFamily="sans-serif-medium"
+                android:letterSpacing="0.34"
+                android:text="记 一 笔"
+                android:textColor="@color/gold_ink"
+                android:textSize="14sp" />
+        </LinearLayout>
+    </FrameLayout>\n\n    <View
         android:layout_width="match_parent"
         android:layout_height="1dp"
         android:background="@color/divider" />
@@ -357,9 +411,8 @@
             android:orientation="horizontal">
 
             <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="64dp"
-                android:layout_weight="1"
+                android:layout_width="match_parent"
+                android:layout_height="72dp"
                 android:background="@drawable/bg_nav_shell"
                 android:orientation="horizontal"
                 android:padding="6dp">
@@ -367,132 +420,151 @@
             <FrameLayout
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_weight="1">
+                android:layout_weight="1"
+                android:foreground="?attr/selectableItemBackground">
 
                 <LinearLayout
                     android:id="@+id/nav_home"
                     android:layout_width="wrap_content"
                     android:layout_height="match_parent"
                     android:layout_gravity="center"
-                    android:background="@drawable/bg_nav_capsule"
+                    android:background="@android:color/transparent"
                     android:clickable="true"
                     android:focusable="true"
                     android:gravity="center"
-                    android:orientation="horizontal"
-                    android:paddingStart="20dp"
-                    android:paddingEnd="20dp">
+                    android:orientation="vertical"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp">
 
-                    <ImageView
-                        android:id="@+id/nav_home_icon"
-                        android:layout_width="22dp"
-                        android:layout_height="22dp"
-                        android:contentDescription="@string/nav_home"
-                        android:src="@drawable/ic_nav_home"
-                        app:tint="@color/text_sub" />
+                    <FrameLayout
+                        android:layout_width="36dp"
+                        android:layout_height="36dp"
+                        android:background="@drawable/bg_nav_medal"
+                        android:duplicateParentState="true">
+
+                        <ImageView
+                            android:id="@+id/nav_home_icon"
+                            android:layout_width="18dp"
+                            android:layout_height="18dp"
+                            android:layout_gravity="center"
+                            android:contentDescription="@string/nav_home"
+                            android:duplicateParentState="true"
+                            android:src="@drawable/ic_nav_home"
+                            app:tint="@color/gold" />
+                    </FrameLayout>
 
                     <TextView
                         android:id="@+id/nav_home_label"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginStart="7dp"
+                        android:layout_marginTop="4dp"
                         android:fontFamily="sans-serif-medium"
+                        android:letterSpacing="0.18"
                         android:text="@string/nav_home"
                         android:textColor="@color/text_sub"
-                        android:textSize="12.5sp"
-                        android:visibility="visible" />
+                        android:textSize="9.5sp" />
                 </LinearLayout>
             </FrameLayout>
 
             <FrameLayout
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_weight="1">
+                android:layout_weight="1"
+                android:foreground="?attr/selectableItemBackground">
 
                 <LinearLayout
                     android:id="@+id/nav_stats"
                     android:layout_width="wrap_content"
                     android:layout_height="match_parent"
                     android:layout_gravity="center"
-                    android:background="@drawable/bg_nav_capsule"
+                    android:background="@android:color/transparent"
                     android:clickable="true"
                     android:focusable="true"
                     android:gravity="center"
-                    android:orientation="horizontal"
-                    android:paddingStart="20dp"
-                    android:paddingEnd="20dp">
+                    android:orientation="vertical"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp">
 
-                    <ImageView
-                        android:id="@+id/nav_stats_icon"
-                        android:layout_width="22dp"
-                        android:layout_height="22dp"
-                        android:contentDescription="@string/nav_stats"
-                        android:src="@drawable/ic_nav_stats"
-                        app:tint="@color/text_sub" />
+                    <FrameLayout
+                        android:layout_width="36dp"
+                        android:layout_height="36dp"
+                        android:background="@drawable/bg_nav_medal"
+                        android:duplicateParentState="true">
+
+                        <ImageView
+                            android:id="@+id/nav_stats_icon"
+                            android:layout_width="18dp"
+                            android:layout_height="18dp"
+                            android:layout_gravity="center"
+                            android:contentDescription="@string/nav_stats"
+                            android:duplicateParentState="true"
+                            android:src="@drawable/ic_nav_stats"
+                            app:tint="@color/gold" />
+                    </FrameLayout>
 
                     <TextView
                         android:id="@+id/nav_stats_label"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginStart="7dp"
+                        android:layout_marginTop="4dp"
                         android:fontFamily="sans-serif-medium"
+                        android:letterSpacing="0.18"
                         android:text="@string/nav_stats"
                         android:textColor="@color/text_sub"
-                        android:textSize="12.5sp"
-                        android:visibility="gone" />
+                        android:textSize="9.5sp" />
                 </LinearLayout>
             </FrameLayout>
 
             <FrameLayout
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_weight="1">
+                android:layout_weight="1"
+                android:foreground="?attr/selectableItemBackground">
 
                 <LinearLayout
                     android:id="@+id/nav_profile"
                     android:layout_width="wrap_content"
                     android:layout_height="match_parent"
                     android:layout_gravity="center"
-                    android:background="@drawable/bg_nav_capsule"
+                    android:background="@android:color/transparent"
                     android:clickable="true"
                     android:focusable="true"
                     android:gravity="center"
-                    android:orientation="horizontal"
-                    android:paddingStart="20dp"
-                    android:paddingEnd="20dp">
+                    android:orientation="vertical"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp">
 
-                    <ImageView
-                        android:id="@+id/nav_profile_icon"
-                        android:layout_width="22dp"
-                        android:layout_height="22dp"
-                        android:contentDescription="@string/nav_profile"
-                        android:src="@drawable/ic_nav_profile"
-                        app:tint="@color/text_sub" />
+                    <FrameLayout
+                        android:layout_width="36dp"
+                        android:layout_height="36dp"
+                        android:background="@drawable/bg_nav_medal"
+                        android:duplicateParentState="true">
+
+                        <ImageView
+                            android:id="@+id/nav_profile_icon"
+                            android:layout_width="18dp"
+                            android:layout_height="18dp"
+                            android:layout_gravity="center"
+                            android:contentDescription="@string/nav_profile"
+                            android:duplicateParentState="true"
+                            android:src="@drawable/ic_nav_profile"
+                            app:tint="@color/gold" />
+                    </FrameLayout>
 
                     <TextView
                         android:id="@+id/nav_profile_label"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginStart="7dp"
+                        android:layout_marginTop="4dp"
                         android:fontFamily="sans-serif-medium"
+                        android:letterSpacing="0.18"
                         android:text="@string/nav_profile"
                         android:textColor="@color/text_sub"
-                        android:textSize="12.5sp"
-                        android:visibility="gone" />
+                        android:textSize="9.5sp" />
                 </LinearLayout>
             </FrameLayout>
-            </LinearLayout>
 
-            <!-- 主操作停靠在底栏右侧：不再悬浮在列表上方，避免压住任何一笔金额 -->
-            <com.google.android.material.floatingactionbutton.FloatingActionButton
-                android:id="@+id/fab_add"
-                android:layout_width="56dp"
-                android:layout_height="56dp"
-                android:layout_gravity="center_vertical"
-                android:layout_marginStart="10dp"
-                android:contentDescription="@string/fab_add"
-                android:src="@android:drawable/ic_input_add"
-                app:backgroundTint="@color/brand_primary"
-                app:elevation="2dp"
-                app:tint="@color/white" />
+            </LinearLayout>
         </LinearLayout>
-    </LinearLayout></LinearLayout>
+    </LinearLayout>
+</LinearLayout>

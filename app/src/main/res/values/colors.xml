@@ -1,63 +1,94 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- 品牌色（墨绿 + 琥珀） -->
-    <color name="brand_primary">#1F6F5C</color>
-    <color name="brand_primary_dark">#14503F</color>
-    <!-- 首页头部底色：浅色与主色一致，深色模式下换成深卡片色，避免大面积亮绿刺眼 -->
-    <color name="brand_accent">#F2A93B</color>
-    <color name="bg_page">#F7F7F4</color>
-    <color name="card_white">#FFFFFF</color>
+    <!-- ============================================================
+         小账本 · 金库 6.0「殿堂级」
+         设计来源：docs/ui/金库版-v5/殿堂级.html
+         原则：整页是墨，金是材质——金出现在卡面/边框/大数字/图标，
+              正文用暖白，避免长时间阅读刺眼。
+         ============================================================ -->
 
-    <!-- 金额语义色 -->
-    <color name="expense_red">#D9534F</color>
-    <color name="income_green">#2E9E6B</color>
-    <color name="text_main">#1F2421</color>
-    <!-- 原 #8A8F8C 在 #F7F7F4 上对比度仅约 2.9:1，不达 4.5:1，按设计规范调深 -->
-    <color name="text_sub">#6B716D</color>
-    <color name="divider">#E6E6E0</color>
+    <!-- 金库原生 token -->
+    <color name="vault">#070505</color>        <!-- 金库黑：页面底 -->
+    <color name="vault_2">#12100C</color>      <!-- 深色次级面 -->
+    <color name="gold">#C9A227</color>         <!-- 主金 -->
+    <color name="gold_hi">#F6E7B0</color>      <!-- 金高光 -->
+    <color name="gold_dk">#8A6A1F</color>      <!-- 金暗部 -->
+    <color name="paper">#12100C</color>        <!-- 卡片底（深色） -->
+    <color name="paper_2">#1A1510</color>      <!-- 凹陷槽 -->
+    <color name="surface">#17120C</color>      <!-- 卡片、弹层 -->
+    <color name="ink">#F2E9D2</color>          <!-- 正文（暖白） -->
+    <color name="ink_2">#A2967F</color>        <!-- 次级文字 -->
+    <color name="wine">#7C1A24</color>
+    <color name="emerald">#1E6B52</color>
+    <color name="ruby">#E24A52</color>
+    <color name="ruby_dk">#8E141B</color>
 
-    <!-- 极简版新增：发丝线、进度槽、月份胶囊描边 -->
-    <color name="track">#ECEDE8</color>
-    <color name="chip_border">#DDDED8</color>
-    <color name="surface_soft">#EFEFE9</color>
-    <color name="brand_soft">#171F6F5C</color>
+    <!-- 语义名保持不变，只换值 -->
+    <color name="brand_primary">#E8C56A</color>
+    <color name="brand_primary_dark">#C9A227</color>
+    <color name="brand_accent">#FFF6D8</color>
+    <color name="bg_page">@color/vault</color>
+    <color name="card_white">@color/surface</color>
 
-    <!-- 记一笔：分类格子（未选中浅灰底 + 深灰图标，选中墨绿实心 + 白图标） -->
-    <color name="chip_bg">#F1F3EF</color>
-    <color name="chip_icon">#5F6662</color>
-    <color name="chip_selected_bg">#EEF4F1</color>
+    <!-- 金额语义色（锁定，不参与装饰） -->
+    <color name="expense_red">#E2705F</color>
+    <color name="income_green">#7FD3A8</color>
+    <color name="text_main">@color/ink</color>
+    <color name="text_sub">@color/ink_2</color>
+    <color name="divider">#2B2416</color>
 
-    <!-- 首页主卡：墨绿渐变 + 卡上白字层级 -->
-    <color name="hero_start">#2F8B73</color>
-    <color name="hero_end">#14523F</color>
-    <color name="hero_on">#FFFFFF</color>
-    <color name="hero_on_sub">#C2DDD4</color>
-    <color name="hero_on_income">#8BE8BC</color>
-    <color name="hero_pill">#26FFFFFF</color>
-    <color name="hero_pill_stroke">#4DFFFFFF</color>
-    <color name="hero_line">#33FFFFFF</color>
+    <color name="track">#241E14</color>
+    <color name="chip_border">#3A3120</color>
+    <color name="surface_soft">#1C1710</color>
+    <color name="brand_soft">#22C9A227</color>
 
-    <!-- 我的页功能图标：淡色底 + 同色系深色图标 -->
-    <color name="badge_budget">#F7E7C8</color>
-    <color name="badge_budget_fg">#A9721B</color>
-    <color name="badge_category">#DDE7F5</color>
-    <color name="badge_category_fg">#3A6B9E</color>
-    <color name="badge_sync">#D6EAE4</color>
-    <color name="badge_sync_fg">#1F6F5C</color>
-    <color name="badge_lock">#E6E1F3</color>
-    <color name="badge_lock_fg">#5B4E8C</color>
-    <color name="badge_io">#DCEBDC</color>
-    <color name="badge_io_fg">#2E7D4F</color>
-    <color name="badge_notify">#F7DFDA</color>
-    <color name="badge_notify_fg">#B4523F</color>
-    <color name="badge_theme">#E3E8EC</color>
-    <color name="badge_theme_fg">#4A5560</color>
+    <!-- 记一笔：分类格子 -->
+    <color name="chip_bg">#1B1710</color>
+    <color name="chip_icon">@color/gold</color>
+    <color name="chip_selected_bg">#F3E6C4</color>
 
-    <!-- 分类色板：低饱和，和墨绿主色同一调性，图表与图标共用 -->
+    <!-- 首页金库门 -->
+    <color name="hero_start">#181008</color>
+    <color name="hero_end">#080605</color>
+    <color name="hero_on">@color/gold_hi</color>
+    <color name="hero_on_sub">#B4A17A</color>
+    <color name="hero_on_income">#7FD3A8</color>
+    <color name="hero_pill">#26C9A227</color>
+    <color name="hero_pill_stroke">#66C9A227</color>
+    <color name="hero_line">#55E8C56A</color>
+    <color name="nav_off">#9A8F79</color>
 
-    <!-- 模板遗留色，被 themes.xml 引用 -->
+    <!-- 我的页功能图标 -->
+    <color name="badge_budget">#1C1710</color>
+    <color name="badge_budget_fg">@color/gold_hi</color>
+    <color name="badge_category">#1C1710</color>
+    <color name="badge_category_fg">@color/gold_hi</color>
+    <color name="badge_sync">#1C1710</color>
+    <color name="badge_sync_fg">@color/gold_hi</color>
+    <color name="badge_lock">#1C1710</color>
+    <color name="badge_lock_fg">@color/gold_hi</color>
+    <color name="badge_io">#1C1710</color>
+    <color name="badge_io_fg">@color/gold_hi</color>
+    <color name="badge_notify">#1C1710</color>
+    <color name="badge_notify_fg">@color/gold_hi</color>
+    <color name="badge_theme">#1C1710</color>
+    <color name="badge_theme_fg">@color/gold_hi</color>
+
+    <!-- 图标台 token -->
+    <color name="plate_off">#17130E</color>
+    <color name="plate_off_stroke">#332B1A</color>
+    <color name="plate_on_start">#FBF1D9</color>
+    <color name="plate_on_end">#EEDFB6</color>
+    <color name="plate_on_stroke">@color/gold</color>
+    <color name="plate_ripple">#33C9A227</color>
+    <color name="glyph_on">#1A1206</color>
+    <color name="glyph_off">#E8C56A</color>
+    <color name="row_badge">#17130E</color>
+    <color name="row_badge_stroke">#332B1A</color>
+    <color name="row_glyph">#E8C56A</color>
+    <color name="cat_dot">@color/gold</color>
+
     <color name="white">#FFFFFFFF</color>
-
-    <!-- 启动图标底色：与 brand_primary 一致，前景是白色账本 -->
-    <color name="ic_launcher_background">#1F6F5C</color>
+    <color name="ic_launcher_background">#0B0B0C</color>
+    <color name="gold_ink">#3A2708</color>
 </resources>

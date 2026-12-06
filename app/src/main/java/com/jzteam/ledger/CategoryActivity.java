@@ -1,7 +1,7 @@
 package com.jzteam.ledger;
 
 import android.app.AlertDialog;
-import android.graphics.drawable.GradientDrawable;
+import android.content.res.ColorStateList;
 import android.os.Bundle;
 import android.view.View;
 import android.view.ViewGroup;
@@ -16,6 +16,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
 
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.tabs.TabLayout;
@@ -181,10 +182,6 @@ public class CategoryActivity extends AppCompatActivity {
         dialog.show();
     }
 
-    private int dp(int value) {
-        return Math.round(getResources().getDisplayMetrics().density * value);
-    }
-
     private class CategoryAdapter extends BaseAdapter {
 
         @Override
@@ -222,13 +219,12 @@ public class CategoryActivity extends AppCompatActivity {
             holder.btnEdit.setVisibility(builtIn ? View.GONE : View.VISIBLE);
             holder.btnDelete.setVisibility(builtIn ? View.GONE : View.VISIBLE);
 
-            int color = Category.colorOf(type, name);
-            // 复用同一个 GradientDrawable，只改颜色：原来每行都 new 一个
-            holder.bg.setColor((0x22 << 24) | (color & 0x00FFFFFF));
-            holder.box.setBackground(holder.bg);
-
+            // 图标台：分类管理也走金线轨，一行一个纸槽徽章；
+            // 颜色只在统计环形图里出现，列表页不做「分类色板」。
+            holder.box.setBackgroundResource(R.drawable.bg_row_badge);
             holder.icon.setImageResource(Category.iconOf(type, name));
-            holder.icon.setColorFilter(color);
+            holder.icon.setImageTintList(ColorStateList.valueOf(
+                    ContextCompat.getColor(holder.icon.getContext(), R.color.row_glyph)));
 
             // 监听器要跟着当前行重新绑，否则复用的行会拿到上一行的分类名
             holder.btnEdit.setOnClickListener(v -> showEditDialog(name));
@@ -236,7 +232,7 @@ public class CategoryActivity extends AppCompatActivity {
             return view;
         }
 
-        /** 行内控件缓存 + 一个可复用的圆角背景 */
+        /** 行内控件缓存：图标底走 XML 里的 bg_row_badge，不再每次 new 圆角 */
         private class Holder {
             final TextView tvName;
             final TextView tvTag;
@@ -244,7 +240,6 @@ public class CategoryActivity extends AppCompatActivity {
             final ImageButton btnDelete;
             final FrameLayout box;
             final ImageView icon;
-            final GradientDrawable bg;
 
             Holder(View view) {
                 tvName = view.findViewById(R.id.tv_name);
@@ -253,9 +248,6 @@ public class CategoryActivity extends AppCompatActivity {
                 btnDelete = view.findViewById(R.id.btn_delete);
                 box = view.findViewById(R.id.icon_box);
                 icon = view.findViewById(R.id.iv_cat);
-                bg = new GradientDrawable();
-                bg.setShape(GradientDrawable.RECTANGLE);
-                bg.setCornerRadius(dp(11));
             }
         }
     }

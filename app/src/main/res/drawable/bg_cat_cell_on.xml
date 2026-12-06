@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- 分类格子选中时的整格底色 -->
-<shape xmlns:android="http://schemas.android.com/apk/res/android"
-    android:shape="rectangle">
-    <solid android:color="@color/chip_selected_bg" />
-    <corners android:radius="@dimen/cat_cell_radius" />
-</shape>

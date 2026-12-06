@@ -1,53 +1,69 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 夜间语义色覆盖：布局里都用语义名，这里换值即可，不用改布局 -->
+<!-- 夜间语义色覆盖：布局里都用语义名，这里换值即可，不用改布局
+     设计：docs/ui/金库版/设计方案.md §三
+     vault 不变，纸转墨，金提亮一档；深色不用阴影，用 1px 金边（22%） -->
 <resources>
-    <color name="bg_page">#12161A</color>
-    <color name="card_white">#1B2127</color>
-    <color name="text_main">#EDF1EE</color>
-    <color name="text_sub">#8B968F</color>
-    <color name="divider">#2A3137</color>
-    <!-- 浅色版新增的两个 token，深色下必须一起覆盖，否则深底上出现亮灰条 -->
-    <color name="track">#2F383F</color>
-    <color name="chip_border">#3A434A</color>
-    <color name="surface_soft">#222930</color>
-    <color name="brand_soft">#262F8A73</color>
+    <!-- 金库原生 token -->
+    <color name="vault">#0B0B0C</color>
+    <color name="vault_2">#141417</color>
+    <color name="gold">#E0BC55</color>          <!-- 深色提亮一档保证对比 -->
+    <color name="gold_hi">#F6E7B0</color>
+    <color name="gold_dk">#8A6A1F</color>
+    <color name="paper">#101312</color>
+    <color name="paper_2">#1A1D1B</color>
+    <color name="surface">#1C1F1D</color>
+    <color name="ink">#EDE9DC</color>
+    <color name="ink_2">#9A907B</color>
+    <color name="wine">#7A2233</color>
+    <color name="emerald">#1F7A62</color>
+
+    <color name="bg_page">@color/paper</color>
+    <color name="card_white">@color/surface</color>
+    <color name="text_main">@color/ink</color>
+    <color name="text_sub">@color/ink_2</color>
+    <color name="divider">#2E2B26</color>
+    <color name="track">@color/paper_2</color>
+    <color name="chip_border">#332F28</color>
+    <color name="surface_soft">@color/paper_2</color>
+    <color name="brand_soft">#26C9A227</color>
 
     <!-- 主色在深底上要提亮，否则按钮像禁用态 -->
-    <color name="brand_primary">#2F8A73</color>
-    <color name="brand_primary_dark">#0E3A2E</color>
+    <color name="brand_primary">#E0BC55</color>
+    <color name="brand_primary_dark">#8A6A1F</color>
 
     <!-- 金额语义色深底提亮，保证 4.5:1 -->
-    <color name="expense_red">#F08A84</color>
-    <color name="income_green">#5CC08F</color>
+    <color name="expense_red">#E08A7A</color>
+    <color name="income_green">#6FC49A</color>
 
-    <!-- 分类格子：深底上用比卡片略浅的灰，未选中图标用次文字色 -->
-    <color name="chip_bg">#232B31</color>
-    <color name="chip_icon">#8B968F</color>
-    <color name="chip_selected_bg">#1D2B27</color>
+    <!-- 分类格子：深底上用比卡片略浅的墨，未选中图标用次文字色 -->
+    <color name="chip_bg">@color/paper_2</color>
+    <color name="chip_icon">@color/ink_2</color>
+    <color name="chip_selected_bg">#332A15</color>
 
-    <!-- 首页主卡：深色下压暗一档，避免整块高亮刺眼 -->
-    <color name="hero_start">#27695A</color>
-    <color name="hero_end">#0F3529</color>
-    <color name="hero_on">#FFFFFF</color>
-    <color name="hero_on_sub">#A8CBBF</color>
-    <color name="hero_on_income">#7BD9AE</color>
-    <color name="hero_pill">#26FFFFFF</color>
-    <color name="hero_pill_stroke">#40FFFFFF</color>
-    <color name="hero_line">#2EFFFFFF</color>
+    <!-- 首页金库门：深色下压暗，黑金对比靠金边与金箔字撑住 -->
+    <color name="hero_start">#17171A</color>
+    <color name="hero_end">@color/vault</color>
+    <color name="hero_on">@color/gold_hi</color>
+    <color name="hero_on_sub">#9C8E6E</color>
+    <color name="hero_on_income">#7FD3A8</color>
+    <color name="hero_pill">#1FC9A227</color>
+    <color name="hero_pill_stroke">#4DC9A227</color>
+    <color name="hero_line">#2EC9A227</color>
+    <color name="nav_off">#8C8272</color>
 
-    <!-- 我的页功能图标：深底用低亮度底 + 提亮前景 -->
-    <color name="badge_budget">#3A2F1D</color>
-    <color name="badge_budget_fg">#E0AE5B</color>
-    <color name="badge_category">#1E2C3B</color>
-    <color name="badge_category_fg">#7FA8D4</color>
-    <color name="badge_sync">#1B302B</color>
-    <color name="badge_sync_fg">#5FBFA3</color>
-    <color name="badge_lock">#2A2438</color>
-    <color name="badge_lock_fg">#A99BD4</color>
-    <color name="badge_io">#1D2F22</color>
-    <color name="badge_io_fg">#6FC08A</color>
-    <color name="badge_notify">#33231F</color>
-    <color name="badge_notify_fg">#E08A74</color>
-    <color name="badge_theme">#242C33</color>
-    <color name="badge_theme_fg">#9BB0BE</color>
+    <!-- 我的页功能图标：深色同样统一金槽 + 金线，不做七色 -->
+    <color name="badge_budget">#221F18</color>
+    <color name="badge_budget_fg">@color/gold</color>
+    <color name="badge_category">#221F18</color>
+    <color name="badge_category_fg">@color/gold</color>
+    <color name="badge_sync">#221F18</color>
+    <color name="badge_sync_fg">@color/gold</color>
+    <color name="badge_lock">#221F18</color>
+    <color name="badge_lock_fg">@color/gold</color>
+    <color name="badge_io">#221F18</color>
+    <color name="badge_io_fg">@color/gold</color>
+    <color name="badge_notify">#221F18</color>
+    <color name="badge_notify_fg">@color/gold</color>
+    <color name="badge_theme">#221F18</color>
+    <color name="badge_theme_fg">@color/gold</color>
 </resources>

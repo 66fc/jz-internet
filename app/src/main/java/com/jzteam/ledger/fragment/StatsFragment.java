@@ -62,6 +62,11 @@ public class StatsFragment extends Fragment {
     private TextView btnDimIncome;
     private TextView tvBudgetInfo;
     private TextView tvBudgetPctBadge;
+    /** 6.0 金环：一条金色阶梯，从金高光到深铜，不再用 12 色分类盘。 */
+    private static final int[] GOLD_RAMP = {
+            0xFFF2D98F, 0xFFD2AC45, 0xFFA9862F, 0xFF7A5A18, 0xFF4A3A14
+    };
+
     private PieChart pieChart;
     private BarChart barChart;
     private LinearLayout legendContainer;
@@ -69,6 +74,10 @@ public class StatsFragment extends Fragment {
 
     private TextView tvServiceMeta;
     private TextView tvServiceCompare;
+    private TextView tvServiceExpense;
+    private TextView tvServicePrevExpense;
+    private TextView tvServiceIncome;
+    private TextView tvServicePrevIncome;
     private com.google.android.material.button.MaterialButton btnRunStats;
 
     private BillDao dao;
@@ -110,6 +119,10 @@ public class StatsFragment extends Fragment {
 
         tvServiceMeta = root.findViewById(R.id.tv_service_meta);
         tvServiceCompare = root.findViewById(R.id.tv_service_compare);
+        tvServiceExpense = root.findViewById(R.id.tv_service_expense);
+        tvServicePrevExpense = root.findViewById(R.id.tv_service_prev_expense);
+        tvServiceIncome = root.findViewById(R.id.tv_service_income);
+        tvServicePrevIncome = root.findViewById(R.id.tv_service_prev_income);
         btnRunStats = root.findViewById(R.id.btn_run_stats);
         btnRunStats.setOnClickListener(v -> {
             com.jzteam.ledger.service.StatsService.start(requireContext(), currentYm());
@@ -166,14 +179,32 @@ public class StatsFragment extends Fragment {
         if (stats == null) {
             tvServiceMeta.setText(R.string.stats_service_meta_none);
             tvServiceCompare.setText(R.string.stats_service_empty);
+            tvServiceExpense.setText("—");
+            tvServicePrevExpense.setText("—");
+            tvServiceIncome.setText("—");
+            tvServicePrevIncome.setText("—");
             return;
         }
         String time = new SimpleDateFormat("MM-dd HH:mm", Locale.CHINA)
                 .format(new Date(stats.updatedAt));
         tvServiceMeta.setText(getString(R.string.stats_service_meta_time, time));
-        tvServiceCompare.setText(getString(R.string.stats_service_line,
-                MoneyUtil.format(stats.expense), MoneyUtil.format(stats.income),
-                MoneyUtil.format(stats.prevExpense), MoneyUtil.format(stats.prevIncome)));
+        tvServiceExpense.setText(MoneyUtil.format(stats.expense));
+        tvServicePrevExpense.setText(MoneyUtil.format(stats.prevExpense));
+        tvServiceIncome.setText(MoneyUtil.format(stats.income));
+        tvServicePrevIncome.setText(MoneyUtil.format(stats.prevIncome));
+        if (stats.prevExpense <= 0d) {
+            tvServiceCompare.setText(R.string.stats_service_no_prev);
+        } else {
+            double pct = (stats.expense - stats.prevExpense) / stats.prevExpense * 100d;
+            if (Math.abs(pct) < 0.05d) {
+                tvServiceCompare.setText(R.string.stats_service_delta_flat);
+            } else {
+                String val = String.format(Locale.CHINA, "%.1f%%", Math.abs(pct));
+                tvServiceCompare.setText(getString(pct > 0
+                        ? R.string.stats_service_delta_up
+                        : R.string.stats_service_delta_down, val));
+            }
+        }
     }
 
     private String currentYm() {
@@ -195,12 +226,12 @@ public class StatsFragment extends Fragment {
 
     private void applyDimensionTabs() {
         boolean isExp = statsType == Bill.TYPE_EXPENSE;
-        btnDimExpense.setBackgroundResource(isExp ? R.drawable.bg_pill_selected : 0);
-        btnDimIncome.setBackgroundResource(isExp ? 0 : R.drawable.bg_pill_selected);
-        btnDimExpense.setTextColor(ContextCompat.getColor(requireContext(), 
-                isExp ? R.color.brand_primary : R.color.text_sub));
-        btnDimIncome.setTextColor(ContextCompat.getColor(requireContext(), 
-                isExp ? R.color.text_sub : R.color.income_green));
+        btnDimExpense.setBackgroundResource(isExp ? R.drawable.bg_segment_gold : 0);
+        btnDimIncome.setBackgroundResource(isExp ? 0 : R.drawable.bg_segment_gold);
+        btnDimExpense.setTextColor(ContextCompat.getColor(requireContext(),
+                isExp ? R.color.gold_ink : R.color.text_sub));
+        btnDimIncome.setTextColor(ContextCompat.getColor(requireContext(),
+                isExp ? R.color.text_sub : R.color.gold_ink));
     }
 
     public void refresh() {
@@ -210,9 +241,7 @@ public class StatsFragment extends Fragment {
         String ym = (getActivity() instanceof MainActivity)
                 ? ((MainActivity) getActivity()).getCurrentMonth()
                 : DateUtil.currentMonth();
-        tvSubtitle.setText(getString(R.string.stats_subtitle,
-                DateFormat.month(requireContext(), ym),
-                getString(R.string.stats_header_title)));
+        tvSubtitle.setText(DateFormat.month(requireContext(), ym).toUpperCase());
         setupBudget(ym);
         setupPieAndLegend(ym);
         setupRank(ym);
@@ -225,8 +254,8 @@ public class StatsFragment extends Fragment {
 
         if (budget <= 0) {
             tvBudgetInfo.setText(R.string.stats_budget_empty);
-            tvBudgetPctBadge.setText(R.string.profile_section_settings);
-            tvBudgetPctBadge.setTextColor(ContextCompat.getColor(requireContext(), R.color.brand_primary));
+            tvBudgetPctBadge.setText(R.string.stats_budget_set);
+            tvBudgetPctBadge.setTextColor(ContextCompat.getColor(requireContext(), R.color.gold_hi));
             return;
         }
 
@@ -237,8 +266,8 @@ public class StatsFragment extends Fragment {
                 MoneyUtil.format(Math.abs(remain)),
                 MoneyUtil.format(budget)));
         tvBudgetPctBadge.setText(getString(R.string.percent_value, pct));
-        tvBudgetPctBadge.setTextColor(ContextCompat.getColor(requireContext(), 
-                over ? R.color.expense_red : R.color.brand_primary));
+        tvBudgetPctBadge.setTextColor(ContextCompat.getColor(requireContext(),
+                over ? R.color.expense_red : R.color.gold_hi));
     }
 
     private void setupPieAndLegend(String ym) {
@@ -264,9 +293,11 @@ public class StatsFragment extends Fragment {
         List<PieEntry> entries = new ArrayList<>();
         List<Integer> colors = new ArrayList<>();
         long total = 0;
+        int idx = 0;
         for (BillDao.CategorySum sum : sums) {
             entries.add(new PieEntry(sum.amount / 100f, sum.category));
-            colors.add(Category.colorOf(statsType, sum.category));
+            colors.add(GOLD_RAMP[idx % GOLD_RAMP.length]);
+            idx++;
             total += sum.amount;
         }
 
@@ -279,13 +310,14 @@ public class StatsFragment extends Fragment {
         pieChart.getDescription().setEnabled(false);
         pieChart.getLegend().setEnabled(false);
         pieChart.setDrawEntryLabels(false);
-        pieChart.setHoleRadius(68f);
+        pieChart.setHoleRadius(76f);
         pieChart.setTransparentCircleRadius(0f);
-        pieChart.setHoleColor(ContextCompat.getColor(requireContext(), R.color.card_white));
+        pieChart.setHoleColor(android.graphics.Color.TRANSPARENT);
         pieChart.setCenterText((statsType == Bill.TYPE_EXPENSE ? "总支出\n" : "总收入\n")
                 + MoneyUtil.format(total));
-        pieChart.setCenterTextSize(12f);
-        pieChart.setCenterTextColor(ContextCompat.getColor(requireContext(), R.color.text_main));
+        pieChart.setCenterTextSize(18f);
+        pieChart.setCenterTextColor(ContextCompat.getColor(requireContext(), R.color.gold_hi));
+        pieChart.setRotationAngle(-90f);
         pieChart.animateY(500);
         pieChart.invalidate();
 
@@ -300,7 +332,7 @@ public class StatsFragment extends Fragment {
 
             GradientDrawable circle = new GradientDrawable();
             circle.setShape(GradientDrawable.OVAL);
-            circle.setColor(Category.colorOf(statsType, sum.category));
+            circle.setColor(GOLD_RAMP[i % GOLD_RAMP.length]);
             dot.setBackground(circle);
 
             int percent = total == 0 ? 0 : (int) Math.round(sum.amount * 100.0 / total);
@@ -336,7 +368,7 @@ public class StatsFragment extends Fragment {
             TextView tvValue = row.findViewById(R.id.tv_rank_value);
             ProgressBar pb = row.findViewById(R.id.pb_rank);
 
-            int catColor = Category.colorOf(statsType, sum.category);
+            int catColor = GOLD_RAMP[sums.indexOf(sum) % GOLD_RAMP.length];
             int percent = total == 0 ? 0 : (int) Math.round(sum.amount * 100.0 / total);
 
             ivIcon.setImageResource(Category.iconOf(statsType, sum.category));
@@ -376,11 +408,17 @@ public class StatsFragment extends Fragment {
 
         BarDataSet dataSet = new BarDataSet(entries, "");
         dataSet.setColors(barColors);
-        dataSet.setValueTextSize(10f);
+        dataSet.setValueTextSize(9.5f);
         dataSet.setValueTextColor(subColor);
+        dataSet.setValueFormatter(new ValueFormatter() {
+            @Override
+            public String getFormattedValue(float value) {
+                return value < 1f ? "" : String.valueOf(Math.round(value));
+            }
+        });
 
         BarData data = new BarData(dataSet);
-        data.setBarWidth(0.42f);
+        data.setBarWidth(0.5f);
         barChart.setData(data);
         barChart.getDescription().setEnabled(false);
         barChart.getLegend().setEnabled(false);
@@ -403,8 +441,8 @@ public class StatsFragment extends Fragment {
 
         YAxis leftAxis = barChart.getAxisLeft();
         leftAxis.setDrawAxisLine(false);
-        leftAxis.setGridColor(gridColor);
-        leftAxis.setTextColor(subColor);
+        leftAxis.setDrawGridLines(false);
+        leftAxis.setDrawLabels(false);
         leftAxis.setAxisMinimum(0f);
 
         barChart.getAxisRight().setEnabled(false);

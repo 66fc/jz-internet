@@ -1,6 +1,7 @@
 package com.jzteam.ledger;
 
 import android.content.Intent;
+import android.content.res.ColorStateList;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
@@ -15,6 +16,7 @@ import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.NotificationManagerCompat;
+import androidx.core.content.ContextCompat;
 
 import com.google.android.material.switchmaterial.SwitchMaterial;
 
@@ -190,9 +192,9 @@ public class AutoAccountingActivity extends AppCompatActivity {
         for (final Bill bill : pending) {
             View row = getLayoutInflater().inflate(R.layout.item_auto_pending, llPending, false);
             ImageView icon = row.findViewById(R.id.iv_cat);
-            int color = Category.colorOf(bill.type, bill.category);
             icon.setImageResource(Category.iconOf(bill.type, bill.category));
-            icon.setColorFilter(color);
+            icon.setImageTintList(ColorStateList.valueOf(
+                    ContextCompat.getColor(this, R.color.row_glyph)));
 
             TextView merchant = row.findViewById(R.id.tv_merchant);
             String name = bill.merchant != null && !bill.merchant.isEmpty()

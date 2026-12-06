@@ -1,8 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 悬浮导航栏的白色托盘：只有大圆角白底。
-     不加 elevation 也不加描边：圆角矩形的投影会在下方两角聚成灰块，描边又会在浅色底上显得发黑 -->
-<shape xmlns:android="http://schemas.android.com/apk/res/android"
-    android:shape="rectangle">
-    <solid android:color="@color/card_white" />
-    <corners android:radius="32dp" />
-</shape>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <gradient android:angle="90" android:startColor="#1A1510" android:endColor="#0A0806" />
+            <stroke android:width="1dp" android:color="@color/hero_line" />
+            <corners android:radius="32dp" />
+        </shape>
+    </item>
+    <item android:left="4dp" android:top="4dp" android:right="4dp" android:bottom="4dp">
+        <shape android:shape="rectangle">
+            <solid android:color="#00000000" />
+            <stroke android:width="1dp" android:color="#1AFFF6D8" />
+            <corners android:radius="29dp" />
+        </shape>
+    </item>
+</layer-list>

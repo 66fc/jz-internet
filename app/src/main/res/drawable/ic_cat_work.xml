@@ -1,10 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 金库版图标集 · 单色线稿（兼职工资：公文包）
+     24×24 视口，stroke 统一 1.6dp，round cap；颜色由调用方 tint，不写死。 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
     <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M 20 6 h -4 V 4 c 0 -1.11 -0.89 -2 -2 -2 h -4 c -1.11 0 -2 0.89 -2 2 v 2 H 4 c -1.11 0 -1.99 0.89 -1.99 2 L 2 19 c 0 1.11 0.89 2 2 2 h 16 c 1.11 0 2 -0.89 2 -2 V 8 c 0 -1.11 -0.89 -2 -2 -2 z m -6 0 h -4 V 4 h 4 v 2 z" />
-
+        android:fillColor="@android:color/transparent"
+        android:pathData="M3.6 9.4h16.8v9.4H3.6z"
+        android:strokeColor="@android:color/white"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="1.6" />
+    <path
+        android:fillColor="@android:color/transparent"
+        android:pathData="M9 9.4V7.4a1.8 1.8 0 0 1 1.8-1.8h2.4a1.8 1.8 0 0 1 1.8 1.8v2"
+        android:strokeColor="@android:color/white"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="1.6" />
+    <path
+        android:fillColor="@android:color/transparent"
+        android:pathData="M12 12.6v2.2"
+        android:strokeColor="@android:color/white"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="1.6" />
 </vector>

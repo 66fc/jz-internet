@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- 分类图标块：选中（墨绿实心） -->
-<shape xmlns:android="http://schemas.android.com/apk/res/android"
-    android:shape="rectangle">
-    <solid android:color="@color/brand_primary" />
-    <corners android:radius="@dimen/cat_chip_radius" />
-</shape>

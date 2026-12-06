@@ -4,11 +4,12 @@ import android.app.AlertDialog;
 import android.app.DatePickerDialog;
 import android.content.res.ColorStateList;
 import android.graphics.Typeface;
-import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextUtils;
 import android.view.LayoutInflater;
+import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
@@ -21,6 +22,7 @@ import android.widget.RadioGroup;
 import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
+import android.view.animation.DecelerateInterpolator;
 
 import androidx.core.content.ContextCompat;
 import androidx.appcompat.app.AppCompatActivity;
@@ -55,8 +57,6 @@ public class AddBillActivity extends AppCompatActivity {
     public static final String EXTRA_PREFILL_NOTE = "prefill_note";
     public static final String EXTRA_PREFILL_TYPE = "prefill_type";
 
-    /** 二级分类弹层里图标的底色透明度 */
-    private static final int ALPHA_NORMAL = 0x26000000;
     /** 币种代码，顺序与 currency_* 文案一一对应 */
     private static final String[] CURRENCY_CODES = {"CNY", "USD", "HKD", "JPY", "EUR", "GBP"};
     private static final String CURRENCY_CNY = "CNY";
@@ -306,6 +306,36 @@ public class AddBillActivity extends AppCompatActivity {
         renderCategoryGrid();
     }
 
+    /**
+     * 图标台 §03「按压」：整块缩到 93%，120ms 缓出；抬起回弹。
+     * <p>
+     * 监听挂在整格上、返回 false，点击事件照常向下传给 OnClickListener——
+     * 只借一次触摸信号做动效，不抢点击。scale 作用在 56dp 的图版上，
+     * 分类名不跟着抖，否则 8 个格子同时按下去时会像在打嗝。
+     */
+    private void pressFeedback(View cell, View plate) {
+        cell.setOnTouchListener((v, event) -> {
+            switch (event.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    plate.animate().scaleX(0.93f).scaleY(0.93f)
+                            .setDuration(120)
+                            .setInterpolator(new DecelerateInterpolator())
+                            .start();
+                    break;
+                case MotionEvent.ACTION_UP:
+                case MotionEvent.ACTION_CANCEL:
+                    plate.animate().scaleX(1f).scaleY(1f)
+                            .setDuration(120)
+                            .setInterpolator(new DecelerateInterpolator())
+                            .start();
+                    break;
+                default:
+                    break;
+            }
+            return false;
+        });
+    }
+
     private void renderCategoryGrid() {
         gridCategories.removeAllViews();
         if (categories == null) {
@@ -315,26 +345,41 @@ public class AddBillActivity extends AppCompatActivity {
 
         for (String catName : categories) {
             View cell = inflater.inflate(R.layout.item_category_grid, gridCategories, false);
-            View root = cell.findViewById(R.id.cat_cell_root);
             FrameLayout iconBox = cell.findViewById(R.id.cat_icon_box);
             ImageView ivIcon = cell.findViewById(R.id.iv_cat_icon);
             TextView tvName = cell.findViewById(R.id.tv_cat_name);
+            View dot = cell.findViewById(R.id.cat_sel_dot);
 
             boolean selected = catName.equals(selectedCategory);
 
-            // 设计规范 §5「记一笔」：选中 = 墨绿实心圆角块 + 白图标；未选中 = 浅灰底 + 深灰图标。
-            // 不用分类色做底，否则 8 个分类会各带一种底色，选中态反而看不出来。
-            root.setBackgroundResource(selected ? R.drawable.bg_cat_cell_on : 0);
+            // 图标台 §01：只有两种底——未选中纸槽、选中金箔。
+            // 不用分类色做底，否则 8 个分类各带一种底色，选中态反而看不出来。
             iconBox.setBackgroundResource(
-                    selected ? R.drawable.bg_cat_icon_on : R.drawable.bg_cat_icon_off);
-
-            ivIcon.setImageResource(Category.iconOf(type, catName));
-            ivIcon.setImageTintList(ColorStateList.valueOf(ContextCompat.getColor(
-                    this, selected ? R.color.white : R.color.chip_icon)));
+                    selected ? R.drawable.bg_cat_plate_on : R.drawable.bg_cat_plate_off);
+            // 「记一笔」走写实手办轨：彩色位图不能跟随 glyph tint，尺寸也要放大到 44dp 才看得清脸。
+            // 自定义分类没有手办，回落成金线矢量 + tint。
+            int icon3d = Category.icon3dOf(type, catName);
+            if (icon3d != 0) {
+                ivIcon.setImageResource(icon3d);
+                ivIcon.setImageTintList(null);
+                int side = getResources().getDimensionPixelSize(R.dimen.cat_plate_icon_3d);
+                FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) ivIcon.getLayoutParams();
+                lp.width = side;
+                lp.height = side;
+                lp.gravity = Gravity.CENTER;
+                ivIcon.setLayoutParams(lp);
+            } else {
+                ivIcon.setImageResource(Category.iconOf(type, catName));
+                ivIcon.setImageTintList(ColorStateList.valueOf(ContextCompat.getColor(
+                        this, selected ? R.color.glyph_on : R.color.glyph_off)));
+            }
+            dot.setVisibility(selected ? View.VISIBLE : View.GONE);
             tvName.setText(catName);
             tvName.setTextColor(ContextCompat.getColor(
-                    this, selected ? R.color.brand_primary : R.color.text_sub));
+                    this, selected ? R.color.text_main : R.color.text_sub));
             tvName.setTypeface(null, selected ? Typeface.BOLD : Typeface.NORMAL);
+
+            pressFeedback(cell, iconBox);
 
             cell.setOnClickListener(v -> {
                 // 「其他」不是终点：点开二级分类，选完自动加入列表
@@ -362,7 +407,6 @@ public class AddBillActivity extends AppCompatActivity {
         }
 
         GridLayout grid = sheet.findViewById(R.id.grid_more);
-        float density = getResources().getDisplayMetrics().density;
         LayoutInflater inflater = LayoutInflater.from(this);
 
         for (int i = 0; i < Category.MORE_NAMES.length; i++) {
@@ -372,16 +416,15 @@ public class AddBillActivity extends AppCompatActivity {
             ImageView ivIcon = cell.findViewById(R.id.iv_cat_icon);
             TextView tvName = cell.findViewById(R.id.tv_cat_name);
 
-            int catColor = Category.colorOf(type, name);
-            GradientDrawable box = new GradientDrawable();
-            box.setShape(GradientDrawable.RECTANGLE);
-            box.setCornerRadius(12f * density);
-            box.setColor((catColor & 0x00FFFFFF) | ALPHA_NORMAL);
-            iconBox.setBackground(box);
-
+            // 二级分类也走同一条轨道：纸槽底 + 金线。这里没有选中态，
+            // 所以统一用未选中底，避免用户在弹层里又看到一片彩色格子。
+            iconBox.setBackgroundResource(R.drawable.bg_cat_plate_off);
             ivIcon.setImageResource(Category.MORE_ICONS[i]);
-            ivIcon.setColorFilter(catColor);
+            ivIcon.setImageTintList(ColorStateList.valueOf(
+                    ContextCompat.getColor(this, R.color.glyph_off)));
             tvName.setText(name);
+
+            pressFeedback(cell, iconBox);
 
             cell.setOnClickListener(v -> {
                 addCustomCategory(name);

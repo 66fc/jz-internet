@@ -16,8 +16,8 @@
 
         <ImageView
             android:id="@+id/iv_rank_icon"
-            android:layout_width="15dp"
-            android:layout_height="15dp"
+            android:layout_width="18dp"
+            android:layout_height="18dp"
             android:contentDescription="@null"
             tools:src="@drawable/ic_cat_shopping" />
 
@@ -29,16 +29,17 @@
             android:layout_weight="1"
             android:fontFamily="sans-serif-medium"
             android:textColor="@color/text_main"
-            android:textSize="13sp"
+            android:textSize="14sp"
             tools:text="购物" />
 
         <TextView
             android:id="@+id/tv_rank_value"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:fontFamily="sans-serif-medium"
             android:fontFeatureSettings="tnum"
-            android:textColor="@color/text_sub"
-            android:textSize="12.5sp"
+            android:textColor="@color/text_main"
+            android:textSize="13.5sp"
             tools:text="¥129.00 · 53%" />
 
         <ImageView
@@ -56,9 +57,10 @@
         android:id="@+id/pb_rank"
         style="@android:style/Widget.Material.ProgressBar.Horizontal"
         android:layout_width="match_parent"
-        android:layout_height="5dp"
+        android:layout_height="6dp"
         android:layout_marginTop="6dp"
         android:max="100"
         android:progress="53"
         android:progressBackgroundTint="@color/track" />
 </LinearLayout>
+

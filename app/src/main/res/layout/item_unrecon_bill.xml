@@ -13,15 +13,17 @@
     android:paddingEnd="@dimen/space_2"
     android:paddingBottom="@dimen/space_3">
 
+    <!-- 图标台 §06：与首页列表同一套金线徽章，不再按分类上色 -->
     <FrameLayout
         android:id="@+id/icon_box"
-        android:layout_width="36dp"
-        android:layout_height="36dp">
+        android:layout_width="@dimen/row_badge_size"
+        android:layout_height="@dimen/row_badge_size"
+        android:background="@drawable/bg_row_badge">
 
         <ImageView
             android:id="@+id/iv_cat"
-            android:layout_width="18dp"
-            android:layout_height="18dp"
+            android:layout_width="@dimen/row_badge_icon"
+            android:layout_height="@dimen/row_badge_icon"
             android:layout_gravity="center"
             android:contentDescription="@null"
             tools:src="@drawable/ic_cat_food" />

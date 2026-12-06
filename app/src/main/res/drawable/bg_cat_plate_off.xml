@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 分类格 · 未选中：不画底，只留金色涟漪（图标台 .cell .fg 默认透明）
+     8 个格子各扣一个纸槽，等于给未选中态也上了权重，选中态就浮不起来；
+     设计台只在选中时给金箔底，这里照做。 -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="@color/plate_ripple">
+
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="#00000000" />
+            <corners android:radius="@dimen/cat_chip_radius" />
+        </shape>
+    </item>
+
+    <item android:id="@android:id/mask">
+        <shape android:shape="rectangle">
+            <solid android:color="#FFFFFFFF" />
+            <corners android:radius="@dimen/cat_chip_radius" />
+        </shape>
+    </item>
+</ripple>

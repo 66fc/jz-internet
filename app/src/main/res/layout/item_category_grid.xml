@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- 记一笔 · 分类格（图标台 01 分类格）
+     56dp 金色图版 + 34dp 线稿 + 右上小金点；整格是热区（≥48dp），
+     视觉块缩到 56dp，但点击区由 root 的 padding 撑到 64dp 以上。 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/cat_cell_root"
@@ -7,21 +10,33 @@
     android:layout_columnWeight="1"
     android:gravity="center"
     android:orientation="vertical"
-    android:paddingTop="8dp"
-    android:paddingBottom="8dp">
+    android:paddingTop="6dp"
+    android:paddingBottom="6dp">
 
     <FrameLayout
         android:id="@+id/cat_icon_box"
-        android:layout_width="42dp"
-        android:layout_height="42dp">
+        android:layout_width="@dimen/cat_plate_size"
+        android:layout_height="@dimen/cat_plate_size">
 
         <ImageView
             android:id="@+id/iv_cat_icon"
-            android:layout_width="20dp"
-            android:layout_height="20dp"
+            android:layout_width="@dimen/cat_plate_icon"
+            android:layout_height="@dimen/cat_plate_icon"
             android:layout_gravity="center"
             android:contentDescription="@null"
             tools:src="@drawable/ic_cat_food" />
+
+        <!-- 已选小金点：图标台里唯一的「已选」标记，替代整格变色 -->
+        <View
+            android:id="@+id/cat_sel_dot"
+            android:layout_width="5dp"
+            android:layout_height="5dp"
+            android:layout_gravity="top|end"
+            android:layout_marginTop="6dp"
+            android:layout_marginEnd="6dp"
+            android:background="@drawable/bg_cat_dot"
+            android:visibility="gone"
+            tools:visibility="visible" />
     </FrameLayout>
 
     <TextView
