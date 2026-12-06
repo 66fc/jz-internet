@@ -64,6 +64,8 @@ import com.jzteam.ledger.util.PasswordPolicy;
 import com.jzteam.ledger.util.PhoneUtil;
 import com.jzteam.ledger.util.Prefs;
 import com.jzteam.ledger.util.SortSheet;
+import com.jzteam.ledger.update.UpdateManager;
+import com.jzteam.ledger.update.UpdatePrompt;
 
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
@@ -273,8 +275,10 @@ public class MainActivity extends AppCompatActivity {
                 .setOnClickListener(v -> startActivity(
                         new Intent(MainActivity.this, CategoryActivity.class)));
         profilePage.findViewById(R.id.row_profile_about)
-                .setOnClickListener(v -> showInfoSheet(R.string.profile_about,
-                        getString(R.string.profile_about_message), 0, R.string.notify_dialog_ok, null));
+                .setOnClickListener(v -> showInfoSheet(getString(R.string.profile_about),
+                        getString(R.string.profile_about_message), R.string.check_update,
+                        () -> UpdatePrompt.check(this, true),
+                        R.string.notify_dialog_ok, null));
 
         SwitchMaterial swDark = profilePage.findViewById(R.id.sw_dark_mode);
         swDark.setChecked(prefs.isDarkMode());
@@ -1466,6 +1470,9 @@ public class MainActivity extends AppCompatActivity {
         SyncManager.get(this).addObserver(syncObserver);
         // 同理：自动记账也在后台落库，前台可见时要立刻跟上，不能等下次 onResume
         BillEvents.register(billsChanged);
+        // 应用内更新：从“安装未知应用”设置页回来时继续安装；启动时静默检查（6 小时一次）
+        UpdateManager.get(this).resumePendingInstall(this);
+        UpdatePrompt.check(this, false);
     }
 
     @Override

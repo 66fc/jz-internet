@@ -12,4 +12,8 @@
     <files-path
         name="internal_documents"
         path="documents/" />
+    <!-- 应用内更新：DownloadManager 下载到 getExternalFilesDir(null)/update/ -->
+    <external-files-path
+        name="update"
+        path="update/" />
 </paths>
