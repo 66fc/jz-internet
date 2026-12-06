@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 仅 debug 构建：注册测试注入器，release 包不会合并这个文件 -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+        <receiver
+            android:name=".service.DebugInjectReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.jzteam.ledger.DEBUG_INJECT" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>

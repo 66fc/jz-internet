@@ -671,6 +671,65 @@
                 android:layout_marginEnd="14dp"
                 android:background="@color/divider" />
 
+            <!-- 自动记账：监听状态、待确认、未对账，集中在一个二级页里 -->
+            <LinearLayout
+                android:id="@+id/row_profile_auto"
+                android:layout_width="match_parent"
+                android:layout_height="56dp"
+                android:background="?attr/selectableItemBackground"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="14dp"
+                android:paddingEnd="14dp">
+
+                <FrameLayout
+                    android:layout_width="30dp"
+                    android:layout_height="30dp"
+                    android:background="@drawable/bg_icon_badge"
+                    android:backgroundTint="@color/badge_notify">
+
+                    <ImageView
+                        android:layout_width="17dp"
+                        android:layout_height="17dp"
+                        android:layout_gravity="center"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_row_notify"
+                        app:tint="@color/badge_notify_fg" />
+                </FrameLayout>
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="@dimen/space_3"
+                    android:layout_weight="1"
+                    android:text="@string/auto_accounting_title"
+                    android:textColor="@color/text_main"
+                    android:textSize="14sp" />
+
+                <TextView
+                    android:id="@+id/tv_profile_auto_state"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textColor="@color/text_sub"
+                    android:textSize="12.5sp"
+                    tools:text="0 笔待确认" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="4dp"
+                    android:text="@string/chevron_right"
+                    android:textColor="@color/text_sub"
+                    android:textSize="15sp" />
+            </LinearLayout>
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_marginStart="56dp"
+                android:layout_marginEnd="14dp"
+                android:background="@color/divider" />
+
             <LinearLayout
                 android:id="@+id/row_profile_reminder"
                 android:layout_width="match_parent"

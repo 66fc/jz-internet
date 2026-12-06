@@ -40,8 +40,6 @@ import androidx.viewpager2.widget.ViewPager2;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.floatingactionbutton.FloatingActionButton;
-import com.google.android.material.tabs.TabLayout;
-import com.google.android.material.tabs.TabLayoutMediator;
 import com.google.android.material.switchmaterial.SwitchMaterial;
 import com.google.android.material.textfield.TextInputLayout;
 import com.jzteam.ledger.db.Bill;
@@ -59,6 +57,8 @@ import com.jzteam.ledger.util.Category;
 import com.jzteam.ledger.util.DateFormat;
 import com.jzteam.ledger.util.DateUtil;
 import com.jzteam.ledger.util.DbExecutor;
+import com.jzteam.ledger.auto.BillEvents;
+import com.jzteam.ledger.auto.Reconciler;
 import com.jzteam.ledger.util.MoneyUtil;
 import com.jzteam.ledger.util.PasswordPolicy;
 import com.jzteam.ledger.util.PhoneUtil;
@@ -107,7 +107,9 @@ public class MainActivity extends AppCompatActivity {
 
     private View homeHeader;
     private View headerDivider;
-    private TabLayout tabLayout;
+    private View homeSegment;
+    private TextView btnFeedExpense;
+    private TextView btnFeedIncome;
     private ViewPager2 viewPager;
     private View statsContainer;
     private View profilePage;
@@ -124,6 +126,7 @@ public class MainActivity extends AppCompatActivity {
     private TextView tvProfileBalance;
     private TextView tvProfileCategoryCount;
     private TextView tvProfileNotifyState;
+    private TextView tvProfileAutoState;
     private TextView tvProfileReminderState;
     private TextView tvProfileCloudState;
 
@@ -207,7 +210,9 @@ public class MainActivity extends AppCompatActivity {
 
         homeHeader = findViewById(R.id.home_header);
         headerDivider = findViewById(R.id.header_divider);
-        tabLayout = findViewById(R.id.tab_layout);
+        homeSegment = findViewById(R.id.home_segment);
+        btnFeedExpense = findViewById(R.id.btn_feed_expense);
+        btnFeedIncome = findViewById(R.id.btn_feed_income);
         viewPager = findViewById(R.id.view_pager);
         statsContainer = findViewById(R.id.stats_container);
         profilePage = findViewById(R.id.profile_page);
@@ -220,12 +225,21 @@ public class MainActivity extends AppCompatActivity {
         tvProfileBalance = profilePage.findViewById(R.id.tv_profile_balance);
         tvProfileCategoryCount = profilePage.findViewById(R.id.tv_profile_category_count);
         tvProfileNotifyState = profilePage.findViewById(R.id.tv_profile_notify_state);
+        tvProfileAutoState = profilePage.findViewById(R.id.tv_profile_auto_state);
         tvProfileReminderState = profilePage.findViewById(R.id.tv_profile_reminder_state);
         tvProfileCloudState = profilePage.findViewById(R.id.tv_profile_cloud_state);
 
         viewPager.setAdapter(new HomePagerAdapter(this));
-        new TabLayoutMediator(tabLayout, viewPager, (tab, position) ->
-                tab.setText(position == 0 ? R.string.tab_expense : R.string.tab_income)).attach();
+        // 分段与 ViewPager 双向同步：点分段切页，左右滑也能反过来更新高亮
+        btnFeedExpense.setOnClickListener(v -> viewPager.setCurrentItem(0, true));
+        btnFeedIncome.setOnClickListener(v -> viewPager.setCurrentItem(1, true));
+        viewPager.registerOnPageChangeCallback(new ViewPager2.OnPageChangeCallback() {
+            @Override
+            public void onPageSelected(int position) {
+                styleSegment(position == 1);
+            }
+        });
+        styleSegment(false);
 
         fab.setOnClickListener(v ->
                 startActivity(new Intent(MainActivity.this, AddBillActivity.class)));
@@ -248,6 +262,9 @@ public class MainActivity extends AppCompatActivity {
                 .setOnClickListener(v -> showBindPhoneSheet());
         profilePage.findViewById(R.id.row_profile_notify)
                 .setOnClickListener(v -> showNotifyDialog());
+        profilePage.findViewById(R.id.row_profile_auto)
+                .setOnClickListener(v -> startActivity(
+                        new Intent(MainActivity.this, AutoAccountingActivity.class)));
         profilePage.findViewById(R.id.row_profile_privacy)
                 .setOnClickListener(v -> showPrivacyPolicy());
         profilePage.findViewById(R.id.row_profile_clear)
@@ -315,6 +332,21 @@ public class MainActivity extends AppCompatActivity {
         showSection(itemId);
     }
 
+    /**
+     * 分段选中态：选中项实心胶囊 + 主色，另一项透明 + 次色。
+     * 只有「选中/未选中」两种状态，不再有下划线滑动的中间态，读起来就是筛选器而不是页签。
+     */
+    private void styleSegment(boolean incomeSelected) {
+        setSegment(btnFeedExpense, !incomeSelected);
+        setSegment(btnFeedIncome, incomeSelected);
+    }
+
+    private void setSegment(TextView v, boolean selected) {
+        v.setBackgroundResource(selected ? R.drawable.bg_pill_selected : 0);
+        v.setTextColor(ContextCompat.getColor(this,
+                selected ? R.color.brand_primary : R.color.text_sub));
+    }
+
     /** 底部导航：首页（汇总 + 支出/收入） / 统计 / 我的 */
     private void showSection(int itemId) {
         currentSection = itemId;
@@ -323,7 +355,7 @@ public class MainActivity extends AppCompatActivity {
 
         homeHeader.setVisibility(home ? View.VISIBLE : View.GONE);
         headerDivider.setVisibility(home ? View.VISIBLE : View.GONE);
-        tabLayout.setVisibility(home ? View.VISIBLE : View.GONE);
+        homeSegment.setVisibility(home ? View.VISIBLE : View.GONE);
         viewPager.setVisibility(home ? View.VISIBLE : View.GONE);
         fab.setVisibility(home ? View.VISIBLE : View.GONE);
         statsContainer.setVisibility(stats ? View.VISIBLE : View.GONE);
@@ -379,8 +411,23 @@ public class MainActivity extends AppCompatActivity {
                 }
             }, 1200);
         }
-        tvProfileReminderState.setText(prefs.isReminderEnabled()
-                ? getString(R.string.reminder_on, timeText(prefs.getReminderHour(), prefs.getReminderMinute()))
+
+        // 自动记账入口只显示最要紧的数字：还有几笔等用户确认，以及几笔只有通知没有账单
+        int pendingCount = dao.countByStatus(Bill.STATUS_PENDING);
+        int unreconCount = dao.countUnreconciled();
+        final String autoState;
+        if (pendingCount > 0 && unreconCount > 0) {
+            autoState = getString(R.string.auto_status_both, pendingCount, unreconCount);
+        } else if (pendingCount > 0) {
+            autoState = getString(R.string.auto_status_pending_count, pendingCount);
+        } else if (unreconCount > 0) {
+            autoState = getString(R.string.auto_status_unrecon_only, unreconCount);
+        } else {
+            autoState = getString(R.string.auto_status_none);
+        }
+        tvProfileAutoState.setText(autoState);
+
+        tvProfileReminderState.setText(prefs.isReminderEnabled()                ? getString(R.string.reminder_on, timeText(prefs.getReminderHour(), prefs.getReminderMinute()))
                 : getString(R.string.profile_notify_off));
         tvProfileCloudState.setText(cloudStateText());
     }
@@ -1155,13 +1202,16 @@ public class MainActivity extends AppCompatActivity {
                             Toast.LENGTH_LONG).show();
                     return;
                 }
-                showImportSheet(result);
+                // 先只读地算一遍对账：预览里要能看出「其中多少笔其实已经记过了」
+                Reconciler.Plan plan = Reconciler.plan(dao, result.bills,
+                        result.dateFrom, result.dateTo);
+                showImportSheet(result, plan);
             });
         });
     }
 
     /** 导入结果用底部弹层呈现：大号合计 + 一行明细，比系统白框更贴整体风格 */
-    private void showImportSheet(BillImporter.Result result) {
+    private void showImportSheet(BillImporter.Result result, Reconciler.Plan plan) {
         BottomSheetDialog dialog = new BottomSheetDialog(this);
         View view = getLayoutInflater().inflate(R.layout.sheet_import, null);
         dialog.setContentView(view);
@@ -1182,22 +1232,32 @@ public class MainActivity extends AppCompatActivity {
                         ? getString(R.string.import_clean_line)
                         : getString(R.string.import_skipped_line, result.duplicates, result.skipped));
 
+        TextView reconView = view.findViewById(R.id.tv_import_recon);
+        if (plan == null || plan.total() == 0) {
+            reconView.setVisibility(View.GONE);
+        } else {
+            reconView.setText(getString(R.string.import_recon_preview,
+                    plan.matched, plan.inserted, plan.conflicts));
+        }
+
         view.findViewById(R.id.btn_import_cancel).setOnClickListener(v -> dialog.dismiss());
         view.findViewById(R.id.btn_import_confirm).setOnClickListener(v -> {
             dialog.dismiss();
             // 批量写库放子线程 + 单事务：要么全成功，要么一条不写，
             // 中途失败不会留下「导入了一半」的中间状态
-            final List<Bill> pending = result.bills;
             IO.execute(() -> {
-                final int inserted = dao.insertAll(pending);
+                // 补单号 / 新增 / 冲突退回待确认，全部在同一个子线程里按计划执行
+                final Reconciler.Result rr = Reconciler.apply(dao, plan);
                 runOnUiThread(() -> {
                     if (isFinishing() || isDestroyed()) {
                         return;
                     }
-                    Toast.makeText(this, getString(R.string.import_done, inserted),
-                            Toast.LENGTH_SHORT).show();
+                    Toast.makeText(this, getString(R.string.import_done_recon,
+                                    rr.inserted, rr.matched, rr.conflicts + rr.notifyOnly),
+                            Toast.LENGTH_LONG).show();
                     refreshAll();
                     bindProfile();
+                    BillEvents.notifyChanged();
                     // 导入的几十上百条不该等用户手动同步
                     SyncManager.get(this).requestSync();
                 });
@@ -1287,8 +1347,11 @@ public class MainActivity extends AppCompatActivity {
     /** 主动请求系统重新绑定监听服务；未授权时请求是无害的，系统不会绑 */
     private void requestListenerRebind() {
         try {
-            NotificationListenerService.requestRebind(new ComponentName(
-                    this, com.jzteam.ledger.service.PayNotificationService.class));
+            // requestRebind 是 API 24 才有的静态方法，minSdk 21 必须先判版本
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                NotificationListenerService.requestRebind(new ComponentName(
+                        this, com.jzteam.ledger.service.PayNotificationService.class));
+            }
         } catch (Exception ignored) {
             // 个别 ROM 上这个调用会抛，忽略即可，不影响手动去设置里授权
         }
@@ -1378,6 +1441,7 @@ public class MainActivity extends AppCompatActivity {
                             Toast.LENGTH_SHORT).show();
                     refreshAll();
                     bindProfile();
+                    BillEvents.notifyChanged();
                     // 清空也要同步：deleteAll 记的是墓碑，推上去云端才会一起清掉
                     SyncManager.get(this).requestSync();
                 });
@@ -1400,6 +1464,8 @@ public class MainActivity extends AppCompatActivity {
         SyncManager.get(this).syncIfStale();
         // 自动同步是后台发生的，没有等待者；注册观察者，拉回数据后立刻刷新界面
         SyncManager.get(this).addObserver(syncObserver);
+        // 同理：自动记账也在后台落库，前台可见时要立刻跟上，不能等下次 onResume
+        BillEvents.register(billsChanged);
     }
 
     @Override
@@ -1437,6 +1503,9 @@ public class MainActivity extends AppCompatActivity {
             });
         });
     }
+
+    /** 后台落账的回调：主线程，直接刷 */
+    private final BillEvents.Listener billsChanged = this::refreshAll;
 
     private void refreshAll() {
         refreshSummary();

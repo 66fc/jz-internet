@@ -21,6 +21,23 @@ public class BillDao {
 
     private final DbHelper helper;
 
+    /**
+     * 统计口径：只算「已确认」且非资金往来（转账/红包）的交易。
+     * <p>
+     * 待确认账单金额本身可能识别错，先算进统计会直接污染月度汇总；转账和红包是资金
+     * 左右手倒，记进消费会让「本月花了多少」彻底失真，所以这两类单独记账但不计收支。
+     */
+    private static final String STATS_FILTER = " AND " + DbHelper.COL_STATUS + "=1"
+            + " AND " + DbHelper.COL_KIND + " NOT IN (" + Bill.KIND_TRANSFER + ","
+            + Bill.KIND_REDPACKET + ")";
+
+    /**
+     * 退款按负数计入总额：原交易 100、退款 30，净支出应为 70。
+     * 退款单独成一条账单（不修改原交易金额），靠这个符号在做汇总时抵消。
+     */
+    private static final String AMOUNT_SIGNED = "CASE WHEN " + DbHelper.COL_KIND + "="
+            + Bill.KIND_REFUND + " THEN -" + DbHelper.COL_AMOUNT + " ELSE " + DbHelper.COL_AMOUNT + " END";
+
     public BillDao(Context context) {
         this.helper = DbHelper.get(context);
     }
@@ -99,6 +116,19 @@ public class BillDao {
         cv.put(DbHelper.COL_SYNC_UUID, bill.syncUuid);
         cv.put(DbHelper.COL_UPDATED_AT, bill.updatedAt);
         cv.put(DbHelper.COL_DIRTY, bill.dirty ? 1 : 0);
+        // v9 自动记账字段：手工/导入/通知三条路径共用，缺省值即「手工来源 + 普通交易 + 已确认」
+        cv.put(DbHelper.COL_SOURCE, bill.source);
+        cv.put(DbHelper.COL_KIND, bill.kind);
+        if (bill.merchant != null) {
+            cv.put(DbHelper.COL_MERCHANT, bill.merchant);
+        }
+        cv.put(DbHelper.COL_TXN_TIME, bill.txnTime);
+        cv.put(DbHelper.COL_STATUS, bill.status);
+        cv.put(DbHelper.COL_RECON, bill.recon);
+        if (bill.refundOf != null) {
+            cv.put(DbHelper.COL_REFUND_OF, bill.refundOf);
+        }
+        cv.put(DbHelper.COL_REFUNDED_SUM, bill.refundedSum);
         return cv;
     }
 
@@ -229,7 +259,8 @@ public class BillDao {
         String[] range = monthRange(ym);
         List<Bill> list = new ArrayList<>();
         try (Cursor c = db.query(DbHelper.TABLE_BILL, null,
-                DbHelper.COL_DATE + ">=? AND " + DbHelper.COL_DATE + "<? AND " + DbHelper.COL_TYPE + "=?",
+                DbHelper.COL_DATE + ">=? AND " + DbHelper.COL_DATE + "<? AND " + DbHelper.COL_TYPE + "=?"
+                        + " AND " + DbHelper.COL_STATUS + "<>" + Bill.STATUS_IGNORED,
                 new String[]{range[0], range[1], String.valueOf(type)},
                 null, null, orderClause(order))) {
             while (c.moveToNext()) {
@@ -251,7 +282,7 @@ public class BillDao {
         }
         SQLiteDatabase db = helper.getReadableDatabase();
         StringBuilder where = new StringBuilder(DbHelper.COL_TYPE + "=? AND "
-                + DbHelper.COL_CATEGORY + "=?");
+                + DbHelper.COL_CATEGORY + "=? AND " + DbHelper.COL_STATUS + "<>" + Bill.STATUS_IGNORED);
         List<String> args = new ArrayList<>();
         args.add(String.valueOf(type));
         args.add(category);
@@ -298,7 +329,8 @@ public class BillDao {
         List<Bill> list = new ArrayList<>();
         try (Cursor c = db.query(DbHelper.TABLE_BILL, null,
                 DbHelper.COL_TYPE + "=? AND (" + DbHelper.COL_CATEGORY + " LIKE ? OR "
-                        + DbHelper.COL_NOTE + " LIKE ?)",
+                        + DbHelper.COL_NOTE + " LIKE ?) AND " + DbHelper.COL_STATUS
+                        + "<>" + Bill.STATUS_IGNORED,
                 new String[]{String.valueOf(type), like, like},
                 null, null, orderClause(order))) {
             while (c.moveToNext()) {
@@ -308,14 +340,14 @@ public class BillDao {
         return list;
     }
 
-    /** 某月某类型总额（分） */
+    /** 某月某类型总额（分），退款已按负数抵消 */
     public long sumByMonth(String ym, int type) {
         SQLiteDatabase db = helper.getReadableDatabase();
         String[] range = monthRange(ym);
         try (Cursor c = db.rawQuery(
-                "SELECT IFNULL(SUM(" + DbHelper.COL_AMOUNT + "),0) FROM " + DbHelper.TABLE_BILL +
+                "SELECT IFNULL(SUM(" + AMOUNT_SIGNED + "),0) FROM " + DbHelper.TABLE_BILL +
                         " WHERE " + DbHelper.COL_DATE + ">=? AND " + DbHelper.COL_DATE + "<? AND "
-                        + DbHelper.COL_TYPE + "=?",
+                        + DbHelper.COL_TYPE + "=?" + STATS_FILTER,
                 new String[]{range[0], range[1], String.valueOf(type)})) {
             return c.moveToFirst() ? c.getLong(0) : 0L;
         }
@@ -340,6 +372,344 @@ public class BillDao {
         SQLiteDatabase db = helper.getReadableDatabase();
         try (Cursor c = db.rawQuery("SELECT COUNT(*) FROM " + DbHelper.TABLE_BILL, null)) {
             return c.moveToFirst() ? c.getInt(0) : 0;
+        }
+    }
+
+    // ==================== 自动记账（v9） ====================
+
+    /** 按状态查账单（待确认列表用），按交易时间倒序 */
+    public List<Bill> queryByStatus(int status, int limit) {
+        SQLiteDatabase db = helper.getReadableDatabase();
+        List<Bill> list = new ArrayList<>();
+        String order = DbHelper.COL_TXN_TIME + " DESC, " + DbHelper.COL_ID + " DESC";
+        try (Cursor c = db.query(DbHelper.TABLE_BILL, null,
+                DbHelper.COL_STATUS + "=?", new String[]{String.valueOf(status)},
+                null, null, order, String.valueOf(limit))) {
+            while (c.moveToNext()) {
+                list.add(read(c));
+            }
+        }
+        return list;
+    }
+
+    /** 某状态的账单条数（状态卡上的「待确认 N 笔」） */
+    public int countByStatus(int status) {
+        SQLiteDatabase db = helper.getReadableDatabase();
+        try (Cursor c = db.rawQuery("SELECT COUNT(*) FROM " + DbHelper.TABLE_BILL
+                        + " WHERE " + DbHelper.COL_STATUS + "=?",
+                new String[]{String.valueOf(status)})) {
+            return c.moveToFirst() ? c.getInt(0) : 0;
+        }
+    }
+
+    /** 通知来源但尚未与官方账单核对的条数 */
+    public int countUnreconciled() {
+        SQLiteDatabase db = helper.getReadableDatabase();
+        try (Cursor c = db.rawQuery("SELECT COUNT(*) FROM " + DbHelper.TABLE_BILL
+                        + " WHERE " + DbHelper.COL_RECON + "=" + Bill.RECON_NONE
+                        + " AND " + DbHelper.COL_SOURCE + "=" + Bill.SOURCE_NOTIFY,
+                null)) {
+            return c.moveToFirst() ? c.getInt(0) : 0;
+        }
+    }
+
+    /**
+     * 未对账清单：通知记下、但还没和官方账单核对过的账单，按交易时间倒序。
+     * <p>
+     * 口径与 {@link #countUnreconciled()} 完全一致——页面上写「12 笔」，点进去就必须是这 12 笔，
+     * 不能一个按日期截断、一个按创建时间排序，否则用户会数出不一样的结果。
+     * 已忽略的不算：用户已经明确说这笔不要了。
+     */
+    public List<Bill> queryUnreconciled(int limit) {
+        SQLiteDatabase db = helper.getReadableDatabase();
+        List<Bill> list = new ArrayList<>();
+        String order = DbHelper.COL_TXN_TIME + " DESC, " + DbHelper.COL_ID + " DESC";
+        try (Cursor c = db.query(DbHelper.TABLE_BILL, null,
+                DbHelper.COL_RECON + "=" + Bill.RECON_NONE
+                        + " AND " + DbHelper.COL_SOURCE + "=" + Bill.SOURCE_NOTIFY
+                        + " AND " + DbHelper.COL_STATUS + "<>" + Bill.STATUS_IGNORED,
+                null, null, null, order, String.valueOf(limit))) {
+            while (c.moveToNext()) {
+                list.add(read(c));
+            }
+        }
+        return list;
+    }
+
+    /**
+     * 批量把「仅通知」的账单标记为已核对（RECON_NOTIFY_ONLY）。
+     *
+     * @param ids 要标记的账单 id，空集合直接返回 0
+     * @return 真正被更新的行数
+     */
+    public int markReconciled(List<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return 0;
+        }
+        StringBuilder in = new StringBuilder();
+        for (int i = 0; i < ids.size(); i++) {
+            if (i > 0) {
+                in.append(',');
+            }
+            in.append(ids.get(i));
+        }
+        ContentValues cv = new ContentValues();
+        cv.put(DbHelper.COL_RECON, Bill.RECON_NOTIFY_ONLY);
+        cv.put(DbHelper.COL_UPDATED_AT, System.currentTimeMillis());
+        cv.put(DbHelper.COL_DIRTY, 1);
+        return helper.getWritableDatabase().update(DbHelper.TABLE_BILL, cv,
+                DbHelper.COL_ID + " IN (" + in + ") AND " + DbHelper.COL_RECON + "=" + Bill.RECON_NONE,
+                null);
+    }
+
+    /**
+     * 找「可能是同一笔交易」的已有账单：金额相同、时间相近、状态不是已忽略。
+     * <p>
+     * 这是去重的第二道关卡——通知事件用 (notif_key, finger) 去重解决「同一条通知重复推送」，
+     * 但「一笔交易被微信和支付宝各推一条」「通知 + 导入各产生一条」是不同事件，
+     * 必须回到账单层面按金额/商户/时间做候选匹配。
+     * <p>
+     * 只返回候选，是否真合并由调用方决定（候选多于一条就是歧义，应进待确认）。
+     *
+     * @param amountFen 金额（分）
+     * @param merchant  商户，可为 null（只按金额+时间匹配）
+     * @param txnTime   交易时间（毫秒）；为 0 时不按时间过滤
+     * @param windowMs  时间窗（毫秒）
+     */
+    public List<Bill> findCandidates(long amountFen, String merchant, long txnTime, long windowMs) {
+        SQLiteDatabase db = helper.getReadableDatabase();
+        StringBuilder where = new StringBuilder(DbHelper.COL_AMOUNT + "=? AND "
+                + DbHelper.COL_STATUS + "<>" + Bill.STATUS_IGNORED);
+        List<String> args = new ArrayList<>();
+        args.add(String.valueOf(amountFen));
+        if (merchant != null && !merchant.isEmpty()) {
+            where.append(" AND ").append(DbHelper.COL_MERCHANT).append("=?");
+            args.add(merchant);
+        }
+        if (txnTime > 0) {
+            // 老账单 txn_time 为 0（升级前的存量数据），用 created_at 兜底比较
+            where.append(" AND ((").append(DbHelper.COL_TXN_TIME).append(" BETWEEN ? AND ?)")
+                    .append(" OR (").append(DbHelper.COL_TXN_TIME).append("=0 AND ")
+                    .append(DbHelper.COL_CREATED_AT).append(" BETWEEN ? AND ?))");
+            args.add(String.valueOf(txnTime - windowMs));
+            args.add(String.valueOf(txnTime + windowMs));
+            args.add(String.valueOf(txnTime - windowMs));
+            args.add(String.valueOf(txnTime + windowMs));
+        }
+        List<Bill> list = new ArrayList<>();
+        try (Cursor c = db.query(DbHelper.TABLE_BILL, null, where.toString(),
+                args.toArray(new String[0]), null, null,
+                DbHelper.COL_TXN_TIME + " DESC, " + DbHelper.COL_ID + " DESC")) {
+            while (c.moveToNext()) {
+                list.add(read(c));
+            }
+        }
+        return list;
+    }
+
+    /**
+     * 找退款应该关联的原交易：同商户、普通消费、金额不小于退款额、未超过原金额、
+     * 且还在退款有效期（30 天）内。按交易时间倒序，最近的那笔优先。
+     * <p>
+     * 只返回候选，关联是否唯一由调用方判断（多于一条就是歧义，应进待确认）。
+     */
+    public List<Bill> findRefundTargets(String merchant, long refundFen, long txnTime, long maxAgeMs) {
+        SQLiteDatabase db = helper.getReadableDatabase();
+        StringBuilder where = new StringBuilder(DbHelper.COL_TYPE + "=" + Bill.TYPE_EXPENSE)
+                .append(" AND ").append(DbHelper.COL_KIND).append("=").append(Bill.KIND_NORMAL)
+                .append(" AND ").append(DbHelper.COL_STATUS).append("<>").append(Bill.STATUS_IGNORED)
+                .append(" AND ").append(DbHelper.COL_AMOUNT).append(">= CAST(? AS INTEGER)")
+                .append(" AND (").append(DbHelper.COL_AMOUNT).append("-")
+                .append(DbHelper.COL_REFUNDED_SUM).append(")>= CAST(? AS INTEGER)");
+        List<String> args = new ArrayList<>();
+        args.add(String.valueOf(refundFen));
+        args.add(String.valueOf(refundFen));
+        if (merchant != null && !merchant.isEmpty()) {
+            where.append(" AND ").append(DbHelper.COL_MERCHANT).append("=?");
+            args.add(merchant);
+        }
+        if (txnTime > 0) {
+            where.append(" AND ").append(DbHelper.COL_DATE).append(">=?");
+            java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("yyyy-MM-dd",
+                    java.util.Locale.CHINA);
+            args.add(f.format(new java.util.Date(txnTime - maxAgeMs)));
+        }
+        List<Bill> list = new ArrayList<>();
+        try (Cursor c = db.query(DbHelper.TABLE_BILL, null, where.toString(),
+                args.toArray(new String[0]), null, null,
+                DbHelper.COL_TXN_TIME + " DESC, " + DbHelper.COL_ID + " DESC")) {
+            while (c.moveToNext()) {
+                list.add(read(c));
+            }
+        }
+        return list;
+    }
+
+    /**
+     * 待确认账单各自的「为什么进待确认」。
+     * <p>
+     * 原因记在通知事件表上（bill 表不存放过程信息），按 bill_uuid 关联取回。
+     * 列表上把这个原因显示出来，用户才知道该确认还是该忽略，否则只能瞎点。
+     *
+     * @return bill.sync_uuid → 原因；查不到的不会出现在 map 里
+     */
+    public java.util.Map<String, String> pendingReasons(java.util.List<Bill> bills) {
+        java.util.Map<String, String> map = new java.util.HashMap<>();
+        if (bills == null || bills.isEmpty()) {
+            return map;
+        }
+        StringBuilder in = new StringBuilder();
+        for (int i = 0; i < bills.size(); i++) {
+            if (i > 0) {
+                in.append(',');
+            }
+            in.append('?');
+        }
+        String[] args = new String[bills.size()];
+        for (int i = 0; i < bills.size(); i++) {
+            args[i] = bills.get(i).syncUuid;
+        }
+        try (Cursor c = helper.getReadableDatabase().rawQuery(
+                "SELECT " + DbHelper.COL_NE_BILL_UUID + "," + DbHelper.COL_NE_REASON
+                        + " FROM " + DbHelper.TABLE_NOTIFY_EVENT
+                        + " WHERE " + DbHelper.COL_NE_BILL_UUID + " IN (" + in + ")"
+                        + " AND " + DbHelper.COL_NE_REASON + " IS NOT NULL"
+                        + " ORDER BY " + DbHelper.COL_NE_ID + " ASC", args)) {
+            while (c.moveToNext()) {
+                map.put(c.getString(0), c.getString(1));
+            }
+        }
+        return map;
+    }
+
+    /** 改交易状态（确认 / 忽略 / 退回待确认），同时打脏标让云端跟着变 */
+    public int updateStatus(long id, int status) {
+        ContentValues cv = new ContentValues();
+        cv.put(DbHelper.COL_STATUS, status);
+        cv.put(DbHelper.COL_UPDATED_AT, System.currentTimeMillis());
+        cv.put(DbHelper.COL_DIRTY, 1);
+        return helper.getWritableDatabase().update(DbHelper.TABLE_BILL, cv,
+                DbHelper.COL_ID + "=?", new String[]{String.valueOf(id)});
+    }
+
+    /** 累积原交易的退款额（部分退款可能多次），不改原交易金额本身 */
+    public int addRefunded(String originalUuid, long amountFen) {
+        if (originalUuid == null || originalUuid.isEmpty() || amountFen <= 0) {
+            return 0;
+        }
+        SQLiteDatabase db = helper.getWritableDatabase();
+        int updated;
+        db.beginTransaction();
+        try {
+            // 用 SQL 自增，避免「读出来 + 加」的竞态（多条退款通知几乎同时到达）
+            db.execSQL("UPDATE " + DbHelper.TABLE_BILL + " SET " + DbHelper.COL_REFUNDED_SUM
+                            + "=" + DbHelper.COL_REFUNDED_SUM + "+?, " + DbHelper.COL_UPDATED_AT + "=?, "
+                            + DbHelper.COL_DIRTY + "=1 WHERE " + DbHelper.COL_SYNC_UUID + "=?",
+                    new Object[]{amountFen, System.currentTimeMillis(), originalUuid});
+            try (Cursor c = db.rawQuery("SELECT changes()", null)) {
+                updated = c.moveToFirst() ? c.getInt(0) : 0;
+            }
+            db.setTransactionSuccessful();
+        } finally {
+            db.endTransaction();
+        }
+        return updated;
+    }
+
+    /** 标记对账结果（已对账 / 仅通知 / 仅账单） */
+    public int updateRecon(long id, int recon) {
+        ContentValues cv = new ContentValues();
+        cv.put(DbHelper.COL_RECON, recon);
+        cv.put(DbHelper.COL_UPDATED_AT, System.currentTimeMillis());
+        cv.put(DbHelper.COL_DIRTY, 1);
+        return helper.getWritableDatabase().update(DbHelper.TABLE_BILL, cv,
+                DbHelper.COL_ID + "=?", new String[]{String.valueOf(id)});
+    }
+
+    /**
+     * 对账候选：某日期区间内、由通知记下、还没与官方账单核对过的账单。
+     * <p>
+     * 只取 {@code source=NOTIFY}：手工记的和上次导入的不参与匹配，
+     * 否则「同一个商户同一金额」会把用户手记的账和官方账互相吞掉。
+     * </p>
+     */
+    public List<Bill> queryReconCandidates(String dateFrom, String dateTo) {
+        SQLiteDatabase db = helper.getReadableDatabase();
+        List<Bill> list = new ArrayList<>();
+        try (Cursor c = db.query(DbHelper.TABLE_BILL, null,
+                DbHelper.COL_SOURCE + "=" + Bill.SOURCE_NOTIFY
+                        + " AND " + DbHelper.COL_RECON + "=" + Bill.RECON_NONE
+                        + " AND " + DbHelper.COL_STATUS + "<>" + Bill.STATUS_IGNORED
+                        + " AND " + DbHelper.COL_DATE + ">=? AND " + DbHelper.COL_DATE + "<=?",
+                new String[]{dateFrom, dateTo}, null, null,
+                DbHelper.COL_DATE + " ASC, " + DbHelper.COL_ID + " ASC")) {
+            while (c.moveToNext()) {
+                list.add(read(c));
+            }
+        }
+        return list;
+    }
+
+    /**
+     * 补商户名（对账时官方账单比通知多这一项）。
+     * <p>只补空值，不覆盖：用户可能手动改过商户，官方账单里的未必是用户想要的叫法。</p>
+     */
+    public int fillMerchant(long id, String merchant) {
+        if (merchant == null || merchant.trim().isEmpty()) {
+            return 0;
+        }
+        ContentValues cv = new ContentValues();
+        cv.put(DbHelper.COL_MERCHANT, merchant.trim());
+        cv.put(DbHelper.COL_UPDATED_AT, System.currentTimeMillis());
+        cv.put(DbHelper.COL_DIRTY, 1);
+        return helper.getWritableDatabase().update(DbHelper.TABLE_BILL, cv,
+                DbHelper.COL_ID + "=? AND (" + DbHelper.COL_MERCHANT + " IS NULL OR "
+                        + DbHelper.COL_MERCHANT + "='')",
+                new String[]{String.valueOf(id)});
+    }
+
+    /**
+     * 给已有账单补上官方单号并标记对账结果。
+     * <p>
+     * 补单号而不是新建一条，是「同一笔消费只留一条」的关键：通知先记了账，官方账单后到，
+     * 两者其实是一笔钱。单号一旦写到原账单上，下次重复导入就会被 ext_id 唯一索引挡住。
+     * </p>
+     * <p>
+     * 传 null 表示只改对账状态（例如「通知有、账单无」）。
+     * </p>
+     */
+    public int attachExtId(long id, String extId, int recon) {
+        ContentValues cv = new ContentValues();
+        cv.put(DbHelper.COL_RECON, recon);
+        cv.put(DbHelper.COL_UPDATED_AT, System.currentTimeMillis());
+        cv.put(DbHelper.COL_DIRTY, 1);
+        if (extId != null && !extId.isEmpty()) {
+            cv.put(DbHelper.COL_EXT_ID, extId);
+        }
+        return helper.getWritableDatabase().update(DbHelper.TABLE_BILL, cv,
+                DbHelper.COL_ID + "=?", new String[]{String.valueOf(id)});
+    }
+
+    /** 按外部单号找已有账单（导入对账用） */
+    public Bill findByExtId(String extId) {
+        if (extId == null || extId.isEmpty()) {
+            return null;
+        }
+        SQLiteDatabase db = helper.getReadableDatabase();
+        try (Cursor c = db.query(DbHelper.TABLE_BILL, null,
+                DbHelper.COL_EXT_ID + "=?", new String[]{extId}, null, null, null)) {
+            return c.moveToFirst() ? read(c) : null;
+        }
+    }
+
+    /** 最近一条通知来源账单的交易时间（状态卡「最近一次入账」） */
+    public long lastNotifyBillTime() {
+        SQLiteDatabase db = helper.getReadableDatabase();
+        try (Cursor c = db.rawQuery("SELECT MAX(COALESCE(NULLIF(" + DbHelper.COL_TXN_TIME + ",0),"
+                        + DbHelper.COL_CREATED_AT + ")) FROM " + DbHelper.TABLE_BILL
+                        + " WHERE " + DbHelper.COL_SOURCE + "=" + Bill.SOURCE_NOTIFY,
+                null)) {
+            return c.moveToFirst() ? c.getLong(0) : 0L;
         }
     }
 
@@ -544,10 +914,10 @@ public class BillDao {
         String[] range = monthRange(ym);
         List<CategorySum> list = new ArrayList<>();
         try (Cursor c = db.rawQuery(
-                "SELECT " + DbHelper.COL_CATEGORY + ", SUM(" + DbHelper.COL_AMOUNT + ") AS total" +
+                "SELECT " + DbHelper.COL_CATEGORY + ", SUM(" + AMOUNT_SIGNED + ") AS total" +
                         " FROM " + DbHelper.TABLE_BILL +
                         " WHERE " + DbHelper.COL_DATE + ">=? AND " + DbHelper.COL_DATE + "<? AND "
-                        + DbHelper.COL_TYPE + "=?" +
+                        + DbHelper.COL_TYPE + "=?" + STATS_FILTER +
                         " GROUP BY " + DbHelper.COL_CATEGORY + " ORDER BY total DESC",
                 new String[]{range[0], range[1], String.valueOf(type)})) {
             while (c.moveToNext()) {
@@ -566,10 +936,10 @@ public class BillDao {
         Map<String, Long> sums = new HashMap<>();
         SQLiteDatabase db = helper.getReadableDatabase();
         try (Cursor c = db.rawQuery(
-                "SELECT substr(" + DbHelper.COL_DATE + ",1,7) AS ym, SUM(" + DbHelper.COL_AMOUNT + ")" +
+                "SELECT substr(" + DbHelper.COL_DATE + ",1,7) AS ym, SUM(" + AMOUNT_SIGNED + ")" +
                         " FROM " + DbHelper.TABLE_BILL +
                         " WHERE " + DbHelper.COL_DATE + ">=? AND " + DbHelper.COL_DATE + "<? AND "
-                        + DbHelper.COL_TYPE + "=?" +
+                        + DbHelper.COL_TYPE + "=?" + STATS_FILTER +
                         " GROUP BY ym ORDER BY ym ASC",
                 new String[]{start, end, String.valueOf(type)})) {
             while (c.moveToNext()) {
@@ -610,6 +980,23 @@ public class BillDao {
         bill.updatedAt = updatedIndex >= 0 ? c.getLong(updatedIndex) : 0;
         int dirtyIndex = c.getColumnIndex(DbHelper.COL_DIRTY);
         bill.dirty = dirtyIndex >= 0 && c.getInt(dirtyIndex) == 1;
+        // v9 列：老库升级瞬间这些列已由 Migration 补齐，但降级回旧版再升上来时要容错
+        int sourceIndex = c.getColumnIndex(DbHelper.COL_SOURCE);
+        bill.source = sourceIndex >= 0 ? c.getInt(sourceIndex) : Bill.SOURCE_MANUAL;
+        int kindIndex = c.getColumnIndex(DbHelper.COL_KIND);
+        bill.kind = kindIndex >= 0 ? c.getInt(kindIndex) : Bill.KIND_NORMAL;
+        int merchantIndex = c.getColumnIndex(DbHelper.COL_MERCHANT);
+        bill.merchant = merchantIndex >= 0 ? c.getString(merchantIndex) : null;
+        int txnTimeIndex = c.getColumnIndex(DbHelper.COL_TXN_TIME);
+        bill.txnTime = txnTimeIndex >= 0 ? c.getLong(txnTimeIndex) : 0L;
+        int statusIndex = c.getColumnIndex(DbHelper.COL_STATUS);
+        bill.status = statusIndex >= 0 ? c.getInt(statusIndex) : Bill.STATUS_CONFIRMED;
+        int reconIndex = c.getColumnIndex(DbHelper.COL_RECON);
+        bill.recon = reconIndex >= 0 ? c.getInt(reconIndex) : Bill.RECON_NONE;
+        int refundOfIndex = c.getColumnIndex(DbHelper.COL_REFUND_OF);
+        bill.refundOf = refundOfIndex >= 0 ? c.getString(refundOfIndex) : null;
+        int refundedIndex = c.getColumnIndex(DbHelper.COL_REFUNDED_SUM);
+        bill.refundedSum = refundedIndex >= 0 ? c.getLong(refundedIndex) : 0L;
         return bill;
     }
 
@@ -634,4 +1021,5 @@ public class BillDao {
             this.amount = amount;
         }
     }
+
 }

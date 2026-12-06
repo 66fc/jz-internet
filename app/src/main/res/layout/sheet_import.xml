@@ -128,6 +128,15 @@
         android:textColor="@color/text_sub"
         android:textSize="12sp" />
 
+    <!-- 对账预览：告诉用户这批账单里有多少是「已经记过的」，避免以为要再记一遍 -->
+    <TextView
+        android:id="@+id/tv_import_recon"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:textColor="@color/brand_primary"
+        android:textSize="12sp" />
+
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"

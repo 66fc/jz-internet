@@ -111,7 +111,7 @@
     <string name="nav_profile">我的</string>
     <string name="profile_title">我的</string>
     <string name="profile_about">关于小账本</string>
-    <string name="profile_version">v1.4</string>
+    <string name="profile_version">v1.5</string>
     <string name="profile_section_settings">设置</string>
     <string name="profile_section_other">其他</string>
     <string name="profile_export">导出账单 CSV</string>
@@ -333,7 +333,7 @@
     <string name="budget_preset_chip">¥%1$d</string>
     <string name="budget_total_format">%1$d%% / %2$s ✎</string>
     <string name="account_budget_value">%1$s ›</string>
-    <string name="stats_subtitle">%1$s</string>
+    <string name="stats_subtitle">%1$s · %2$s</string>
     <string name="budget_info_over">超支 %1$s / %2$s</string>
     <string name="budget_info_left">剩余 %1$s / %2$s</string>
     <string name="percent_value">%1$d%%</string>
@@ -343,10 +343,63 @@
     <string name="date_short_month">%1$d月</string>
     <!-- 支付通知监听的渠道与文案 -->
     <string name="pay_capture_channel_name">自动记账提醒</string>
+    <string name="pay_capture_channel_silent_name">自动记账结果</string>
     <string name="pay_capture_channel_desc">检测到微信 / 支付宝支付后提醒记一笔</string>
     <string name="pay_capture_title_income">检测到收入 ¥%1$s</string>
     <string name="pay_capture_title_expense">检测到支出 ¥%1$s</string>
     <string name="pay_capture_text">%1$s · 点一下记进小账本</string>
+    <!-- 自动入账（v9）：明确与待确认两条通道 -->
+    <string name="pay_capture_pending_title">已识别 %1$s，待你确认</string>
+    <string name="pay_capture_pending_text">%1$s · 点一下核对商户与分类</string>
+    <string name="pay_capture_posted_title">已自动记账 %1$s</string>
+    <string name="pay_capture_posted_text">%1$s · 可在「自动记账」里修改</string>
+
+    <!-- 自动记账状态页 -->
+    <string name="auto_accounting_title">自动记账</string>
+    <string name="auto_status_wechat">微信通知监听</string>
+    <string name="auto_status_alipay">支付宝通知监听</string>
+    <string name="auto_status_on">已开启</string>
+    <string name="auto_status_off">未开启</string>
+    <string name="auto_status_last_notify">最近一次收到支付通知</string>
+    <string name="auto_status_last_posted">最近一次自动入账</string>
+    <string name="auto_status_pending">待确认交易</string>
+    <string name="auto_status_unreconciled">未对账交易</string>
+    <string name="auto_status_failed">最近解析失败</string>
+    <string name="auto_status_none">暂无</string>
+    <string name="auto_status_count">%1$d 笔</string>
+    <string name="auto_status_pending_count">%1$d 笔待确认</string>
+    <string name="auto_pending_title">待确认</string>
+    <string name="auto_pending_empty">没有待确认的交易</string>
+    <string name="auto_pending_confirm">确认</string>
+    <string name="auto_pending_ignore">忽略</string>
+    <string name="auto_pending_confirmed">已确认这笔交易</string>
+    <string name="auto_pending_ignored">已忽略这笔交易</string>
+    <!-- 待确认原因前缀；%1$s 为后台给出的具体原因（如「附近有 1 笔同金额交易」） -->
+    <string name="auto_pending_reason">待确认：%1$s</string>
+    <string name="auto_open_settings">前往系统设置开启通知使用权</string>
+    <string name="auto_privacy_note">通知只在本机解析与入账，不上传任何支付信息。</string>
+    <string name="auto_source_manual">手工</string>
+    <string name="auto_source_notify">通知</string>
+    <string name="auto_source_import">导入</string>
+
+    <!-- 未对账清单页 -->
+    <string name="auto_unrecon_title">未对账</string>
+    <string name="auto_unrecon_desc">这些交易目前只有支付通知、还没有对应的官方账单。导入微信或支付宝账单后会自动核对，金额一致的那笔会合并成一条。</string>
+    <string name="auto_unrecon_empty_title">没有未对账的交易</string>
+    <string name="auto_unrecon_empty_desc">通知记下的每一笔，都已经和官方账单核对过了。</string>
+    <string name="auto_unrecon_tag">仅通知</string>
+    <string name="auto_unrecon_mark">标记已核对</string>
+    <string name="auto_unrecon_mark_all">全部标记为已核对（%1$d 笔）</string>
+    <string name="auto_unrecon_mark_title">全部标记为已核对？</string>
+    <string name="auto_unrecon_mark_msg">这 %1$d 笔会从未对账清单里移除，账单与统计都不变。之后导入包含这些交易的官方账单时，仍会按单号去重，不会重复记账。</string>
+    <string name="auto_unrecon_mark_done">已标记 %1$d 笔</string>
+    <string name="auto_unrecon_marked_one">已标记核对</string>
+    <string name="auto_unrecon_confirm">标记</string>
+    <string name="auto_unrecon_cancel">取消</string>
+    <!-- 我的页副标题：两个数字都有才显示，避免出现「0 笔待确认 · 12 笔未对账」这种噪声 -->
+    <string name="auto_status_both">%1$d 笔待确认 · %2$d 笔未对账</string>
+    <string name="auto_status_unrecon_only">%1$d 笔未对账</string>
+    <string name="nav_back">返回</string>
 
     <!-- 排序 -->
     <string name="sort_title">排序方式</string>
@@ -366,4 +419,14 @@
     <string name="cat_bills_share_income">占收入 %1$d%%</string>
     <string name="cat_bills_empty">这个分类还没有账单</string>
     <string name="cat_bills_open">查看该分类的全部账单</string>
+    <!-- 仅调试包：真机通知字段采样 -->
+    <string name="auto_sample_title">采集通知样本（调试用）</string>
+    <string name="auto_sample_desc">开启后，微信/支付宝的通知原文会写到本机应用私有目录，供核对字段结构。含金额与商户，属于隐私数据；不联网、不上传，核对完请点下方清空。当前 %1$s。</string>
+    <string name="auto_sample_clear">清空样本</string>
+    <string name="auto_sample_cleared">样本已清空</string>
+    <string name="auto_sample_on">已开启，等待通知</string>
+    <string name="auto_sample_size">已记录 %1$d 条，共 %2$s</string>
+    <!-- 导入对账 -->
+    <string name="import_recon_preview">对账预览：%1$d 笔能与已有通知账单对上（不新增），%2$d 笔为新增，%3$d 笔方向冲突待确认</string>
+    <string name="import_done_recon">已导入 %1$d 笔，对账匹配 %2$d 笔，另有 %3$d 笔需核对</string>
 </resources>
