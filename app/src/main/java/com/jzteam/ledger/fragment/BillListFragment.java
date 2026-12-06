@@ -31,6 +31,8 @@ import com.jzteam.ledger.db.Bill;
 import com.jzteam.ledger.db.BillDao;
 import com.jzteam.ledger.util.DbExecutor;
 import com.jzteam.ledger.util.DateUtil;
+import com.jzteam.ledger.util.Prefs;
+import com.jzteam.ledger.util.SortSheet;
 
 import java.util.List;
 
@@ -51,6 +53,8 @@ public class BillListFragment extends Fragment {
     private TextView tvEmptyDesc;
     private EditText etSearch;
     private ImageView btnSearchClear;
+    private TextView tvSortLabel;
+    private Prefs prefs;
     /** 已 trim 的搜索词，为空表示按当前月份浏览 */
     private String keyword = "";
     /** 搜索防抖：连续打字只在停手 280ms 后查一次库 */
@@ -85,6 +89,7 @@ public class BillListFragment extends Fragment {
                              @Nullable Bundle savedInstanceState) {
         View root = inflater.inflate(R.layout.fragment_bill_list, container, false);
         dao = new BillDao(requireContext());
+        prefs = new Prefs(requireContext());
         adapter = new BillAdapter();
 
         listView = root.findViewById(R.id.list_bill);
@@ -93,10 +98,12 @@ public class BillListFragment extends Fragment {
         tvEmptyDesc = root.findViewById(R.id.tv_empty_desc);
         etSearch = root.findViewById(R.id.et_search);
         btnSearchClear = root.findViewById(R.id.btn_search_clear);
+        tvSortLabel = root.findViewById(R.id.tv_sort_label);
         listView.setAdapter(adapter);
         tvEmptyTitle.setText(type == Bill.TYPE_EXPENSE ? R.string.empty_expense : R.string.empty_income);
         registerForContextMenu(listView);
         bindSearch();
+        bindSort(root);
 
         listView.setOnItemClickListener((parent, view, position, id) -> {
             Bill bill = adapter.getBillAt(position);
@@ -135,6 +142,22 @@ public class BillListFragment extends Fragment {
         btnSearchClear.setOnClickListener(v -> etSearch.setText(""));
     }
 
+    /** 排序胶囊：与统计页分类账单共用同一个预选项，选完立刻重查 */
+    private void bindSort(View root) {
+        tvSortLabel.setText(SortSheet.label(requireContext(), prefs.getBillOrder()));
+        root.findViewById(R.id.btn_sort).setOnClickListener(v ->
+                SortSheet.show(requireContext(), prefs.getBillOrder(), order -> {
+                    prefs.setBillOrder(order);
+                    tvSortLabel.setText(SortSheet.label(requireContext(), order));
+                    refresh();
+                }));
+    }
+
+    /** 只有按日期排序时保留「日期头 + 当日小计」，按金额排就平铺 */
+    private static boolean groupByDay(int order) {
+        return order == BillDao.ORDER_DATE_DESC || order == BillDao.ORDER_DATE_ASC;
+    }
+
     @Override
     public void onDestroyView() {
         super.onDestroyView();
@@ -161,16 +184,21 @@ public class BillListFragment extends Fragment {
                 : DateUtil.currentMonth();
         final int queryType = type;
         final String kw = keyword;
+        final int order = prefs.getBillOrder();
+        // 排序可能在统计页的分类弹层里被改过，回来时把胶囊文案对齐
+        if (tvSortLabel != null) {
+            tvSortLabel.setText(SortSheet.label(requireContext(), order));
+        }
         // 查库放后台，回主线程再改视图；Fragment 已 detach 就丢弃结果
         DbExecutor.io(() -> {
             final List<Bill> bills = kw.isEmpty()
-                    ? dao.queryByMonth(ym, queryType)
-                    : dao.search(queryType, kw);
+                    ? dao.queryByMonth(ym, queryType, order)
+                    : dao.search(queryType, kw, order);
             DbExecutor.main(() -> {
                 if (!isAdded() || adapter == null || emptyView == null) {
                     return;
                 }
-                adapter.setData(requireContext(), bills, queryType);
+                adapter.setData(requireContext(), bills, queryType, groupByDay(order));
                 boolean empty = bills.isEmpty();
                 emptyView.setVisibility(empty ? View.VISIBLE : View.GONE);
                 listView.setVisibility(empty ? View.GONE : View.VISIBLE);

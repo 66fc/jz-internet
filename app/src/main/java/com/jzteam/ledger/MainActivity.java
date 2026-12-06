@@ -5,6 +5,7 @@ import android.content.ComponentName;
 import android.content.Intent;
 import android.content.res.ColorStateList;
 import android.content.res.Configuration;
+import android.graphics.drawable.GradientDrawable;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.inputmethod.EditorInfo;
@@ -21,6 +22,7 @@ import android.view.ViewGroup;
 import android.widget.EditText;
 import android.widget.GridLayout;
 import android.widget.LinearLayout;
+import android.widget.ListView;
 import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -44,6 +46,7 @@ import com.google.android.material.switchmaterial.SwitchMaterial;
 import com.google.android.material.textfield.TextInputLayout;
 import com.jzteam.ledger.db.Bill;
 import com.jzteam.ledger.db.BillDao;
+import com.jzteam.ledger.adapter.BillAdapter;
 import com.jzteam.ledger.fragment.BillListFragment;
 import com.jzteam.ledger.fragment.StatsFragment;
 import com.jzteam.ledger.net.AuthClient;
@@ -60,6 +63,7 @@ import com.jzteam.ledger.util.MoneyUtil;
 import com.jzteam.ledger.util.PasswordPolicy;
 import com.jzteam.ledger.util.PhoneUtil;
 import com.jzteam.ledger.util.Prefs;
+import com.jzteam.ledger.util.SortSheet;
 
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
@@ -129,6 +133,16 @@ public class MainActivity extends AppCompatActivity {
     private int currentSection = R.id.nav_home;
     /** 本次页面生命周期里是否已经尝试过让系统重绑通知监听，避免反复请求 */
     private boolean listenerRebindTried;
+
+    // ---- 统计页「分类账单」弹层 ----
+    private BottomSheetDialog categorySheet;
+    private BillAdapter categorySheetAdapter;
+    private int categorySheetType = Bill.TYPE_EXPENSE;
+    private String categorySheetCategory = "";
+    /** true = 当前月，false = 全部月份 */
+    private boolean categorySheetMonth = true;
+    /** 每次重新查库 +1，回来时对不上说明用户已经切了范围/排序，丢弃旧结果 */
+    private int categorySheetLoadSeq;
 
     /**
      * 自动同步拉回新数据时刷新界面。
@@ -1375,6 +1389,10 @@ public class MainActivity extends AppCompatActivity {
         // 分类可能在分类管理页被改过，回来先刷新静态表再刷界面
         Category.refresh(this);
         refreshAll();
+        // 从编辑页回来时分类账单还开着：账可能改了/删了，重查一次
+        if (categorySheet != null && categorySheet.isShowing()) {
+            loadCategoryBills();
+        }
         if (profilePage.getVisibility() == View.VISIBLE) {
             bindProfile();
         }
@@ -1535,6 +1553,195 @@ public class MainActivity extends AppCompatActivity {
             grid.addView(chip);
         }
     }
+    /** 统计页「分类账单」弹层的内容视图，范围切换/排序后要在它上面找控件 */
+    private View categorySheetView;
+
+    // ==================== 统计页：分类账单 ====================
+
+    /**
+     * 点统计页的分类排行后弹出该分类的账单。
+     * <p>
+     * 默认只看当前月（统计页本身就是月维度），可以切「全部」看历史；
+     * 排序与首页列表共用 {@link Prefs#getBillOrder()}，改一边另一边也跟着变。
+     */
+    public void showCategoryBillsSheet(int type, String category) {
+        if (category == null || category.isEmpty()) {
+            return;
+        }
+        if (categorySheet != null && categorySheet.isShowing()) {
+            categorySheet.dismiss();
+        }
+
+        final BottomSheetDialog dialog = new BottomSheetDialog(this);
+        View view = getLayoutInflater().inflate(R.layout.sheet_category_bills, null);
+        // 留出顶部一小条统计页做背景，和效果图一致；过高会盖住状态栏
+        int screenHeight = getResources().getDisplayMetrics().heightPixels;
+        view.setLayoutParams(new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                Math.round(screenHeight * 0.92f)));
+        dialog.setContentView(view);
+        makeSheetTransparent(dialog, view);
+
+        categorySheet = dialog;
+        categorySheetView = view;
+        categorySheetType = type;
+        categorySheetCategory = category;
+        categorySheetMonth = true;
+        categorySheetLoadSeq = 0;
+
+        ((TextView) view.findViewById(R.id.tv_cat_bills_name)).setText(category);
+
+        int color = Category.colorOf(type, category);
+        ImageView icon = view.findViewById(R.id.iv_cat_bills_icon);
+        icon.setImageResource(Category.iconOf(type, category));
+        icon.setColorFilter(color);
+        GradientDrawable iconBox = new GradientDrawable();
+        iconBox.setShape(GradientDrawable.RECTANGLE);
+        iconBox.setCornerRadius(dp(14));
+        iconBox.setColor((color & 0x00FFFFFF) | 0x2E000000);
+        view.findViewById(R.id.box_cat_bills_icon).setBackground(iconBox);
+
+        categorySheetAdapter = new BillAdapter();
+        ListView list = view.findViewById(R.id.list_cat_bills);
+        list.setAdapter(categorySheetAdapter);
+        list.setOnItemClickListener((parent, row, position, id) -> {
+            Bill bill = categorySheetAdapter.getBillAt(position);
+            if (bill == null) {
+                return;
+            }
+            Intent intent = new Intent(this, AddBillActivity.class);
+            intent.putExtra(AddBillActivity.EXTRA_BILL_ID, bill.id);
+            startActivity(intent);
+        });
+
+        view.findViewById(R.id.btn_cat_bills_close).setOnClickListener(v -> dialog.dismiss());
+        view.findViewById(R.id.btn_scope_month).setOnClickListener(v -> setCategoryScope(true));
+        view.findViewById(R.id.btn_scope_all).setOnClickListener(v -> setCategoryScope(false));
+
+        TextView sortLabel = view.findViewById(R.id.tv_cat_bills_sort);
+        sortLabel.setText(SortSheet.label(this, prefs.getBillOrder()));
+        view.findViewById(R.id.btn_cat_bills_sort).setOnClickListener(v ->
+                SortSheet.show(this, prefs.getBillOrder(), order -> {
+                    prefs.setBillOrder(order);
+                    sortLabel.setText(SortSheet.label(this, order));
+                    // 首页两个列表也跟随同一个排序
+                    refreshAll();
+                    loadCategoryBills();
+                }));
+
+        dialog.setOnDismissListener(d -> {
+            if (categorySheet == dialog) {
+                categorySheet = null;
+                categorySheetView = null;
+                categorySheetAdapter = null;
+                // 作废还在路上的查询结果
+                categorySheetLoadSeq++;
+            }
+        });
+
+        applyCategoryScope();
+        loadCategoryBills();
+        dialog.show();
+
+        // BottomSheetDialog 默认只展开到 peekHeight，这里显式撑到 92% 屏高，
+        // 否则列表只剩半屏，看起来像被压扁了
+        View bottomSheet = dialog.findViewById(
+                com.google.android.material.R.id.design_bottom_sheet);
+        if (bottomSheet != null) {
+            int target = Math.round(screenHeight * 0.92f);
+            ViewGroup.LayoutParams lp = bottomSheet.getLayoutParams();
+            lp.height = target;
+            bottomSheet.setLayoutParams(lp);
+            com.google.android.material.bottomsheet.BottomSheetBehavior<View> behavior =
+                    com.google.android.material.bottomsheet.BottomSheetBehavior.from(bottomSheet);
+            behavior.setState(
+                    com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED);
+        }
+    }
+
+    private void setCategoryScope(boolean month) {
+        if (categorySheetMonth == month) {
+            return;
+        }
+        categorySheetMonth = month;
+        applyCategoryScope();
+        loadCategoryBills();
+    }
+
+    /** 本月 / 全部 两个胶囊的选中态 */
+    private void applyCategoryScope() {
+        if (categorySheetView == null) {
+            return;
+        }
+        TextView month = categorySheetView.findViewById(R.id.btn_scope_month);
+        TextView all = categorySheetView.findViewById(R.id.btn_scope_all);
+        int on = ContextCompat.getColor(this, R.color.brand_primary);
+        int off = ContextCompat.getColor(this, R.color.text_sub);
+        month.setBackgroundResource(categorySheetMonth ? R.drawable.bg_pill_selected : 0);
+        month.setTextColor(categorySheetMonth ? on : off);
+        month.setTypeface(null, categorySheetMonth
+                ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
+        all.setBackgroundResource(categorySheetMonth ? 0 : R.drawable.bg_pill_selected);
+        all.setTextColor(categorySheetMonth ? off : on);
+        all.setTypeface(null, categorySheetMonth
+                ? android.graphics.Typeface.NORMAL : android.graphics.Typeface.BOLD);
+    }
+
+    /** 按当前范围/排序重查分类账单，并刷新头部合计与占比 */
+    private void loadCategoryBills() {
+        if (categorySheetView == null || categorySheetAdapter == null) {
+            return;
+        }
+        final int seq = ++categorySheetLoadSeq;
+        final String ym = categorySheetMonth ? currentMonth : null;
+        final int type = categorySheetType;
+        final String category = categorySheetCategory;
+        final int order = prefs.getBillOrder();
+        DbExecutor.io(() -> {
+            final List<Bill> bills = dao.queryByCategory(ym, type, category, order);
+            final long monthTotal = ym == null ? 0L : dao.sumByMonth(ym, type);
+            DbExecutor.main(() -> {
+                if (seq != categorySheetLoadSeq || categorySheetView == null
+                        || categorySheetAdapter == null) {
+                    return;
+                }
+                String meta = ym == null
+                        ? getString(R.string.cat_bills_meta_all, bills.size())
+                        : getString(R.string.cat_bills_meta_month, DateFormat.month(this, ym),
+                        bills.size());
+                ((TextView) categorySheetView.findViewById(R.id.tv_cat_bills_meta)).setText(meta);
+
+                long total = 0L;
+                for (Bill bill : bills) {
+                    total += bill.amount;
+                }
+                ((TextView) categorySheetView.findViewById(R.id.tv_cat_bills_total))
+                        .setText(MoneyUtil.format(total));
+
+                TextView share = categorySheetView.findViewById(R.id.tv_cat_bills_share);
+                if (ym == null || monthTotal <= 0) {
+                    // 全部月份没有「占本月多少」这个概念，直接收起
+                    share.setVisibility(View.GONE);
+                } else {
+                    int percent = (int) Math.round(total * 100.0 / monthTotal);
+                    share.setText(getString(type == Bill.TYPE_EXPENSE
+                                    ? R.string.cat_bills_share_expense
+                                    : R.string.cat_bills_share_income,
+                            percent));
+                    share.setVisibility(View.VISIBLE);
+                }
+
+                boolean grouped = order == BillDao.ORDER_DATE_DESC
+                        || order == BillDao.ORDER_DATE_ASC;
+                categorySheetAdapter.setData(this, bills, type, grouped);
+                ListView list = categorySheetView.findViewById(R.id.list_cat_bills);
+                View empty = categorySheetView.findViewById(R.id.tv_cat_bills_empty);
+                boolean isEmpty = bills.isEmpty();
+                list.setVisibility(isEmpty ? View.GONE : View.VISIBLE);
+                empty.setVisibility(isEmpty ? View.VISIBLE : View.GONE);
+            });
+        });
+    }
+
     public void showBudgetDialog() {
         BottomSheetDialog dialog = new BottomSheetDialog(this);
         View view = getLayoutInflater().inflate(R.layout.dialog_budget, null);

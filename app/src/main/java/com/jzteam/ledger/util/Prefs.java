@@ -352,6 +352,19 @@ public class Prefs {
 
     private static final String KEY_NOTIFY_CONNECTED = "notify_listener_connected";
 
+    // ---------------- 账单列表排序 ----------------
+
+    private static final String KEY_BILL_ORDER = "bill_order";
+
+    /** 首页列表与分类账单共用的排序，默认日期倒序 */
+    public int getBillOrder() {
+        return sp.getInt(KEY_BILL_ORDER, com.jzteam.ledger.db.BillDao.ORDER_DATE_DESC);
+    }
+
+    public void setBillOrder(int order) {
+        sp.edit().putInt(KEY_BILL_ORDER, order).apply();
+    }
+
     /**
      * 通知监听服务是否真的连上过。
      * <p>

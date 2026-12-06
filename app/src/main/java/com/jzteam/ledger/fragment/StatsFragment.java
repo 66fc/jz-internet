@@ -346,6 +346,13 @@ public class StatsFragment extends Fragment {
                     MoneyUtil.format(sum.amount), percent));
             pb.setProgress(Math.max(2, percent));
             pb.setProgressTintList(ColorStateList.valueOf(catColor));
+
+            final String category = sum.category;
+            row.setOnClickListener(v -> {
+                if (getActivity() instanceof MainActivity) {
+                    ((MainActivity) getActivity()).showCategoryBillsSheet(statsType, category);
+                }
+            });
             rankContainer.addView(row);
         }
     }

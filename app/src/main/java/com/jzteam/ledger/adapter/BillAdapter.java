@@ -46,8 +46,24 @@ public class BillAdapter extends BaseAdapter {
     private boolean initialized;
 
     public void setData(Context context, List<Bill> list, int billType) {
+        setData(context, list, billType, true);
+    }
+
+    /**
+     * @param groupByDay 按日分组（默认）。按金额排序时传 false：金额顺序和日期顺序本来
+     *                   就不一致，再插日期头会出现「12月06日」下面跟着 12月02日 的账，
+     *                   所以改成平铺，日期挪到每行副标题里。
+     */
+    public void setData(Context context, List<Bill> list, int billType, boolean groupByDay) {
         rows.clear();
         if (list != null && !list.isEmpty()) {
+            if (!groupByDay) {
+                for (int i = 0; i < list.size(); i++) {
+                    rows.add(RowItem.bill(list.get(i), i == list.size() - 1, true));
+                }
+                notifyDataSetChanged();
+                return;
+            }
             Map<String, List<Bill>> grouped = new LinkedHashMap<>();
             for (Bill b : list) {
                 String key = b.date == null ? "" : b.date;
@@ -66,7 +82,7 @@ public class BillAdapter extends BaseAdapter {
                 }
                 rows.add(RowItem.header(DateFormat.day(context, entry.getKey()), daySum, billType));
                 for (int i = 0; i < dayBills.size(); i++) {
-                    rows.add(RowItem.bill(dayBills.get(i), i == dayBills.size() - 1));
+                    rows.add(RowItem.bill(dayBills.get(i), i == dayBills.size() - 1, false));
                 }
             }
         }
@@ -195,11 +211,17 @@ public class BillAdapter extends BaseAdapter {
         holder.icon.setColorFilter(color);
 
         holder.category.setText(bill.category);
-        if (bill.note == null || bill.note.isEmpty()) {
+        String note = bill.note == null ? "" : bill.note.trim();
+        if (item.showDate) {
+            // 平铺排序时没有日期头，副标题补上日期，否则看不出这笔是哪天的
+            String day = DateFormat.day(ctx, bill.date);
+            holder.note.setText(note.isEmpty() ? day : day + " · " + note);
+            holder.note.setVisibility(View.VISIBLE);
+        } else if (note.isEmpty()) {
             holder.note.setVisibility(View.GONE);
         } else {
             holder.note.setVisibility(View.VISIBLE);
-            holder.note.setText(bill.note);
+            holder.note.setText(note);
         }
 
         holder.amount.setText(MoneyUtil.formatWithSign(bill.amount, bill.type));
@@ -215,23 +237,26 @@ public class BillAdapter extends BaseAdapter {
         final int billType;
         final Bill bill;
         final boolean lastInGroup;
+        /** 平铺模式下把日期写进副标题 */
+        final boolean showDate;
 
         private RowItem(boolean isHeader, String dayTitle, long daySum, int billType,
-                        Bill bill, boolean lastInGroup) {
+                        Bill bill, boolean lastInGroup, boolean showDate) {
             this.isHeader = isHeader;
             this.dayTitle = dayTitle;
             this.daySum = daySum;
             this.billType = billType;
             this.bill = bill;
             this.lastInGroup = lastInGroup;
+            this.showDate = showDate;
         }
 
         static RowItem header(String dayTitle, long daySum, int billType) {
-            return new RowItem(true, dayTitle, daySum, billType, null, false);
+            return new RowItem(true, dayTitle, daySum, billType, null, false, false);
         }
 
-        static RowItem bill(Bill bill, boolean lastInGroup) {
-            return new RowItem(false, null, 0L, bill.type, bill, lastInGroup);
+        static RowItem bill(Bill bill, boolean lastInGroup, boolean showDate) {
+            return new RowItem(false, null, 0L, bill.type, bill, lastInGroup, showDate);
         }
     }
 
