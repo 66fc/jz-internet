@@ -575,25 +575,29 @@
         android:clickable="false"
         android:focusable="false" />
 
-    <!-- 记一笔：铜币镶钻，悬浮在底栏正上方，不与导航栏重叠 -->
+    <!-- 记一笔：铜币本体悬浮在底栏上方之外，不压导航栏、也不带任何底衬
+         bottomMargin 由 MainActivity 按底栏实测高度重算，换机型也不会叠上去 -->
     <FrameLayout
+        android:id="@+id/fab_wrap"
         android:layout_width="64dp"
         android:layout_height="64dp"
         android:layout_gravity="bottom|end"
         android:layout_marginEnd="16dp"
-        android:layout_marginBottom="94dp"
+        android:layout_marginBottom="104dp"
         android:clipChildren="false"
         android:clipToPadding="false">
 
-        <!-- 层里只剩这枚铜币本体：垫底面/光晕全部撤掉，夜色上不会再看到任何方形边界 -->
+        <!-- 只有这枚铜币：背景、涟漪、投影、按压态底衬全部撤掉 -->
         <ImageButton
             android:id="@+id/fab_add"
             android:layout_width="64dp"
             android:layout_height="64dp"
             android:layout_gravity="center"
-            android:background="@drawable/bg_coin_ripple"
+            android:background="@null"
             android:contentDescription="@string/fab_add"
+            android:elevation="0dp"
             android:scaleType="fitCenter"
-            android:src="@drawable/ic_coin_add" />
+            android:src="@drawable/ic_coin_add"
+            android:stateListAnimator="@null" />
     </FrameLayout>
 </FrameLayout>

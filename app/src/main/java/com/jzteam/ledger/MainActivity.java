@@ -262,6 +262,32 @@ public class MainActivity extends AppCompatActivity {
         });
         startCoinFloat();
 
+        // 铜币的落点按底栏实测位置算，不写死 dp：不同屏幕 / 手势条 / 系统栏下
+        // 都保证整枚硬币落在底栏上沿之外，一颗像素都不压到导航栏。
+        final View bottomNav = findViewById(R.id.bottom_nav);
+        final View fabWrap = findViewById(R.id.fab_wrap);
+        if (bottomNav != null && fabWrap != null) {
+            final Runnable sitAboveNav = () -> {
+                if (bottomNav.getHeight() <= 0 || fabWrap.getParent() == null) {
+                    return;
+                }
+                View host = (View) fabWrap.getParent();
+                int[] navPos = new int[2];
+                int[] hostPos = new int[2];
+                bottomNav.getLocationOnScreen(navPos);
+                host.getLocationOnScreen(hostPos);
+                int navTopInHost = navPos[1] - hostPos[1];
+                android.view.ViewGroup.LayoutParams lp = fabWrap.getLayoutParams();
+                if (lp instanceof android.widget.FrameLayout.LayoutParams) {
+                    ((android.widget.FrameLayout.LayoutParams) lp).bottomMargin =
+                            host.getHeight() - navTopInHost + dp(16);
+                    fabWrap.setLayoutParams(lp);
+                }
+            };
+            bottomNav.post(sitAboveNav);
+            bottomNav.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> sitAboveNav.run());
+        }
+
         profilePage.findViewById(R.id.row_profile_budget)
                 .setOnClickListener(v -> showBudgetDialog());
         profilePage.findViewById(R.id.row_profile_logout)
