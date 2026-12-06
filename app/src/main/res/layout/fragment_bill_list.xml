@@ -111,7 +111,7 @@
             android:paddingStart="@dimen/page_gutter"
             android:paddingTop="4dp"
             android:paddingEnd="@dimen/page_gutter"
-            android:paddingBottom="76dp"
+            android:paddingBottom="96dp"
             android:scrollbars="none" />
 
         <!-- 空状态：图标 + 一句现状 + 一句下一步，不用「暂无数据」这类没有出口的文案 -->
