@@ -25,11 +25,13 @@ public class ScreenshotOcr implements AutoCloseable {
 
     private static final String TAG = "ScreenshotOcr";
     /**
-     * 截图通常 1080×2400，限制长边能明显降低内存与识别时间。
-     * 上限不能低于 2400：1080 宽的截图若按 2 倍降采样到 540 宽，20–30px 的小字会糊，
-     * 「商户全称」「订单号」这类关键字段首当其冲；2400 长边 ARGB 约 10MB，用完即 recycle。
+     * 截图通常 1080×2400。之前直接按 inSampleSize=2 解成 540×1200，
+     * 小字（商户名、订单号、时间）会糊掉；现在尽量保留原分辨率，
+     * 只在超过 2560 时等比缩小。
      */
-    private static final int MAX_EDGE = 2400;
+    private static final int MAX_EDGE = 2560;
+    /** 解码上限：超过这个长边才用 inSampleSize，避免大图把内存打爆 */
+    private static final int MAX_DECODE_EDGE = 3600;
     private static final long TIMEOUT_SECONDS = 25L;
 
     private final TextRecognizer recognizer = TextRecognition.getClient(
@@ -41,14 +43,46 @@ public class ScreenshotOcr implements AutoCloseable {
         if (bitmap == null) {
             throw new IllegalStateException("图片解码失败");
         }
+        long started = System.currentTimeMillis();
         try {
             InputImage image = InputImage.fromBitmap(bitmap, 0);
             Text text = Tasks.await(recognizer.process(image), TIMEOUT_SECONDS, TimeUnit.SECONDS);
-            String value = text == null ? null : text.getText();
-            return value == null ? "" : value;
+            String value = flatten(text);
+            Log.d(TAG, "ocr " + bitmap.getWidth() + "x" + bitmap.getHeight()
+                    + " chars=" + value.length()
+                    + " cost=" + (System.currentTimeMillis() - started) + "ms");
+            return value;
         } finally {
             bitmap.recycle();
         }
+    }
+
+    /**
+     * 按行拼回文本。ML Kit 的 Text#getText() 在大段文字里偶尔会把相邻块粘在一起；
+     * 按 TextBlock/Line 逐行拼，能保住「商户名单独一行」这种版式信息。
+     */
+    private static String flatten(Text text) {
+        if (text == null) {
+            return "";
+        }
+        StringBuilder sb = new StringBuilder();
+        for (Text.TextBlock block : text.getTextBlocks()) {
+            for (Text.Line line : block.getLines()) {
+                String value = line.getText();
+                if (value == null || value.isEmpty()) {
+                    continue;
+                }
+                if (sb.length() > 0) {
+                    sb.append('\n');
+                }
+                sb.append(value);
+            }
+        }
+        if (sb.length() > 0) {
+            return sb.toString();
+        }
+        String fallback = text.getText();
+        return fallback == null ? "" : fallback;
     }
 
     private static Bitmap decode(Context context, Uri uri) throws Exception {
@@ -63,19 +97,48 @@ public class ScreenshotOcr implements AutoCloseable {
 
         int sample = 1;
         int maxEdge = Math.max(bounds.outWidth, bounds.outHeight);
-        while (maxEdge / sample > MAX_EDGE) {
+        // 注意：inSampleSize 只能是 2 的幂。之前直接用它压到 1800，
+        // 1080×2400 会被压成 540×1200；这里只在大图时降采样。
+        while (maxEdge / sample > MAX_DECODE_EDGE) {
             sample *= 2;
         }
 
         BitmapFactory.Options options = new BitmapFactory.Options();
         options.inSampleSize = sample;
         options.inPreferredConfig = Bitmap.Config.ARGB_8888;
+        Bitmap decoded;
         try (InputStream in = context.getContentResolver().openInputStream(uri)) {
-            return BitmapFactory.decodeStream(in, null, options);
+            decoded = BitmapFactory.decodeStream(in, null, options);
         } catch (OutOfMemoryError e) {
             Log.w(TAG, "decode oom, sample=" + sample, e);
             return null;
         }
+        if (decoded == null) {
+            return null;
+        }
+        try {
+            return scaleDown(decoded, MAX_EDGE);
+        } catch (OutOfMemoryError e) {
+            Log.w(TAG, "scale oom, keep " + decoded.getWidth() + "x" + decoded.getHeight(), e);
+            return decoded;
+        }
+    }
+
+    private static Bitmap scaleDown(Bitmap source, int maxEdge) {
+        int width = source.getWidth();
+        int height = source.getHeight();
+        int longest = Math.max(width, height);
+        if (longest <= maxEdge) {
+            return source;
+        }
+        float scale = maxEdge / (float) longest;
+        int targetWidth = Math.max(1, Math.round(width * scale));
+        int targetHeight = Math.max(1, Math.round(height * scale));
+        Bitmap scaled = Bitmap.createScaledBitmap(source, targetWidth, targetHeight, true);
+        if (scaled != source) {
+            source.recycle();
+        }
+        return scaled;
     }
 
     @Override
