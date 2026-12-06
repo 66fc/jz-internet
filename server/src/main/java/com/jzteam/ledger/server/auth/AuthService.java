@@ -60,6 +60,11 @@ public class AuthService {
         // 手机号选填：老客户端不传，账号照样能建，只是以后忘密码得找管理员
         String phone = normalizePhone(req.phone, false);
         if (phone != null) {
+            // 手机号要能当登录标识用，就不能让两个账号绑同一个号
+            boolean used = users.findAll().stream().anyMatch(u -> phoneMatches(u, phone));
+            if (used) {
+                throw new ApiException(409, "手机号已被绑定，请直接登录");
+            }
             user.setPhoneEnc(SecretBox.seal(phone));
         }
         users.save(user);
@@ -70,11 +75,8 @@ public class AuthService {
     public AuthResponse login(AuthRequest req) {
         String identifier = normalize(req == null ? null : req.username);
         String password = req == null ? "" : req.password;
-        UserEntity user = findByIdentifier(identifier)
+        UserEntity user = authenticate(identifier, password)
                 .orElseThrow(() -> new ApiException(401, "账号或密码不对"));
-        if (!encoder.matches(password, user.getPasswordHash())) {
-            throw new ApiException(401, "账号或密码不对");
-        }
         // 按设备发令牌：同设备换新，其他设备继续有效
         return issueToken(user, req.deviceId);
     }
@@ -83,20 +85,24 @@ public class AuthService {
      * 登录标识既可以是用户名，也可以是注册时填的手机号。
      *
      * <p>手机号在库里是 AES/GCM 随机 IV 加密的，不能直接按等值查询；
-     * 先在手机号形态下逐条解密比对，没命中再按用户名查。
-     * 当前用户量很小，这个线性扫描可以接受；以后量大了再加 phone_hash 列。
+     * 先在手机号形态下逐条解密比对并校验密码，没命中再按用户名查。
+     * 历史数据可能有两个账号绑同一个手机号，所以不能只取第一条匹配，
+     * 否则密码属于第二个账号时会误报「密码不对」。
+     *
+     * <p>当前用户量很小，这个线性扫描可以接受；以后量大了再加 phone_hash 列。
      */
-    private Optional<UserEntity> findByIdentifier(String identifier) {
+    private Optional<UserEntity> authenticate(String identifier, String password) {
         String phone = asPhone(identifier);
         if (phone != null) {
-            Optional<UserEntity> byPhone = users.findAll().stream()
-                    .filter(u -> phoneMatches(u, phone))
-                    .findFirst();
-            if (byPhone.isPresent()) {
-                return byPhone;
+            for (UserEntity candidate : users.findAll()) {
+                if (phoneMatches(candidate, phone)
+                        && encoder.matches(password, candidate.getPasswordHash())) {
+                    return Optional.of(candidate);
+                }
             }
         }
-        return users.findByUsername(identifier);
+        return users.findByUsername(identifier)
+                .filter(candidate -> encoder.matches(password, candidate.getPasswordHash()));
     }
 
     /** 只把合法的中国大陆手机号形态归一化，其他输入保留给用户名查询 */
