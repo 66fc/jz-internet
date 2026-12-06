@@ -115,7 +115,8 @@ public class MainActivity extends AppCompatActivity {
     private ViewPager2 viewPager;
     private View statsContainer;
     private View profilePage;
-    private ImageButton fab;
+    private android.view.View fab;
+    private View fabDock;
     /** 底部导航三个分组：容器、图标、文字 id 一一对应 */
     private static final int[] NAV_ITEMS = {R.id.nav_home, R.id.nav_stats, R.id.nav_profile};
     private static final int[] NAV_ICONS = {R.id.nav_home_icon, R.id.nav_stats_icon, R.id.nav_profile_icon};
@@ -219,6 +220,7 @@ public class MainActivity extends AppCompatActivity {
         statsContainer = findViewById(R.id.stats_container);
         profilePage = findViewById(R.id.profile_page);
         fab = findViewById(R.id.fab_add);
+        fabDock = findViewById(R.id.fab_dock);
         tvProfileName = profilePage.findViewById(R.id.tv_profile_name);
         tvProfileAvatar = profilePage.findViewById(R.id.tv_profile_avatar);
         tvProfileBudget = profilePage.findViewById(R.id.tv_profile_budget);
@@ -370,7 +372,7 @@ public class MainActivity extends AppCompatActivity {
         headerDivider.setVisibility(home ? View.VISIBLE : View.GONE);
         homeSegment.setVisibility(home ? View.VISIBLE : View.GONE);
         viewPager.setVisibility(home ? View.VISIBLE : View.GONE);
-        fab.setVisibility(home ? View.VISIBLE : View.GONE);
+        fabDock.setVisibility(home ? View.VISIBLE : View.GONE);
         statsContainer.setVisibility(stats ? View.VISIBLE : View.GONE);
         profilePage.setVisibility(itemId == R.id.nav_profile ? View.VISIBLE : View.GONE);
 
