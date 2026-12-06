@@ -126,7 +126,7 @@
     <string name="profile_card_footer">JZ · PRIVATE LEDGER</string>
     <string name="profile_title">我的金库</string>
     <string name="profile_about">关于小账本</string>
-    <string name="profile_version">v1.8.1</string>
+    <string name="profile_version">v2.0</string>
     <string name="profile_section_settings">设置</string>
     <string name="profile_section_other">其他</string>
     <string name="profile_export">导出账单 CSV</string>

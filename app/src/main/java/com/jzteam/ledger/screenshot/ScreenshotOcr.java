@@ -24,8 +24,12 @@ import java.util.concurrent.TimeUnit;
 public class ScreenshotOcr implements AutoCloseable {
 
     private static final String TAG = "ScreenshotOcr";
-    /** 截图通常 1080×2400，限制长边能明显降低内存与识别时间 */
-    private static final int MAX_EDGE = 1800;
+    /**
+     * 截图通常 1080×2400，限制长边能明显降低内存与识别时间。
+     * 上限不能低于 2400：1080 宽的截图若按 2 倍降采样到 540 宽，20–30px 的小字会糊，
+     * 「商户全称」「订单号」这类关键字段首当其冲；2400 长边 ARGB 约 10MB，用完即 recycle。
+     */
+    private static final int MAX_EDGE = 2400;
     private static final long TIMEOUT_SECONDS = 25L;
 
     private final TextRecognizer recognizer = TextRecognition.getClient(

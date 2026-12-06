@@ -150,6 +150,35 @@ public class ScreenshotPayParserTest {
     }
 
     @Test
+    public void disclaimerOnly_noMerchant() {
+        // 回归（真机实测）：截图底部的「请勿向他人泄露」被「向」规则误提取成商户
+        String text = "微信支付\n支付成功\n¥45.80\n请勿向他人泄露";
+        ParsedTxn txn = parser.parse(text, 1_800_000_000_000L);
+        assertEquals(4580, txn.amountFen);
+        assertEquals("不能把免责声明当商户", null, txn.merchant);
+        assertTrue(txn.confidence < 85);
+    }
+
+    @Test
+    public void ocrMisreadDisclaimer_notMerchant() {
+        // OCR 把「泄露」读成「泄霞」，按整词过滤会漏，必须按「泄/勿/他人」兜住
+        String text = "微信支付\n支付成功\n¥45.80\n请勿向他人泄霞";
+        ParsedTxn txn = parser.parse(text, 1_800_000_000_000L);
+        assertEquals(4580, txn.amountFen);
+        assertEquals(null, txn.merchant);
+    }
+
+    @Test
+    public void traditionalLabel_nextLineMerchant() {
+        // 回归（真机实测）：ML Kit 把「商户全称」吐成繁体「商戶全称」，
+        // 且标签与值分两行（微信账单常见排版）
+        String text = "微信支付\n支付成功\n¥52.30\n商戶全称\n全家便利店（金泽店）\n支付方式 零钱";
+        ParsedTxn txn = parser.parse(text, 1_800_000_000_000L);
+        assertEquals(5230, txn.amountFen);
+        assertEquals("全家便利店（金泽店）", txn.merchant);
+    }
+
+    @Test
     public void emptyText_fails() {
         ParsedTxn txn = parser.parse("", 1_800_000_000_000L);
         assertFalse(txn.ok());

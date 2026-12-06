@@ -76,8 +76,61 @@ public class ScreenshotPayParser {
             "原价", "优惠", "实付", "应付", "金额", "合计", "小计", "抵扣", "折扣", "立减",
             "零钱", "零钱通", "余额", "银行卡", "信用卡", "储蓄卡", "花呗", "借呗",
             "中国移动", "中国联通", "中国电信", "WLAN", "Wi-Fi", "蓝牙", "个人热点",
-            "上午", "下午", "晚上", "昨天", "今天", "详情", "完成", "成功", "返回", "关闭"
+            "上午", "下午", "晚上", "昨天", "今天", "详情", "完成", "成功", "返回", "关闭",
+            // 截图底部的免责声明/提示语，最容易被当成店名（真机实测「请勿向他人泄露」）
+            // 「泄」按单字匹配：OCR 会把「泄露」读成「泄霞/泄漏」，整词匹配会漏
+            "请勿", "勿", "泄", "他人", "客服", "疑问", "联系", "本服务", "仅供参考", "截图", "识别", "提示"
     };
+
+    /** 「商户全称」「收款方」这类标签单独一行、值在下一行的排版 */
+    private static final Pattern MERCHANT_LABEL_ONLY =
+            Pattern.compile("^(?:收款方|收款单位|商户全称|商户名称|付款给|转账给)\\s*[:：]?$");
+
+    /**
+     * ML Kit 中文模型常把简体字吐成繁体（实测「商户全称」被识别为「商戶全称」），
+     * 只统一标签/噪声词判定用到的常见字形，值本身不替换。
+     */
+    private static String normalizeVariants(String s) {
+        if (s == null) {
+            return "";
+        }
+        return s.replace('戶', '户').replace('稱', '称').replace('銀', '银')
+                .replace('餘', '余').replace('賬', '账').replace('單', '单')
+                .replace('號', '号').replace('時', '时').replace('間', '间')
+                .replace('額', '额').replace('寶', '宝').replace('錢', '钱')
+                .replace('務', '务').replace('詳', '详');
+    }
+
+    /** 明确标签优先：标签与值同行，或标签单独一行、值在下一行 */
+    private static String labeledMerchant(String text) {
+        String norm = normalizeVariants(text);
+        Matcher m = Pattern.compile("(?:收款方|收款单位|商户全称|商户名称|付款给|转账给)\\s*[:：]?\\s*([^\\r\\n]{2,24})")
+                .matcher(norm);
+        while (m.find()) {
+            String value = stripTrailingAmount(m.group(1).trim())
+                    .replaceAll("^[·•\\-—\\s]+", "")
+                    .replaceAll("[·•\\-—\\s]+$", "");
+            if (value.length() >= 2 && !containsAny(value, MERCHANT_NOISE)
+                    && MerchantExtractor.isUsable(value)) {
+                return value;
+            }
+        }
+        String[] lines = norm.split("\\r?\\n");
+        for (int i = 0; i + 1 < lines.length; i++) {
+            if (!MERCHANT_LABEL_ONLY.matcher(lines[i].trim()).matches()) {
+                continue;
+            }
+            String next = lines[i + 1].trim();
+            if (next.length() >= 2 && next.length() <= 24
+                    && !containsAny(next, MERCHANT_NOISE)
+                    && !next.matches(".*[¥￥].*")
+                    && !next.matches(".*\\d{1,2}:\\d{2}.*")
+                    && MerchantExtractor.isUsable(next)) {
+                return next;
+            }
+        }
+        return null;
+    }
 
     public ParsedTxn parse(String text, long capturedAt) {
         ParsedTxn txn = new ParsedTxn();
@@ -116,9 +169,12 @@ public class ScreenshotPayParser {
         txn.kind = TxnKind.detectKind(all);
         txn.type = TxnKind.detectType(all, txn.kind);
 
-        // 3. 商户：显式字段（付款给/收款方）优先，其次账单详情里的独立商户行，
+        // 3. 商户：明确字段（商户全称/收款方）优先，其次账单详情里的独立商户行，
         //    最后取页面里最像商户的一行
-        String merchant = merchantLine(all);
+        String merchant = labeledMerchant(all);
+        if (merchant == null) {
+            merchant = merchantLine(all);
+        }
         if (merchant == null) {
             merchant = MerchantExtractor.extract(null, all);
         }
@@ -416,7 +472,7 @@ public class ScreenshotPayParser {
         Matcher m = MERCHANT_LINE.matcher(text);
         while (m.find()) {
             String line = stripTrailingAmount(m.group(1).trim());
-            if (!containsAny(line, MERCHANT_NOISE) && MerchantExtractor.isUsable(line)) {
+            if (!containsAny(normalizeVariants(line), MERCHANT_NOISE) && MerchantExtractor.isUsable(line)) {
                 return line;
             }
         }
@@ -446,7 +502,7 @@ public class ScreenshotPayParser {
             if (line.length() < 2 || line.length() > 24) {
                 continue;
             }
-            if (containsAny(line, MERCHANT_NOISE)) {
+            if (containsAny(normalizeVariants(line), MERCHANT_NOISE)) {
                 continue;
             }
             // 时间 / 日期 / 金额 / 订单号 / 状态栏数字
