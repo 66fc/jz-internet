@@ -93,13 +93,13 @@ public class LoginActivity extends AppCompatActivity {
         clearErrors();
         boolean ok = true;
         if (TextUtils.isEmpty(name)) {
-            tilUsername.setError(getString(R.string.login_error_username_empty));
+            tilUsername.setError(getString(R.string.login_error_account_empty));
             ok = false;
         } else if (name.length() < 2) {
-            tilUsername.setError(getString(R.string.login_error_username_short));
+            tilUsername.setError(getString(R.string.login_error_account_short));
             ok = false;
         } else if (name.length() > USERNAME_MAX_LENGTH) {
-            tilUsername.setError(getString(R.string.login_error_username_long));
+            tilUsername.setError(getString(R.string.login_error_account_long));
             ok = false;
         }
         if (TextUtils.isEmpty(pwd)) {

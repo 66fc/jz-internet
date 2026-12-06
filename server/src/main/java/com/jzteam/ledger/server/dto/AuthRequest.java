@@ -2,6 +2,9 @@ package com.jzteam.ledger.server.dto;
 
 public class AuthRequest {
 
+    /**
+     * 登录标识：用户名或注册手机号。注册时仍然只写用户名。
+     */
     public String username;
     public String password;
 

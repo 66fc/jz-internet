@@ -5,12 +5,13 @@
     <string name="login_title">小账本</string>
     <string name="login_slogan">三秒记一笔，一眼看清这个月花在哪</string>
     <string name="login_username">用户名</string>
+    <string name="login_account">手机号或用户名</string>
     <string name="login_password">密码</string>
     <string name="login_action">登录</string>
     <!-- 设计规范 §5「登录」：次按钮文案 -->
     <string name="login_action_register">注册新账号</string>
-    <string name="login_hint_new">账号与账单存在自建服务器，换设备登录自动拉回</string>
     <string name="login_error_username_empty">请输入用户名</string>
+    <string name="login_error_account_empty">请输入手机号或用户名</string>
     <string name="login_error_password_empty">请输入密码</string>
     <string name="login_error_password">密码至少 6 位</string>
     <string name="login_error_username_short">用户名至少 2 个字符</string>
@@ -19,6 +20,8 @@
     <string name="login_error_user_exists">该用户名已被注册，请直接登录</string>
     <string name="login_toast_registered">注册成功，已自动登录</string>
     <string name="login_error_username_long">用户名最多 20 个字符</string>
+    <string name="login_error_account_short">手机号或用户名至少 2 个字符</string>
+    <string name="login_error_account_long">手机号或用户名最多 20 个字符</string>
     <string name="login_error_network">连不上服务器，请检查网络后再试</string>
     <string name="login_offline_success">离线登录成功：网络恢复后需要联网校验一次</string>
     <string name="login_pass_weak">密码强度不够：%1$s</string>

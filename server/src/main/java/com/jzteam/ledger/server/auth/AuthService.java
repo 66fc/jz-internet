@@ -68,15 +68,41 @@ public class AuthService {
 
     @Transactional
     public AuthResponse login(AuthRequest req) {
-        String username = normalize(req == null ? null : req.username);
+        String identifier = normalize(req == null ? null : req.username);
         String password = req == null ? "" : req.password;
-        UserEntity user = users.findByUsername(username)
-                .orElseThrow(() -> new ApiException(401, "用户名或密码不对"));
+        UserEntity user = findByIdentifier(identifier)
+                .orElseThrow(() -> new ApiException(401, "账号或密码不对"));
         if (!encoder.matches(password, user.getPasswordHash())) {
-            throw new ApiException(401, "用户名或密码不对");
+            throw new ApiException(401, "账号或密码不对");
         }
         // 按设备发令牌：同设备换新，其他设备继续有效
         return issueToken(user, req.deviceId);
+    }
+
+    /**
+     * 登录标识既可以是用户名，也可以是注册时填的手机号。
+     *
+     * <p>手机号在库里是 AES/GCM 随机 IV 加密的，不能直接按等值查询；
+     * 先在手机号形态下逐条解密比对，没命中再按用户名查。
+     * 当前用户量很小，这个线性扫描可以接受；以后量大了再加 phone_hash 列。
+     */
+    private Optional<UserEntity> findByIdentifier(String identifier) {
+        String phone = asPhone(identifier);
+        if (phone != null) {
+            Optional<UserEntity> byPhone = users.findAll().stream()
+                    .filter(u -> phoneMatches(u, phone))
+                    .findFirst();
+            if (byPhone.isPresent()) {
+                return byPhone;
+            }
+        }
+        return users.findByUsername(identifier);
+    }
+
+    /** 只把合法的中国大陆手机号形态归一化，其他输入保留给用户名查询 */
+    private String asPhone(String raw) {
+        String v = raw == null ? "" : raw.trim().replace(" ", "").replace("-", "");
+        return PHONE.matcher(v).matches() ? v : null;
     }
 
     /**

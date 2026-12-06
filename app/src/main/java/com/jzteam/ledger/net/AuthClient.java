@@ -19,9 +19,9 @@ import java.nio.charset.StandardCharsets;
  * <p>服务端是自建的 Spring Boot（{@code https://ledger.leoplod.fun}）：
  * <ul>
  *   <li>POST /api/auth/register {username,password} → {userId,username,token,expiresAt}</li>
- *   <li>POST /api/auth/login    {username,password} → 同上</li>
+ *   <li>POST /api/auth/login    {username,password} → 同上；username 可传用户名或手机号</li>
  * </ul>
- * 失败是 HTTP 状态码 + {@code {"error":"unauthorized","message":"用户名或密码不对"}}。
+ * 失败是 HTTP 状态码 + {@code {"error":"unauthorized","message":"账号或密码不对"}}。
  *
  * <p>用 HttpURLConnection + org.json，和 {@code FxRateFetcher} 同一套技术栈，不引第三方库。
  * 所有方法都是同步阻塞的，调用方必须在子线程执行，成功后自己切回主线程。
@@ -277,7 +277,7 @@ public final class AuthClient {
             case 400:
                 return "请求不合法";
             case 401:
-                return "用户名或密码不对";
+                return "账号或密码不对";
             case 409:
                 return "用户名已被占用";
             case 429:
