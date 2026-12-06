@@ -1,0 +1,499 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>小账本 · 图标交互台</title>
+<style>
+:root{
+  --gold:#C9A227; --gold-lt:#E8C56A; --gold-hi:#F6E7B0; --gold-dk:#8A6A1F;
+  --champagne:#EFE3C6; --paper:#F7F3E8; --paper-2:#EFE9DB;
+  --ink:#191510; --ink-2:#5C5446; --ink-3:#8A8172; --expense:#A8402F;
+  --serif:"Source Han Serif SC","Noto Serif SC","Songti SC",STSong,serif;
+  --sans:"PingFang SC","HarmonyOS Sans SC","Microsoft YaHei",system-ui,sans-serif;
+  --cell:64px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:
+    radial-gradient(900px 520px at 12% -8%, rgba(201,162,39,.18), transparent 62%),
+    radial-gradient(760px 520px at 96% 2%, rgba(90,18,32,.3), transparent 66%),#08080A;
+  color:#E9E4D8;font-family:var(--sans);-webkit-font-smoothing:antialiased;padding:48px 40px 90px}
+.deck{max-width:1280px;margin:0 auto}
+button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit}
+button:focus-visible{outline:2px solid var(--gold-hi);outline-offset:3px}
+
+.kicker{display:inline-flex;align-items:center;gap:10px;font-size:12px;letter-spacing:.28em;color:var(--gold-lt)}
+.kicker s{width:34px;height:1px;background:linear-gradient(90deg,var(--gold),transparent);display:block}
+h1{font-family:var(--serif);font-size:50px;line-height:1.12;font-weight:600;margin-top:18px;
+  background:linear-gradient(96deg,#FFF7DF,#EFD79A 38%,#C9A227 62%,#F3E2AE);
+  -webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{font-size:15.5px;color:#B6AC97;margin-top:14px;line-height:1.75;max-width:780px}
+header{border-bottom:1px solid rgba(201,162,39,.26);padding-bottom:30px;margin-bottom:34px}
+
+/* 工具栏 */
+.bar{position:sticky;top:16px;z-index:20;display:flex;flex-wrap:wrap;gap:22px;align-items:center;
+  border:1px solid rgba(201,162,39,.32);border-radius:16px;padding:12px 18px;margin-bottom:44px;
+  background:rgba(14,14,17,.88);backdrop-filter:blur(10px);box-shadow:0 18px 40px -24px #000}
+.bar .gp{display:flex;align-items:center;gap:8px}
+.bar .lb{font-size:11px;letter-spacing:.12em;color:#8C8474;margin-right:2px}
+.seg{display:flex;background:#1A1A1F;border-radius:10px;padding:3px;gap:2px}
+.seg button{font-size:12px;color:#9C9484;padding:6px 11px;border-radius:8px;transition:.15s}
+.seg button:hover{color:#E9E4D8}
+.seg button[aria-pressed="true"]{background:linear-gradient(160deg,#F6E7B0,#C9A227 65%,#9A7A24);color:#241A05;font-weight:600}
+.bar .hint{margin-left:auto;font-size:11.5px;color:#7E776A}
+.bar .hint b{color:var(--gold-lt);font-weight:500}
+
+section{margin-bottom:60px}
+.sh{display:flex;align-items:baseline;gap:14px;margin-bottom:20px}
+.sh i{font-family:var(--serif);font-size:13px;color:var(--gold);font-style:normal;letter-spacing:.1em}
+.sh h2{font-family:var(--serif);font-size:24px;font-weight:600;color:#F4EDDD}
+.sh p{font-size:12.5px;color:#8C8474;margin-left:auto;max-width:520px;line-height:1.7;text-align:right}
+
+/* 交互分类格 */
+.stage{max-width:900px;margin:0 auto;border:1px solid rgba(201,162,39,.18);border-radius:22px;padding:26px;
+  background:radial-gradient(620px 320px at 20% 0%,rgba(201,162,39,.09),transparent 70%),#0C0C0F;
+  display:grid;grid-template-columns:auto 300px;gap:30px;align-items:start;justify-content:start}
+.pad{max-width:420px;background:var(--paper);border-radius:24px;padding:18px;transition:.25s;
+  box-shadow:0 24px 50px -26px rgba(0,0,0,.9)}
+.pad.tone-dark{background:#111114;box-shadow:inset 0 0 0 1px rgba(201,162,39,.28)}
+.pad .ttl{display:flex;justify-content:space-between;font-size:11.5px;color:var(--ink-3);margin-bottom:12px;padding:0 2px}
+.pad.tone-dark .ttl{color:#8C8474}
+.cells{display:grid;grid-template-columns:repeat(4,calc(var(--cell) + 22px));gap:6px 4px;justify-content:center}
+.cell{position:relative;padding:6px 2px 8px;border-radius:16px;transition:transform .16s cubic-bezier(.2,.8,.3,1),background .18s;
+  display:flex;flex-direction:column;align-items:center;overflow:hidden}
+.cell .fg{width:var(--cell);height:var(--cell);display:grid;place-items:center;border-radius:14px;
+  transition:background .18s, box-shadow .18s}
+.cell img{width:calc(var(--cell) * .86);height:calc(var(--cell) * .86);object-fit:contain;
+  transition:transform .18s cubic-bezier(.2,.8,.3,1), filter .2s}
+.cell span{font-size:11px;color:var(--ink-2);margin-top:3px;transition:color .15s}
+.pad.tone-dark .cell span{color:#9C9484}
+.cell:hover .fg{background:rgba(201,162,39,.14)}
+.cell:hover img{transform:translateY(-2px) scale(1.04)}
+.cell:active{transform:scale(.935)}
+.cell:active img{transform:scale(.94)}
+.cell.sel .fg{background:linear-gradient(160deg,#FBF1D9,#EEDFB6);box-shadow:inset 0 0 0 1.5px rgba(201,162,39,.95),0 8px 18px -10px rgba(201,162,39,.8)}
+.pad.tone-dark .cell.sel .fg{background:linear-gradient(160deg,#2A2415,#191509);box-shadow:inset 0 0 0 1.5px rgba(232,197,106,.95),0 0 22px -6px rgba(201,162,39,.6)}
+.cell.sel span{color:var(--ink);font-weight:600}
+.pad.tone-dark .cell.sel span{color:var(--gold-hi)}
+.cell .dot{position:absolute;top:5px;right:calc(50% - var(--cell)/2 + 2px);width:5px;height:5px;border-radius:50%;
+  background:var(--gold);opacity:0;transform:scale(.4);transition:.2s}
+.cell.sel .dot{opacity:1;transform:scale(1)}
+.ripple{position:absolute;left:50%;top:50%;width:10px;height:10px;border-radius:50%;
+  background:radial-gradient(circle,rgba(232,197,106,.75),transparent 70%);transform:translate(-50%,-50%) scale(0);
+  pointer-events:none;opacity:1}
+.ripple.go{animation:rip .5s ease-out forwards}
+@keyframes rip{to{transform:translate(-50%,-50%) scale(18);opacity:0}}
+
+.readout{width:300px;border:1px solid rgba(255,255,255,.08);border-radius:18px;padding:18px;background:#121216}
+.readout h4{font-size:11px;letter-spacing:.14em;color:#8C8474;font-weight:500;margin-bottom:10px}
+.readout .big{display:flex;align-items:center;gap:14px;margin-bottom:14px}
+.readout .big img{width:64px;height:64px;object-fit:contain}
+.readout .big b{font-family:var(--serif);font-size:19px;color:#F4EDDD;display:block}
+.readout .big code{font-family:ui-monospace,Menlo,monospace;font-size:11px;color:var(--gold-lt)}
+.readout .kv{display:flex;justify-content:space-between;font-size:12px;color:#9C9484;padding:7px 0;
+  border-bottom:1px dashed rgba(255,255,255,.07)}
+.readout .kv b{color:#E9E4D8;font-weight:500}
+.readout .tip{margin-top:12px;font-size:11.5px;color:#7E776A;line-height:1.7}
+
+/* 底栏演示 */
+.phone{width:330px;background:var(--paper);border-radius:32px;overflow:hidden;
+  box-shadow:0 0 0 1px rgba(201,162,39,.3),0 0 0 7px #15151a,0 26px 50px -20px rgba(0,0,0,.9)}
+.ph-head{background:linear-gradient(168deg,#17171A,#0B0B0C 62%,#131316);padding:16px 20px 18px}
+.ph-head .lb{font-size:11px;color:#9A9182;letter-spacing:.12em}
+.ph-head .no{font-family:var(--serif);font-size:34px;margin-top:2px;font-variant-numeric:tabular-nums;
+  background:linear-gradient(96deg,#FFF9E6,#F2DCA2 34%,#C9A227 66%,#F6E7B0);
+  -webkit-background-clip:text;background-clip:text;color:transparent}
+.ph-body{padding:20px 20px 26px;min-height:196px}
+.ph-body h5{font-family:var(--serif);font-size:17px;color:var(--ink);margin-bottom:6px}
+.ph-body p{font-size:12.5px;color:var(--ink-2);line-height:1.8}
+.ph-body .mini{display:flex;gap:10px;margin-top:16px}
+.ph-body .mini div{flex:1;background:var(--paper-2);border-radius:12px;padding:10px}
+.ph-body .mini b{display:block;font-size:15px;color:var(--ink);font-variant-numeric:tabular-nums}
+.ph-body .mini i{font-size:10.5px;color:var(--ink-3);font-style:normal}
+.ph-tab{display:flex;background:linear-gradient(180deg,#101013,#08080A);border-top:1px solid rgba(201,162,39,.34);padding:7px 0 11px}
+.tab{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10px;color:#7A7365;
+  transition:color .18s,transform .14s}
+.tab img{width:22px;height:22px;object-fit:contain;opacity:.6;transition:opacity .18s,transform .18s}
+.tab:hover img{opacity:.85}
+.tab:active{transform:scale(.92)}
+.tab.on{color:var(--gold-lt)}
+.tab.on img{opacity:1;transform:translateY(-1px)}
+
+/* 状态矩阵 */
+.matrix{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;max-width:1060px}
+.mx{background:#121216;border:1px solid rgba(255,255,255,.06);border-radius:16px;padding:16px 10px;text-align:center}
+.mx .box{height:96px;display:grid;place-items:center}
+.mx .frame{width:64px;height:64px;border-radius:16px;display:grid;place-items:center;background:#17171B}
+.mx .frame img{width:54px;height:54px;object-fit:contain}
+.mx.hover .frame{background:rgba(201,162,39,.16)}
+.mx.hover img{transform:translateY(-2px) scale(1.04)}
+.mx.press .frame{background:rgba(201,162,39,.1)}
+.mx.press img{transform:scale(.93)}
+.mx.sel .frame{background:linear-gradient(160deg,#FBF1D9,#EEDFB6);box-shadow:inset 0 0 0 1.5px rgba(201,162,39,.95)}
+.mx.off .frame{opacity:.34}
+.mx.off img{filter:grayscale(.5)}
+.mx .cap{font-size:11.5px;color:#EDE5D3;margin-top:6px}
+.mx .cd{font-size:10px;color:#6E675B;font-family:ui-monospace,Menlo,monospace;margin-top:3px}
+.mx .ms{font-size:10.5px;color:#8C8474;margin-top:6px;line-height:1.5}
+
+/* 双轨 */
+.tracks{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.tk{border:1px solid rgba(201,162,39,.16);border-radius:18px;padding:20px;background:#0C0C0F}
+.tk .hd{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:14px}
+.tk .hd b{font-size:13px;color:var(--champagne);font-weight:500}
+.tk .hd span{font-size:11px;color:#7E776A}
+.tk .row{display:flex;gap:8px;flex-wrap:wrap}
+.tk .pg{width:56px;height:56px;border-radius:14px;display:grid;place-items:center;
+  background:#17171B;border:1px solid rgba(255,255,255,.06)}
+.tk .pg img{width:46px;height:46px;object-fit:contain}
+.tk .pg.ln img{width:50px;height:50px}
+
+/* 封面 */
+.cover{display:grid;grid-template-columns:280px 1fr;gap:34px;align-items:center;
+  border:1px solid rgba(201,162,39,.2);border-radius:22px;padding:26px;
+  background:radial-gradient(520px 320px at 16% 28%,rgba(201,162,39,.12),transparent 70%),#0C0C0F}
+.cover-main img{width:280px;height:280px;border-radius:26px;display:block;box-shadow:0 24px 46px -22px #000}
+.tagline{margin-top:14px;font-size:12px;color:#8C8474;line-height:1.6}
+.tagline b{display:block;font-size:13px;color:var(--champagne);font-weight:500;letter-spacing:.06em}
+.cover-note p{font-size:12.5px;color:#B0A692;line-height:1.85;margin-bottom:11px}
+.cover-note b{color:#F0E6D2;font-weight:500}
+.cover-row{display:grid;grid-template-columns:280px 1fr;gap:34px;margin-top:16px}
+.ct{border:1px solid rgba(255,255,255,.06);border-radius:18px;padding:16px;background:#0C0C0F}
+.ct.wide{grid-column:2}
+.ct img{width:100%;border-radius:12px;display:block}
+.ct:not(.wide) img{width:160px;height:160px;border-radius:18px;margin:0 auto}
+
+/* 规格 */
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th,td{text-align:left;padding:11px 12px;border-bottom:1px solid rgba(255,255,255,.06);vertical-align:top}
+th{font-size:11px;letter-spacing:.12em;color:#8C8474;font-weight:500}
+td{color:#C3BAA6} td b{color:#EDE5D3;font-weight:500}
+td code{font-family:ui-monospace,Menlo,monospace;font-size:11.5px;color:var(--gold-lt)}
+
+footer{border-top:1px solid rgba(201,162,39,.22);padding-top:22px;font-size:12px;color:#7E776A;
+  display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
+</style>
+</head>
+<body>
+<div class="deck">
+  <header>
+    <div class="kicker"><s></s> Icon System · Interactive</div>
+    <h1>点它一下<br>再看它怎么回应</h1>
+    <p class="sub">下面每个图标都是真按钮：悬停会抬，按下会缩，选中会亮金边，并带一圈金色涟漪。<b>顶部工具栏可切尺寸、切底、切轨道</b>——这三件事决定图标到底能不能用，静态图看不出来。</p>
+  </header>
+
+  <!-- 工具栏 -->
+  <div class="bar">
+    <div class="gp"><span class="lb">格子</span>
+      <div class="seg" id="segSize">
+        <button data-v="44" aria-pressed="false">44dp</button>
+        <button data-v="56" aria-pressed="false">56dp</button>
+        <button data-v="64" aria-pressed="true">64dp</button>
+        <button data-v="80" aria-pressed="false">80dp</button>
+      </div>
+    </div>
+    <div class="gp"><span class="lb">底</span>
+      <div class="seg" id="segTone">
+        <button data-v="light" aria-pressed="true">浅金</button>
+        <button data-v="dark" aria-pressed="false">深黑</button>
+      </div>
+    </div>
+    <div class="gp"><span class="lb">轨道</span>
+      <div class="seg" id="segTrack">
+        <button data-v="3d" aria-pressed="true">手办</button>
+        <button data-v="line" aria-pressed="false">金线</button>
+      </div>
+    </div>
+    <div class="hint">当前 <b id="hintTxt">64dp · 浅金 · 手办</b></div>
+  </div>
+
+  <!-- 01 分类格 -->
+  <section>
+    <div class="sh"><i>01</i><h2>分类格：点一下就选中</h2>
+      <p>单选；再点一次取消。右上角小金点＝已选，键盘 Tab 也能走完。</p></div>
+    <div class="stage">
+      <div class="pad" id="pad">
+        <div class="ttl"><span>记一笔 · 选分类</span><span id="padTone">浅金底</span></div>
+        <div class="cells" id="cells">
+          <button class="cell sel" data-k="food" data-n="餐饮"><div class="fg"><img src="assets/icons/cat3d-food.png" alt=""></div><span>餐饮</span><i class="dot"></i></button>
+          <button class="cell" data-k="car" data-n="交通"><div class="fg"><img src="assets/icons/cat3d-car.png" alt=""></div><span>交通</span><i class="dot"></i></button>
+          <button class="cell" data-k="bag" data-n="购物"><div class="fg"><img src="assets/icons/cat3d-bag.png" alt=""></div><span>购物</span><i class="dot"></i></button>
+          <button class="cell" data-k="key" data-n="居住"><div class="fg"><img src="assets/icons/cat3d-key.png" alt=""></div><span>居住</span><i class="dot"></i></button>
+          <button class="cell" data-k="glass" data-n="娱乐"><div class="fg"><img src="assets/icons/cat3d-glass.png" alt=""></div><span>娱乐</span><i class="dot"></i></button>
+          <button class="cell" data-k="med" data-n="医疗"><div class="fg"><img src="assets/icons/cat3d-med.png" alt=""></div><span>医疗</span><i class="dot"></i></button>
+          <button class="cell" data-k="book" data-n="学习"><div class="fg"><img src="assets/icons/cat3d-book.png" alt=""></div><span>学习</span><i class="dot"></i></button>
+          <button class="cell" data-k="moneybag" data-n="其他"><div class="fg"><img src="assets/icons/cat3d-moneybag.png" alt=""></div><span>其他</span><i class="dot"></i></button>
+        </div>
+      </div>
+
+      <div class="readout">
+        <h4>当前选中</h4>
+        <div class="big">
+          <img id="roImg" src="assets/icons/cat3d-food.png" alt="">
+          <div><b id="roName">餐饮</b><code id="roCode">cat3d-food</code></div>
+        </div>
+        <div class="kv"><span>状态</span><b id="roState">已选中</b></div>
+        <div class="kv"><span>尺寸</span><b id="roSize">64dp</b></div>
+        <div class="kv"><span>触控区</span><b>72×72dp</b></div>
+        <div class="tip">触控区永远 ≥48dp：图标视觉可以缩到 44dp，但热区不跟着缩，这是大拇指的底线。</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 02 底栏 -->
+  <section>
+    <div class="sh"><i>02</i><h2>底栏：点了就换页</h2>
+      <p>三枚胸像 22dp，选中只变亮、不换色，避免底栏变成三个亮点。</p></div>
+    <div class="stage" style="grid-template-columns:340px 320px;align-items:center">
+      <div class="phone">
+        <div class="ph-head"><div class="lb" id="phLb">本月支出</div><div class="no" id="phNo">¥475.00</div></div>
+        <div class="ph-body">
+          <h5 id="phTitle">今天还没记</h5>
+          <p id="phText">金库门开着，等你放第一笔进去。点右下角的「记一笔」。</p>
+          <div class="mini">
+            <div><b id="m1">¥0</b><i>今日</i></div>
+            <div><b id="m2">¥475</b><i>本月</i></div>
+            <div><b id="m3">68%</b><i>预算</i></div>
+          </div>
+        </div>
+        <div class="ph-tab" id="tabs">
+          <button class="tab on" data-t="home"><img src="assets/icons/nav2-vault.png" alt="">首页</button>
+          <button class="tab" data-t="stat"><img src="assets/icons/nav2-bars.png" alt="">统计</button>
+          <button class="tab" data-t="me"><img src="assets/icons/nav2-portrait.png" alt="">我的</button>
+        </div>
+      </div>
+      <div class="readout">
+        <h4>切换逻辑</h4>
+        <div class="kv"><span>未选中</span><b>金色 60% 透明</b></div>
+        <div class="kv"><span>选中</span><b>金色 100% + 上移 1dp</b></div>
+        <div class="kv"><span>按压</span><b>整体缩至 92%</b></div>
+        <div class="kv"><span>切换动画</span><b>180ms，缓出</b></div>
+        <div class="tip">底栏不做「滑动指示条」。金线一多，整条栏会显得吵；用透明度表达选中已经足够。</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 03 状态矩阵 -->
+  <section>
+    <div class="sh"><i>03</i><h2>一枚图标的五种状态</h2>
+      <p>第一张是真的能悬停、能按下去；其余四张是定稿效果，用来对齐开发。</p></div>
+    <div class="matrix">
+      <div class="mx"><div class="box"><button class="frame" id="liveBtn"><img src="assets/icons/cat3d-food.png" alt=""></button></div>
+        <div class="cap">默认 / 可交互</div><div class="cd">default</div><div class="ms">悬停抬起 2dp</div></div>
+      <div class="mx hover"><div class="box"><div class="frame"><img src="assets/icons/cat3d-food.png" alt=""></div></div>
+        <div class="cap">悬停</div><div class="cd">:hover</div><div class="ms">底色 +14% 金</div></div>
+      <div class="mx press"><div class="box"><div class="frame"><img src="assets/icons/cat3d-food.png" alt=""></div></div>
+        <div class="cap">按压</div><div class="cd">:active</div><div class="ms">缩至 93%，120ms</div></div>
+      <div class="mx sel"><div class="box"><div class="frame"><img src="assets/icons/cat3d-food.png" alt=""></div></div>
+        <div class="cap">选中</div><div class="cd">.sel</div><div class="ms">金底 + 1.5dp 金边</div></div>
+      <div class="mx off"><div class="box"><div class="frame"><img src="assets/icons/cat3d-food.png" alt=""></div></div>
+        <div class="cap">禁用</div><div class="cd">disabled</div><div class="ms">34% 透明 + 去饱和</div></div>
+    </div>
+  </section>
+
+  <!-- 04 双轨 -->
+  <section>
+    <div class="sh"><i>04</i><h2>两套轨道，各干各的</h2>
+      <p>手办 ≥44dp；金线 22–36dp。工具栏切「金线」可直接看分类格换成哪一套。</p></div>
+    <div class="tracks">
+      <div class="tk">
+        <div class="hd"><b>手办轨 · 8 枚</b><span>56–96dp · WebP</span></div>
+        <div class="row">
+          <div class="pg"><img src="assets/icons/cat3d-food.png" alt=""></div>
+          <div class="pg"><img src="assets/icons/cat3d-car.png" alt=""></div>
+          <div class="pg"><img src="assets/icons/cat3d-bag.png" alt=""></div>
+          <div class="pg"><img src="assets/icons/cat3d-key.png" alt=""></div>
+          <div class="pg"><img src="assets/icons/cat3d-glass.png" alt=""></div>
+          <div class="pg"><img src="assets/icons/cat3d-med.png" alt=""></div>
+          <div class="pg"><img src="assets/icons/cat3d-book.png" alt=""></div>
+          <div class="pg"><img src="assets/icons/cat3d-moneybag.png" alt=""></div>
+        </div>
+      </div>
+      <div class="tk">
+        <div class="hd"><b>金线轨 · 8 + 3 枚</b><span>22–36dp · VectorDrawable</span></div>
+        <div class="row">
+          <div class="pg ln"><img src="assets/icons/cat-food.png" alt=""></div>
+          <div class="pg ln"><img src="assets/icons/cat-car.png" alt=""></div>
+          <div class="pg ln"><img src="assets/icons/cat-bag.png" alt=""></div>
+          <div class="pg ln"><img src="assets/icons/cat-key.png" alt=""></div>
+          <div class="pg ln"><img src="assets/icons/cat-glass.png" alt=""></div>
+          <div class="pg ln"><img src="assets/icons/cat-med.png" alt=""></div>
+          <div class="pg ln"><img src="assets/icons/cat-book.png" alt=""></div>
+          <div class="pg ln"><img src="assets/icons/cat-moneybag.png" alt=""></div>
+          <div class="pg ln"><img src="assets/icons/nav2-vault.png" alt=""></div>
+          <div class="pg ln"><img src="assets/icons/nav2-bars.png" alt=""></div>
+          <div class="pg ln"><img src="assets/icons/nav2-portrait.png" alt=""></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 05 封面 -->
+  <section>
+    <div class="sh"><i>05</i><h2>封面：你定的那一版</h2>
+      <p>桌面图标按你选的这版落地；应用内仍走手办＋金线两套轨道。</p></div>
+    <div class="cover">
+      <div class="cover-main">
+        <img src="assets/app-icon.png" alt="封面图标">
+        <div class="tagline"><b>定稿 · 桌面图标</b><span>桌面 / 应用商店 / 启动图</span></div>
+      </div>
+      <div class="cover-note">
+        <p><b>为什么这版能当封面：</b>正面胸像 + 一圈金环 + 大金链「¥」币，三个元素在 48dp 下都还站得住；黑底给它足够的对比，任何桌面壁纸都不会把它吃掉。</p>
+        <p><b>与内部图标的关系：</b>封面是写实渲染，内部是手办质感——同一张脸、同一件貂、同一条链，只是精度不同。<b>封面允许更真，内部必须更简</b>，这是分工不是割裂。</p>
+        <p><b>硬约束：</b>不加文字、不换金底、不裁掉 ¥ 币、不外发光、不异形裁切。</p>
+      </div>
+    </div>
+    <div class="cover-row">
+      <div class="ct"><img src="assets/app-icon-alt.png" alt="备选">
+        <div class="tagline"><b>备选 · 更卡通</b><span>表情更软，48dp 略弱</span></div></div>
+      <div class="ct wide"><img src="assets/app-icon-masks.png" alt="遮罩预览">
+        <div class="tagline"><b>方圆角 / 圆形 / 方形三种系统遮罩</b><span>金环与 ¥ 币都在安全区内</span></div></div>
+    </div>
+    <div class="cover-row">
+      <div class="ct wide"><img src="assets/app-icon-sizes.png" alt="尺寸阶梯">
+        <div class="tagline"><b>384 / 192 / 96 / 58 实测</b><span>上排：定稿　下排：卡通备选</span></div></div>
+    </div>
+  </section>
+
+  <!-- 06 映射 -->
+  <section>
+    <div class="sh"><i>06</i><h2>哪套图标放在哪</h2><p>一张表，避免开发装错。</p></div>
+    <table>
+      <thead><tr><th style="width:26%">位置</th><th style="width:20%">尺寸</th><th>用哪套 / 交互</th></tr></thead>
+      <tbody>
+        <tr><td><b>记一笔 · 分类格</b></td><td>56–64dp</td><td>手办 + 浅金底；单选，点击涟漪，再点取消</td></tr>
+        <tr><td><b>分类管理 / 筛选</b></td><td>44–64dp</td><td>手办；44dp 是下限，再小换金线</td></tr>
+        <tr><td><b>首页列表行</b></td><td>36dp 徽章 / 26dp 图形</td><td>金线；整行可点，图标本身不单独响应</td></tr>
+        <tr><td><b>底部导航</b></td><td>22dp / 热区 48dp</td><td>金线胸像；切换 180ms，不做指示条</td></tr>
+        <tr><td><b>空状态 / 引导页</b></td><td>96–128dp</td><td>手办全身；可做 2dp 呼吸浮动（1.2s 循环）</td></tr>
+        <tr><td><b>桌面图标</b></td><td>48–192dp</td><td>定稿封面（写实渲染）</td></tr>
+      </tbody>
+    </table>
+    <table style="margin-top:22px">
+      <thead><tr><th style="width:26%">交互项</th><th style="width:20%">值</th><th>说明</th></tr></thead>
+      <tbody>
+        <tr><td><b>触控热区</b></td><td>≥48dp</td><td>视觉可缩，热区不缩；热区间距 ≥8dp</td></tr>
+        <tr><td><b>悬停 / 按压</b></td><td>抬 2dp / 缩 93%</td><td>120ms 缓出；不做位移超过 4dp</td></tr>
+        <tr><td><b>选中反馈</b></td><td>金底 + 1.5dp 金边</td><td>手办不染色，金线可染色（<code>#17130A</code>）</td></tr>
+        <tr><td><b>涟漪</b></td><td>500ms，金色</td><td>仅分类格；底栏与列表不加，避免吵</td></tr>
+        <tr><td><b>无障碍</b></td><td><code>aria-pressed</code> + 焦点环</td><td>键盘可达，焦点环 2dp 亮金</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <footer>
+    <span>小账本 · 图标交互台 · 2026-12-06</span>
+    <span>下一步：确认交互规格后出 Android 资源包（手办 WebP 8 + 金线 11 + mipmap 全套 + 状态 selector）</span>
+  </footer>
+</div>
+
+<script>
+(function () {
+  var S = { size: 64, tone: 'light', track: '3d', sel: 'food' };
+  var names = { food: '餐饮', car: '交通', bag: '购物', key: '居住', glass: '娱乐', med: '医疗', book: '学习', moneybag: '其他' };
+
+  var segSize = document.getElementById('segSize');
+  var segTone = document.getElementById('segTone');
+  var segTrack = document.getElementById('segTrack');
+  var hintTxt = document.getElementById('hintTxt');
+  var pad = document.getElementById('pad');
+  var cells = [].slice.call(document.querySelectorAll('#cells .cell'));
+  var roImg = document.getElementById('roImg');
+  var roName = document.getElementById('roName');
+  var roCode = document.getElementById('roCode');
+  var roState = document.getElementById('roState');
+  var roSize = document.getElementById('roSize');
+  var padTone = document.getElementById('padTone');
+
+  function segBind(el, key, cb) {
+    el.addEventListener('click', function (e) {
+      var b = e.target.closest('button');
+      if (!b) return;
+      [].slice.call(el.querySelectorAll('button')).forEach(function (x) {
+        x.setAttribute('aria-pressed', String(x === b));
+      });
+      S[key] = b.dataset.v;
+      cb && cb();
+      sync();
+    });
+  }
+
+  function sync() {
+    document.documentElement.style.setProperty('--cell', S.size + 'px');
+    pad.classList.toggle('tone-dark', S.tone === 'dark');
+    padTone.textContent = S.tone === 'dark' ? '深黑底' : '浅金底';
+    var pre = S.track === '3d' ? 'cat3d-' : 'cat-';
+    cells.forEach(function (c) {
+      c.querySelector('img').src = 'assets/icons/' + pre + c.dataset.k + '.png';
+      c.classList.toggle('sel', c.dataset.k === S.sel);
+    });
+    var tname = { '3d': '手办', line: '金线' }[S.track];
+    hintTxt.textContent = S.size + 'dp · ' + (S.tone === 'dark' ? '深黑' : '浅金') + ' · ' + tname;
+    roSize.textContent = S.size + 'dp';
+    roName.textContent = S.sel ? names[S.sel] : '未选';
+    roImg.src = 'assets/icons/' + pre + S.sel + '.png';
+    roCode.textContent = pre + S.sel;
+    roState.textContent = S.sel ? '已选中' : '未选';
+  }
+
+  cells.forEach(function (c) {
+    c.addEventListener('click', function () {
+      // 涟漪
+      var r = document.createElement('span');
+      r.className = 'ripple';
+      c.appendChild(r);
+      requestAnimationFrame(function () { r.classList.add('go'); });
+      setTimeout(function () { r.remove(); }, 520);
+
+      if (S.sel === c.dataset.k) { S.sel = ''; }
+      else { S.sel = c.dataset.k; }
+      roName.textContent = S.sel ? names[S.sel] : '未选';
+      sync();
+    });
+  });
+
+  segBind(segSize, 'size');
+  segBind(segTone, 'tone');
+  segBind(segTrack, 'track');
+
+  // 底栏
+  var tabData = {
+    home: { lb: '本月支出', no: '¥475.00', t: '今天还没记', p: '金库门开着，等你放第一笔进去。点右下角的「记一笔」。', m: ['¥0', '¥475', '68%'] },
+    stat: { lb: '本月结余', no: '¥1,240', t: '餐饮吃掉三成', p: '本月 8 笔餐饮共 ¥142，比上月多 14%。娱乐反而是最省的一项。', m: ['¥142', '31%', '12 笔'] },
+    me: { lb: '我的金库', no: '¥8,650', t: '貂哥在看着你', p: '连续记账 12 天。这月又超预算两回，怪我，没拦住你。', m: ['12 天', '3 枚', 'Lv.2'] }
+  };
+  [].slice.call(document.querySelectorAll('#tabs .tab')).forEach(function (b) {
+    b.addEventListener('click', function () {
+      [].slice.call(document.querySelectorAll('#tabs .tab')).forEach(function (x) {
+        x.classList.toggle('on', x === b);
+      });
+      var d = tabData[b.dataset.t];
+      document.getElementById('phLb').textContent = d.lb;
+      document.getElementById('phNo').textContent = d.no;
+      document.getElementById('phTitle').textContent = d.t;
+      document.getElementById('phText').textContent = d.p;
+      document.getElementById('m1').textContent = d.m[0];
+      document.getElementById('m2').textContent = d.m[1];
+      document.getElementById('m3').textContent = d.m[2];
+    });
+  });
+
+  // 状态矩阵里那张"活的"
+  var live = document.getElementById('liveBtn');
+  var liveFrame = live.querySelector('.frame');
+  live.addEventListener('click', function () {
+    liveFrame.style.background = liveFrame.style.background
+      ? '' : 'linear-gradient(160deg,#FBF1D9,#EEDFB6)';
+    liveFrame.style.boxShadow = liveFrame.style.boxShadow
+      ? '' : 'inset 0 0 0 1.5px rgba(201,162,39,.95)';
+  });
+
+  sync();
+})();
+</script>
+</body>
+</html>
+
+
+
+
