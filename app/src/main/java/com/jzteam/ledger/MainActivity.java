@@ -5,6 +5,11 @@ import android.content.ComponentName;
 import android.content.Intent;
 import android.content.res.ColorStateList;
 import android.content.res.Configuration;
+import android.text.Editable;
+import android.text.TextWatcher;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputMethodManager;
+import android.widget.ImageView;
 import android.net.Uri;
 import android.provider.Settings;
 import android.service.notification.NotificationListenerService;
@@ -31,7 +36,6 @@ import androidx.viewpager2.adapter.FragmentStateAdapter;
 import androidx.viewpager2.widget.ViewPager2;
 
 import com.google.android.material.bottomsheet.BottomSheetDialog;
-import com.google.android.material.bottomnavigation.BottomNavigationView;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.floatingactionbutton.FloatingActionButton;
 import com.google.android.material.tabs.TabLayout;
@@ -54,6 +58,7 @@ import com.jzteam.ledger.util.DateUtil;
 import com.jzteam.ledger.util.DbExecutor;
 import com.jzteam.ledger.util.MoneyUtil;
 import com.jzteam.ledger.util.PasswordPolicy;
+import com.jzteam.ledger.util.PhoneUtil;
 import com.jzteam.ledger.util.Prefs;
 
 import java.io.ByteArrayOutputStream;
@@ -103,7 +108,10 @@ public class MainActivity extends AppCompatActivity {
     private View statsContainer;
     private View profilePage;
     private FloatingActionButton fab;
-    private BottomNavigationView bottomNav;
+    /** 底部导航三个分组：容器、图标、文字 id 一一对应 */
+    private static final int[] NAV_ITEMS = {R.id.nav_home, R.id.nav_stats, R.id.nav_profile};
+    private static final int[] NAV_ICONS = {R.id.nav_home_icon, R.id.nav_stats_icon, R.id.nav_profile_icon};
+    private static final int[] NAV_LABELS = {R.id.nav_home_label, R.id.nav_stats_label, R.id.nav_profile_label};
     private TextView tvProfileName;
     private TextView tvProfileAvatar;
     private TextView tvProfileBudget;
@@ -190,7 +198,6 @@ public class MainActivity extends AppCompatActivity {
         statsContainer = findViewById(R.id.stats_container);
         profilePage = findViewById(R.id.profile_page);
         fab = findViewById(R.id.fab_add);
-        bottomNav = findViewById(R.id.bottom_nav);
         tvProfileName = profilePage.findViewById(R.id.tv_profile_name);
         tvProfileAvatar = profilePage.findViewById(R.id.tv_profile_avatar);
         tvProfileBudget = profilePage.findViewById(R.id.tv_profile_budget);
@@ -223,6 +230,8 @@ public class MainActivity extends AppCompatActivity {
                 .setOnClickListener(v -> syncNowFromProfile());
         profilePage.findViewById(R.id.row_profile_change_pwd)
                 .setOnClickListener(v -> showChangePasswordSheet());
+        profilePage.findViewById(R.id.row_profile_phone)
+                .setOnClickListener(v -> showBindPhoneSheet());
         profilePage.findViewById(R.id.row_profile_notify)
                 .setOnClickListener(v -> showNotifyDialog());
         profilePage.findViewById(R.id.row_profile_privacy)
@@ -258,20 +267,38 @@ public class MainActivity extends AppCompatActivity {
             }
         });
 
-        bottomNav.setOnItemSelectedListener(item -> {
-            showSection(item.getItemId());
-            return true;
-        });
+        for (int i = 0; i < NAV_ITEMS.length; i++) {
+            final int section = NAV_ITEMS[i];
+            findViewById(section).setOnClickListener(v -> selectSection(section));
+        }
         int startSection = savedInstanceState != null
                 ? savedInstanceState.getInt("section", R.id.nav_home) : R.id.nav_home;
-        bottomNav.setSelectedItemId(startSection);
-        showSection(startSection);
+        selectSection(startSection);
     }
 
     @Override
     protected void onSaveInstanceState(@NonNull Bundle outState) {
         super.onSaveInstanceState(outState);
         outState.putInt("section", currentSection);
+    }
+
+    /**
+     * 切换底部导航：选中项展开成墨绿胶囊（图标 + 文字），未选中只留灰色图标。
+     * 图标和文字颜色都在这里统一刷，不依赖 selected 状态层层传递。
+     */
+    private void selectSection(int itemId) {
+        int on = ContextCompat.getColor(this, R.color.hero_on);
+        int off = ContextCompat.getColor(this, R.color.text_sub);
+        for (int i = 0; i < NAV_ITEMS.length; i++) {
+            boolean active = NAV_ITEMS[i] == itemId;
+            findViewById(NAV_ITEMS[i]).setSelected(active);
+            ((ImageView) findViewById(NAV_ICONS[i])).setImageTintList(
+                    ColorStateList.valueOf(active ? on : off));
+            TextView label = findViewById(NAV_LABELS[i]);
+            label.setTextColor(active ? on : off);
+            label.setVisibility(active ? View.VISIBLE : View.GONE);
+        }
+        showSection(itemId);
     }
 
     /** 底部导航：首页（汇总 + 支出/收入） / 统计 / 我的 */
@@ -361,7 +388,7 @@ public class MainActivity extends AppCompatActivity {
         BottomSheetDialog dialog = new BottomSheetDialog(this);
         View view = getLayoutInflater().inflate(R.layout.sheet_change_password, null);
         dialog.setContentView(view);
-        makeSheetTransparent(view);
+        makeSheetTransparent(dialog, view);
 
         TextInputLayout tilOld = view.findViewById(R.id.til_pwd_old);
         TextInputLayout tilNew = view.findViewById(R.id.til_pwd_new);
@@ -370,8 +397,49 @@ public class MainActivity extends AppCompatActivity {
         EditText etNew = view.findViewById(R.id.et_pwd_new);
         EditText etConfirm = view.findViewById(R.id.et_pwd_confirm);
         MaterialButton confirm = view.findViewById(R.id.btn_pwd_confirm);
+        MaterialButton cancel = view.findViewById(R.id.btn_pwd_cancel);
 
         view.findViewById(R.id.btn_pwd_cancel).setOnClickListener(v -> dialog.dismiss());
+        // 忘了旧密码：不开新页面，直接换成「手机号 + 新密码」的重置弹层
+        view.findViewById(R.id.tv_pwd_forgot).setOnClickListener(v -> {
+            dialog.dismiss();
+            showResetPasswordSheet();
+        });
+
+        // 失焦时才校验：不打断输入，也不会在输入框下面常驻一堆小字
+        etNew.setOnFocusChangeListener((v, hasFocus) -> {
+            if (hasFocus || etNew.length() == 0) {
+                return;
+            }
+            List<String> problems = PasswordPolicy.check(etNew.getText().toString(), prefs.getUsername());
+            tilNew.setError(problems.isEmpty() ? null : problems.get(0));
+        });
+        etConfirm.setOnFocusChangeListener((v, hasFocus) -> {
+            if (hasFocus || etConfirm.length() == 0) {
+                return;
+            }
+            tilConfirm.setError(etConfirm.getText().toString().equals(etNew.getText().toString())
+                    ? null : getString(R.string.pwd_mismatch));
+        });
+        // 只要改动就清掉上一次的红色报错，避免用户改对了还挂着旧提示
+        etOld.addTextChangedListener(new SimpleWatcher(() -> tilOld.setError(null)));
+        etNew.addTextChangedListener(new SimpleWatcher(() -> {
+            tilNew.setError(null);
+            tilConfirm.setError(null);
+        }));
+        etConfirm.addTextChangedListener(new SimpleWatcher(() -> {
+            if (etConfirm.getText().toString().equals(etNew.getText().toString())) {
+                tilConfirm.setError(null);
+            }
+        }));
+        // 键盘上的「完成」等同于点确认，不用先收起键盘再找按钮
+        etConfirm.setOnEditorActionListener((v, actionId, event) -> {
+            if (actionId == EditorInfo.IME_ACTION_DONE) {
+                confirm.performClick();
+                return true;
+            }
+            return false;
+        });
 
         confirm.setOnClickListener(v -> {
             tilOld.setError(null);
@@ -384,34 +452,43 @@ public class MainActivity extends AppCompatActivity {
 
             if (oldPwd.isEmpty()) {
                 tilOld.setError(getString(R.string.pwd_empty_old));
+                etOld.requestFocus();
                 return;
             }
             if (newPwd.isEmpty()) {
                 tilNew.setError(getString(R.string.pwd_empty_new));
+                etNew.requestFocus();
                 return;
             }
             // 和服务端同一套规则，先在本地拦掉，省一次往返
             List<String> problems = PasswordPolicy.check(newPwd, prefs.getUsername());
             if (!problems.isEmpty()) {
                 tilNew.setError(problems.get(0));
+                etNew.requestFocus();
                 return;
             }
             if (newPwd.equals(oldPwd)) {
                 tilNew.setError(getString(R.string.pwd_same));
+                etNew.requestFocus();
                 return;
             }
             if (!newPwd.equals(again)) {
                 tilConfirm.setError(getString(R.string.pwd_mismatch));
+                etConfirm.requestFocus();
                 return;
             }
 
+            hideKeyboard(v);
+            // 提交期间两个按钮都锁住：既防重复提交，也避免用户以为「取消」能中止
             confirm.setEnabled(false);
+            cancel.setEnabled(false);
             confirm.setText(R.string.pwd_changing);
             String token = prefs.getCloudToken();
             IO.execute(() -> {
                 try {
                     AuthClient.AuthResult r = new AuthClient(AuthClient.DEFAULT_BASE_URL)
                             .changePassword(token, oldPwd, newPwd);
+                    // 服务端会作废所有旧令牌，只给当前设备发新的，这里必须换成新令牌
                     prefs.saveCloudSession(r.userId, r.username, r.token, r.expiresAt);
                     runOnUiThread(() -> {
                         if (isFinishing() || isDestroyed()) {
@@ -426,11 +503,22 @@ public class MainActivity extends AppCompatActivity {
                             return;
                         }
                         confirm.setEnabled(true);
+                        cancel.setEnabled(true);
                         confirm.setText(R.string.pwd_action_confirm);
                         String msg = e.getMessage() == null ? "" : e.getMessage();
-                        if (e.status == 401) {
-                            // 旧密码不对，或令牌已过期，服务端的中文提示更具体
-                            tilOld.setError(msg.isEmpty() ? getString(R.string.pwd_need_login) : msg);
+                        if (e.status == 401 && msg.contains("旧密码")) {
+                            tilOld.setError(msg);
+                            etOld.requestFocus();
+                        } else if (e.status == 401) {
+                            // 令牌已失效：本地这份会话其实也废了，继续留在这个弹窗没有意义
+                            prefs.logout();
+                            dialog.dismiss();
+                            bindProfile();
+                            Toast.makeText(MainActivity.this,
+                                    R.string.pwd_need_login, Toast.LENGTH_LONG).show();
+                        } else if (e.status == 400 && !msg.isEmpty()) {
+                            tilNew.setError(msg);
+                            etNew.requestFocus();
                         } else {
                             Toast.makeText(MainActivity.this,
                                     getString(R.string.pwd_fail, msg), Toast.LENGTH_LONG).show();
@@ -440,8 +528,298 @@ public class MainActivity extends AppCompatActivity {
             });
         });
         dialog.show();
+        etOld.requestFocus();
     }
 
+    /**
+     * 「忘了旧密码」重置弹层：手机号 + 新密码。
+     *
+     * <p>不验证旧密码，改为核对注册时留的手机号——服务端解密比对，客户端只发号码本身。
+     * 重置成功会作废该账号所有令牌，所以这里直接清本地登录态并退回登录页，
+     * 让用户用新密码重新登，避免界面停在一个已经失效的会话上。
+     */
+    private void showResetPasswordSheet() {
+        if (!prefs.hasValidCloudToken()) {
+            Toast.makeText(this, R.string.pwd_need_login, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        BottomSheetDialog dialog = new BottomSheetDialog(this);
+        View view = getLayoutInflater().inflate(R.layout.sheet_reset_password, null);
+        dialog.setContentView(view);
+        makeSheetTransparent(dialog, view);
+
+        TextView sub = view.findViewById(R.id.tv_rs_sub);
+        sub.setText(getString(R.string.reset_sub_account, prefs.getUsername()));
+
+        TextInputLayout tilPhone = view.findViewById(R.id.til_rs_phone);
+        TextInputLayout tilNew = view.findViewById(R.id.til_rs_new);
+        TextInputLayout tilConfirm = view.findViewById(R.id.til_rs_confirm);
+        EditText etPhone = view.findViewById(R.id.et_rs_phone);
+        EditText etNew = view.findViewById(R.id.et_rs_new);
+        EditText etConfirm = view.findViewById(R.id.et_rs_confirm);
+        MaterialButton submit = view.findViewById(R.id.btn_rs_submit);
+        MaterialButton cancel = view.findViewById(R.id.btn_rs_cancel);
+
+        cancel.setOnClickListener(v -> dialog.dismiss());
+        etPhone.addTextChangedListener(new SimpleWatcher(() -> tilPhone.setError(null)));
+        etNew.addTextChangedListener(new SimpleWatcher(() -> {
+            tilNew.setError(null);
+            tilConfirm.setError(null);
+        }));
+        etConfirm.addTextChangedListener(new SimpleWatcher(() -> {
+            if (textOf(etConfirm).equals(textOf(etNew))) {
+                tilConfirm.setError(null);
+            }
+        }));
+        etConfirm.setOnEditorActionListener((v, actionId, event) -> {
+            if (actionId == EditorInfo.IME_ACTION_DONE) {
+                submit.performClick();
+                return true;
+            }
+            return false;
+        });
+
+        submit.setOnClickListener(v -> {
+            tilPhone.setError(null);
+            tilNew.setError(null);
+            tilConfirm.setError(null);
+
+            final String phone = PhoneUtil.normalize(textOf(etPhone));
+            final String newPwd = textOf(etNew);
+            final String again = textOf(etConfirm);
+
+            if (phone.isEmpty()) {
+                tilPhone.setError(getString(R.string.phone_empty));
+                etPhone.requestFocus();
+                return;
+            }
+            if (!PhoneUtil.isValid(phone)) {
+                tilPhone.setError(getString(R.string.phone_invalid));
+                etPhone.requestFocus();
+                return;
+            }
+            List<String> problems = PasswordPolicy.check(newPwd, prefs.getUsername());
+            if (!problems.isEmpty()) {
+                tilNew.setError(problems.get(0));
+                etNew.requestFocus();
+                return;
+            }
+            if (!newPwd.equals(again)) {
+                tilConfirm.setError(getString(R.string.pwd_mismatch));
+                etConfirm.requestFocus();
+                return;
+            }
+
+            hideKeyboard(v);
+            submit.setEnabled(false);
+            cancel.setEnabled(false);
+            submit.setText(R.string.forgot_resetting);
+            final String token = prefs.getCloudToken();
+            IO.execute(() -> {
+                try {
+                    new AuthClient(AuthClient.DEFAULT_BASE_URL).resetWithToken(token, phone, newPwd);
+                    runOnUiThread(() -> {
+                        if (isFinishing() || isDestroyed()) {
+                            return;
+                        }
+                        dialog.dismiss();
+                        prefs.logout();
+                        Toast.makeText(this, R.string.reset_ok, Toast.LENGTH_LONG).show();
+                        startActivity(new Intent(this, LoginActivity.class));
+                        finish();
+                    });
+                } catch (AuthClient.AuthException e) {
+                    runOnUiThread(() -> {
+                        if (isFinishing() || isDestroyed()) {
+                            return;
+                        }
+                        submit.setEnabled(true);
+                        cancel.setEnabled(true);
+                        submit.setText(R.string.forgot_action);
+                        String msg = e.getMessage() == null ? "" : e.getMessage();
+                        if (e.isNetworkError()) {
+                            tilPhone.setError(getString(R.string.login_error_network));
+                        } else if (e.status == 401 && msg.contains("手机号")) {
+                            tilPhone.setError(msg);
+                            etPhone.requestFocus();
+                        } else if (e.status == 401) {
+                            // 令牌失效：本地会话也没用了，回登录页重新登
+                            prefs.logout();
+                            dialog.dismiss();
+                            Toast.makeText(MainActivity.this,
+                                    R.string.pwd_need_login, Toast.LENGTH_LONG).show();
+                            startActivity(new Intent(MainActivity.this, LoginActivity.class));
+                            finish();
+                        } else if (msg.contains("手机号") || msg.contains("绑定")) {
+                            tilPhone.setError(msg);
+                            etPhone.requestFocus();
+                        } else if (msg.contains("密码")) {
+                            tilNew.setError(msg);
+                            etNew.requestFocus();
+                        } else {
+                            Toast.makeText(MainActivity.this,
+                                    getString(R.string.pwd_old_forgot_fail, msg), Toast.LENGTH_LONG).show();
+                        }
+                    });
+                }
+            });
+        });
+
+        dialog.show();
+        etPhone.requestFocus();
+    }
+
+    /**
+     * 绑定 / 换绑找回手机号。老账号（这个功能上线前注册的）从「我的」补一条。
+     *
+     * <p>要输登录密码：手机号是找回密码的凭据，光拿到一台没锁屏的手机不该能改它。
+     * 打开时问一次服务端「有没有绑」，只拿布尔值，界面不显示号码本身。
+     */
+    private void showBindPhoneSheet() {
+        if (!prefs.hasValidCloudToken()) {
+            Toast.makeText(this, R.string.pwd_need_login, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        BottomSheetDialog dialog = new BottomSheetDialog(this);
+        View view = getLayoutInflater().inflate(R.layout.sheet_bind_phone, null);
+        dialog.setContentView(view);
+        makeSheetTransparent(dialog, view);
+
+        TextView sub = view.findViewById(R.id.tv_bind_sub);
+        TextInputLayout tilPhone = view.findViewById(R.id.til_bind_phone);
+        TextInputLayout tilPwd = view.findViewById(R.id.til_bind_pwd);
+        EditText etPhone = view.findViewById(R.id.et_bind_phone);
+        EditText etPwd = view.findViewById(R.id.et_bind_pwd);
+        MaterialButton submit = view.findViewById(R.id.btn_bind_submit);
+
+        etPhone.addTextChangedListener(new SimpleWatcher(() -> tilPhone.setError(null)));
+        etPwd.addTextChangedListener(new SimpleWatcher(() -> tilPwd.setError(null)));
+        etPwd.setOnEditorActionListener((v, actionId, event) -> {
+            if (actionId == EditorInfo.IME_ACTION_DONE) {
+                submit.performClick();
+                return true;
+            }
+            return false;
+        });
+
+        // 先按「未绑定」显示，问到服务端再改文案；问到之前不影响填表
+        final String token = prefs.getCloudToken();
+        IO.execute(() -> {
+            try {
+                boolean bound = new AuthClient(AuthClient.DEFAULT_BASE_URL).isPhoneBound(token);
+                runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) {
+                        return;
+                    }
+                    sub.setText(bound ? R.string.bind_sub_bound : R.string.bind_sub_unbound);
+                });
+            } catch (AuthClient.AuthException ignored) {
+                // 状态问不到就保持默认文案，不打断用户操作
+            }
+        });
+
+        submit.setOnClickListener(v -> {
+            tilPhone.setError(null);
+            tilPwd.setError(null);
+            final String phone = PhoneUtil.normalize(textOf(etPhone));
+            final String pwd = textOf(etPwd);
+
+            if (phone.isEmpty()) {
+                tilPhone.setError(getString(R.string.phone_empty));
+                etPhone.requestFocus();
+                return;
+            }
+            if (!PhoneUtil.isValid(phone)) {
+                tilPhone.setError(getString(R.string.phone_invalid));
+                etPhone.requestFocus();
+                return;
+            }
+            if (pwd.isEmpty()) {
+                tilPwd.setError(getString(R.string.login_error_password_empty));
+                etPwd.requestFocus();
+                return;
+            }
+
+            hideKeyboard(v);
+            submit.setEnabled(false);
+            submit.setText(R.string.pwd_changing);
+            IO.execute(() -> {
+                try {
+                    new AuthClient(AuthClient.DEFAULT_BASE_URL).bindPhone(token, phone, pwd);
+                    runOnUiThread(() -> {
+                        if (isFinishing() || isDestroyed()) {
+                            return;
+                        }
+                        dialog.dismiss();
+                        Toast.makeText(this, R.string.bind_ok, Toast.LENGTH_SHORT).show();
+                    });
+                } catch (AuthClient.AuthException e) {
+                    runOnUiThread(() -> {
+                        if (isFinishing() || isDestroyed()) {
+                            return;
+                        }
+                        submit.setEnabled(true);
+                        submit.setText(R.string.bind_action);
+                        String msg = e.getMessage() == null ? "" : e.getMessage();
+                        if (e.isNetworkError()) {
+                            tilPwd.setError(getString(R.string.login_error_network));
+                        } else if (e.status == 401 && msg.contains("密码")) {
+                            tilPwd.setError(msg);
+                            etPwd.requestFocus();
+                        } else if (e.status == 401) {
+                            prefs.logout();
+                            dialog.dismiss();
+                            Toast.makeText(MainActivity.this,
+                                    R.string.pwd_need_login, Toast.LENGTH_LONG).show();
+                            startActivity(new Intent(MainActivity.this, LoginActivity.class));
+                            finish();
+                        } else if (msg.contains("手机号")) {
+                            tilPhone.setError(msg);
+                            etPhone.requestFocus();
+                        } else {
+                            Toast.makeText(MainActivity.this,
+                                    getString(R.string.bind_fail, msg), Toast.LENGTH_LONG).show();
+                        }
+                    });
+                }
+            });
+        });
+
+        dialog.show();
+        etPhone.requestFocus();
+    }
+
+    private static String textOf(EditText et) {
+        return et.getText() == null ? "" : et.getText().toString();
+    }
+
+    private void hideKeyboard(View anchor) {        InputMethodManager imm = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+        if (imm != null) {
+            imm.hideSoftInputFromWindow(anchor.getWindowToken(), 0);
+        }
+    }
+
+    /** 只关心「内容变了」，用来清掉过期报错 */
+    private static class SimpleWatcher implements TextWatcher {
+        private final Runnable action;
+
+        SimpleWatcher(Runnable action) {
+            this.action = action;
+        }
+
+        @Override
+        public void beforeTextChanged(CharSequence s, int start, int count, int after) {
+        }
+
+        @Override
+        public void onTextChanged(CharSequence s, int start, int before, int count) {
+        }
+
+        @Override
+        public void afterTextChanged(Editable s) {
+            action.run();
+        }
+    }
     // ==================== 云同步 ====================
 
     /** 「我的」页右上角那行小字：没登录 / 同步中 / 几点同步过 / 失败 */
@@ -570,7 +948,7 @@ public class MainActivity extends AppCompatActivity {
         BottomSheetDialog dialog = new BottomSheetDialog(this);
         View view = getLayoutInflater().inflate(R.layout.sheet_reminder, null);
         dialog.setContentView(view);
-        makeSheetTransparent(view);
+        makeSheetTransparent(dialog, view);
 
         final boolean[] enabled = {prefs.isReminderEnabled()};
         final int[] time = {prefs.getReminderHour(), prefs.getReminderMinute()};
@@ -773,7 +1151,7 @@ public class MainActivity extends AppCompatActivity {
         BottomSheetDialog dialog = new BottomSheetDialog(this);
         View view = getLayoutInflater().inflate(R.layout.sheet_import, null);
         dialog.setContentView(view);
-        makeSheetTransparent(view);
+        makeSheetTransparent(dialog, view);
 
         ((TextView) view.findViewById(R.id.tv_import_source))
                 .setText(getString(R.string.import_source, result.source));
@@ -826,7 +1204,7 @@ public class MainActivity extends AppCompatActivity {
         BottomSheetDialog dialog = new BottomSheetDialog(this);
         View view = getLayoutInflater().inflate(R.layout.sheet_info, null);
         dialog.setContentView(view);
-        makeSheetTransparent(view);
+        makeSheetTransparent(dialog, view);
 
         ((TextView) view.findViewById(R.id.tv_sheet_title)).setText(title);
         ((TextView) view.findViewById(R.id.tv_sheet_body)).setText(body);
@@ -872,7 +1250,7 @@ public class MainActivity extends AppCompatActivity {
         BottomSheetDialog dialog = new BottomSheetDialog(this);
         View view = getLayoutInflater().inflate(R.layout.sheet_confirm, null);
         dialog.setContentView(view);
-        makeSheetTransparent(view);
+        makeSheetTransparent(dialog, view);
 
         ((TextView) view.findViewById(R.id.tv_confirm_title)).setText(titleRes);
         ((TextView) view.findViewById(R.id.tv_confirm_message)).setText(messageRes);
@@ -1083,27 +1461,66 @@ public class MainActivity extends AppCompatActivity {
         pbBudget.setProgressTintList(ColorStateList.valueOf(barColor));
     }
 
+    /**
+     * 年月选择面板：顶部切年份，下面 4×3 十个月，点月份直接跳转。
+     * <p>
+     * 旧版本只列最近 6 个月且不能换年份，导入更早的账单后没法回看；
+     * 现在年份可任意前后翻，任何年月都能一步跳到。
+     */
     private void showMonthPickerDialog() {
         BottomSheetDialog dialog = new BottomSheetDialog(this);
         View view = getLayoutInflater().inflate(R.layout.dialog_month_picker, null);
         dialog.setContentView(view);
-        makeSheetTransparent(view);
+        makeSheetTransparent(dialog, view);
 
-        GridLayout grid = view.findViewById(R.id.grid_months);
+        final TextView tvYear = view.findViewById(R.id.tv_picker_year);
+        final GridLayout grid = view.findViewById(R.id.grid_months);
+        final MaterialButton btnBack = view.findViewById(R.id.btn_back_current);
+        final int[] year = {DateUtil.parseYear(currentMonth)};
+
+        view.findViewById(R.id.btn_year_prev).setOnClickListener(v -> {
+            year[0]--;
+            renderMonthPicker(dialog, tvYear, grid, year[0]);
+        });
+        view.findViewById(R.id.btn_year_next).setOnClickListener(v -> {
+            year[0]++;
+            renderMonthPicker(dialog, tvYear, grid, year[0]);
+        });
+        btnBack.setText(getString(R.string.month_picker_back,
+                DateFormat.month(this, DateUtil.currentMonth())));
+        btnBack.setOnClickListener(v -> {
+            dialog.dismiss();
+            switchMonth(DateUtil.currentMonth());
+        });
+
+        renderMonthPicker(dialog, tvYear, grid, year[0]);
+        dialog.show();
+    }
+
+    /** 渲染某一年的 12 个月：选中月用实心胶囊，本月但不是选中月时用主色文字提示 */
+    private void renderMonthPicker(BottomSheetDialog dialog, TextView tvYear,
+                                   GridLayout grid, int year) {
+        tvYear.setText(getString(R.string.month_picker_year, year));
+        grid.removeAllViews();
+
         String anchor = DateUtil.currentMonth();
         int padV = dp(10);
         int margin = dp(4);
 
-        for (int i = 5; i >= 0; i--) {
-            String ym = DateUtil.shiftMonth(anchor, -i);
+        for (int m = 1; m <= 12; m++) {
+            String ym = year + "-" + (m < 10 ? "0" : "") + m;
             boolean selected = ym.equals(currentMonth);
+            boolean isCurrentMonth = ym.equals(anchor);
+
             TextView chip = new TextView(this);
-            chip.setText(DateFormat.month(this, ym));
+            chip.setText(getString(R.string.month_cell, m));
             chip.setGravity(Gravity.CENTER);
             chip.setPadding(0, padV, 0, padV);
-            chip.setTextSize(12.5f);
+            chip.setTextSize(13f);
             chip.setBackgroundResource(selected ? R.drawable.bg_chip_brand : R.drawable.bg_chip_soft);
-            chip.setTextColor(ContextCompat.getColor(this, selected ? R.color.white : R.color.text_main));
+            chip.setTextColor(ContextCompat.getColor(this,
+                    selected ? R.color.white
+                            : isCurrentMonth ? R.color.brand_primary : R.color.text_main));
 
             GridLayout.LayoutParams lp = new GridLayout.LayoutParams();
             lp.width = 0;
@@ -1117,14 +1534,12 @@ public class MainActivity extends AppCompatActivity {
             });
             grid.addView(chip);
         }
-        dialog.show();
     }
-
     public void showBudgetDialog() {
         BottomSheetDialog dialog = new BottomSheetDialog(this);
         View view = getLayoutInflater().inflate(R.layout.dialog_budget, null);
         dialog.setContentView(view);
-        makeSheetTransparent(view);
+        makeSheetTransparent(dialog, view);
 
         TextView tvTitle = view.findViewById(R.id.tv_budget_dialog_title);
         tvTitle.setText(getString(R.string.budget_dialog_title, DateFormat.month(this, currentMonth)));
@@ -1184,7 +1599,7 @@ public class MainActivity extends AppCompatActivity {
         BottomSheetDialog dialog = new BottomSheetDialog(this);
         View view = getLayoutInflater().inflate(R.layout.dialog_account, null);
         dialog.setContentView(view);
-        makeSheetTransparent(view);
+        makeSheetTransparent(dialog, view);
 
         String user = prefs.getUsername();
         TextView tvAvatar = view.findViewById(R.id.tv_account_avatar);
@@ -1209,14 +1624,20 @@ public class MainActivity extends AppCompatActivity {
         dialog.show();
     }
 
-    /** 去除 BottomSheetDialog 默认白底，让圆角 bg_bottom_sheet 贴边显现 */
-    private void makeSheetTransparent(View contentView) {
-        if (contentView.getParent() instanceof View) {
-            ((View) contentView.getParent()).setBackgroundColor(android.graphics.Color.TRANSPARENT);
+    /**
+     * BottomSheetDialog 的外层 FrameLayout 自带一块方角白底，并且在 show() 之后才由
+     * Material 主题重新套上，所以只能在弹窗显示完成后把外层换成同样的 24dp 圆角背景，
+     * 否则内容布局的圆角会被方角白边包住，看上去就是直角。
+     */
+    private void makeSheetTransparent(BottomSheetDialog dialog, View contentView) {
+        final View sheet = (View) contentView.getParent();
+        sheet.setBackgroundColor(android.graphics.Color.TRANSPARENT);
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setBackgroundDrawable(
+                    new android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT));
         }
-    }
-
-    private int dp(int value) {
+        dialog.setOnShowListener(d -> sheet.setBackgroundResource(R.drawable.bg_bottom_sheet));
+    }    private int dp(int value) {
         return Math.round(getResources().getDisplayMetrics().density * value);
     }
 

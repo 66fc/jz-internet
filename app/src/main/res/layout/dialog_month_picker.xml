@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:background="@drawable/bg_bottom_sheet"
@@ -13,7 +14,7 @@
         android:layout_width="36dp"
         android:layout_height="4dp"
         android:layout_gravity="center_horizontal"
-        android:layout_marginBottom="14dp"
+        android:layout_marginBottom="16dp"
         android:alpha="0.3"
         android:background="@color/text_sub" />
 
@@ -23,21 +24,73 @@
         android:fontFamily="sans-serif-medium"
         android:text="@string/month_picker_title"
         android:textColor="@color/text_main"
-        android:textSize="16sp" />
+        android:textSize="18sp" />
 
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
+        android:layout_marginTop="5dp"
         android:text="@string/month_picker_desc"
         android:textColor="@color/text_sub"
-        android:textSize="12sp" />
+        android:textSize="12.5sp" />
 
+    <!-- 年份切换：‹ 2026 年 › -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:layout_marginTop="16dp"
+        android:background="@drawable/bg_chip_soft"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="4dp"
+        android:paddingEnd="4dp">
+
+        <ImageButton
+            android:id="@+id/btn_year_prev"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/month_picker_year_prev"
+            android:src="@drawable/ic_chevron_left"
+            app:tint="@color/text_sub" />
+
+        <TextView
+            android:id="@+id/tv_picker_year"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:fontFamily="sans-serif-medium"
+            android:fontFeatureSettings="tnum"
+            android:gravity="center"
+            android:textColor="@color/text_main"
+            android:textSize="15sp" />
+
+        <ImageButton
+            android:id="@+id/btn_year_next"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/month_picker_year_next"
+            android:src="@drawable/ic_chevron_right"
+            app:tint="@color/text_sub" />
+    </LinearLayout>
+
+    <!-- 4 × 3 月份宫格，点一下直接跳转 -->
     <GridLayout
         android:id="@+id/grid_months"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="16dp"
-        android:columnCount="3"
-        android:useDefaultMargins="true" />
+        android:layout_marginTop="10dp"
+        android:columnCount="4" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btn_back_current"
+        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+        android:layout_width="match_parent"
+        android:layout_height="46dp"
+        android:layout_marginTop="10dp"
+        android:textColor="@color/text_main"
+        android:textSize="13sp"
+        app:cornerRadius="14dp"
+        app:strokeColor="@color/chip_border" />
 </LinearLayout>

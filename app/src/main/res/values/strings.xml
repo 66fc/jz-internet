@@ -45,8 +45,13 @@
     <string name="day_sum_income">收入 %1$s</string>
 
     <!-- 弹窗：月份 / 预算 / 账号 -->
-    <string name="month_picker_title">切换账单月份</string>
-    <string name="month_picker_desc">按月隔离查询，首页汇总与统计同步刷新</string>
+    <string name="month_picker_title">选择月份</string>
+    <string name="month_picker_desc">左右切年份，点月份直接跳转</string>
+    <string name="month_picker_year">%1$d 年</string>
+    <string name="month_cell">%1$d月</string>
+    <string name="month_picker_back">回到本月（%1$s）</string>
+    <string name="month_picker_year_prev">上一年</string>
+    <string name="month_picker_year_next">下一年</string>
     <string name="budget_dialog_title">设置 %1$s 预算</string>
     <string name="budget_dialog_desc">独立弹窗调整，不占用记一笔页面空间</string>
     <string name="budget_clear">清除预算</string>
@@ -106,7 +111,7 @@
     <string name="nav_profile">我的</string>
     <string name="profile_title">我的</string>
     <string name="profile_about">关于小账本</string>
-    <string name="profile_version">v1.2</string>
+    <string name="profile_version">v1.3</string>
     <string name="profile_section_settings">设置</string>
     <string name="profile_section_other">其他</string>
     <string name="profile_export">导出账单 CSV</string>
@@ -225,6 +230,39 @@
     <string name="pwd_fail">修改失败：%1$s</string>
     <string name="pwd_need_login">登录已过期，请重新登录后再改密码</string>
 
+    <!-- 手机号与找回密码 -->
+    <string name="login_forgot">忘记密码？</string>
+    <string name="reg_title">注册小账本</string>
+    <string name="reg_sub">账号跟着你走，换手机也不丢</string>
+    <string name="reg_phone">手机号</string>
+    <string name="reg_phone_note">手机号只在忘记密码时用来核对，App 里不会显示，别人拿到手机也看不到</string>
+    <string name="reg_submit">注册并登录</string>
+    <string name="reg_have_account">已有账号，直接登录</string>
+    <string name="phone_empty">请输入手机号</string>
+    <string name="phone_invalid">手机号格式不对，应为 11 位大陆手机号</string>
+    <string name="forgot_title">找回密码</string>
+    <string name="forgot_sub">填注册时的用户名和手机号，核对一致就能设新密码</string>
+    <string name="forgot_action">重置密码</string>
+    <string name="forgot_note">重置成功后，所有设备上的登录都会失效，需要用新密码重新登录</string>
+    <string name="forgot_ok">密码已重置，请用新密码登录</string>
+    <string name="forgot_fail">重置失败：%1$s</string>
+    <string name="forgot_resetting">正在重置…</string>
+    <string name="reset_title">重置密码</string>
+    <string name="reset_sub">不用旧密码，核对手机号后直接设新密码</string>
+    <string name="reset_sub_account">账号 %1$s，不用旧密码，核对手机号后直接设新密码</string>
+    <string name="reset_note">重置成功后这台手机会退出登录，所有设备都需要用新密码重新登录</string>
+    <string name="reset_ok">密码已重置，请重新登录</string>
+    <string name="pwd_forgot_link">忘记当前密码？用手机号重置</string>
+    <string name="profile_phone">找回手机号</string>
+    <string name="bind_title">找回手机号</string>
+    <string name="bind_sub_unbound">还没绑定，绑了以后忘记密码能自己重置</string>
+    <string name="bind_sub_bound">已绑定，保存会换成新号码</string>
+    <string name="bind_pwd">登录密码（确认是你本人）</string>
+    <string name="bind_action">保存</string>
+    <string name="bind_ok">手机号已保存</string>
+    <string name="bind_fail">保存失败：%1$s</string>
+    <string name="pwd_old_forgot_fail">重置失败：%1$s</string>
+
     <!-- 日期选择 -->
     <string name="date_pick_title">选择日期</string>
     <string name="date_pick_prev">上个月</string>
@@ -295,7 +333,7 @@
     <string name="budget_preset_chip">¥%1$d</string>
     <string name="budget_total_format">%1$d%% / %2$s ✎</string>
     <string name="account_budget_value">%1$s ›</string>
-    <string name="stats_subtitle">%1$s · %2$s</string>
+    <string name="stats_subtitle">%1$s</string>
     <string name="budget_info_over">超支 %1$s / %2$s</string>
     <string name="budget_info_left">剩余 %1$s / %2$s</string>
     <string name="percent_value">%1$d%%</string>

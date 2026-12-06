@@ -90,6 +90,17 @@
                 android:textSize="@dimen/text_body" />
         </com.google.android.material.textfield.TextInputLayout>
 
+        <TextView
+            android:id="@+id/tv_forgot"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="end"
+            android:paddingTop="10dp"
+            android:paddingBottom="6dp"
+            android:text="@string/login_forgot"
+            android:textColor="@color/brand_primary"
+            android:textSize="13sp" />
+
         <!-- 主按钮：实心墨绿 -->
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btn_login"

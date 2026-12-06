@@ -24,4 +24,30 @@
     <color name="chip_bg">#232B31</color>
     <color name="chip_icon">#8B968F</color>
     <color name="chip_selected_bg">#1D2B27</color>
+
+    <!-- 首页主卡：深色下压暗一档，避免整块高亮刺眼 -->
+    <color name="hero_start">#27695A</color>
+    <color name="hero_end">#0F3529</color>
+    <color name="hero_on">#FFFFFF</color>
+    <color name="hero_on_sub">#A8CBBF</color>
+    <color name="hero_on_income">#7BD9AE</color>
+    <color name="hero_pill">#26FFFFFF</color>
+    <color name="hero_pill_stroke">#40FFFFFF</color>
+    <color name="hero_line">#2EFFFFFF</color>
+
+    <!-- 我的页功能图标：深底用低亮度底 + 提亮前景 -->
+    <color name="badge_budget">#3A2F1D</color>
+    <color name="badge_budget_fg">#E0AE5B</color>
+    <color name="badge_category">#1E2C3B</color>
+    <color name="badge_category_fg">#7FA8D4</color>
+    <color name="badge_sync">#1B302B</color>
+    <color name="badge_sync_fg">#5FBFA3</color>
+    <color name="badge_lock">#2A2438</color>
+    <color name="badge_lock_fg">#A99BD4</color>
+    <color name="badge_io">#1D2F22</color>
+    <color name="badge_io_fg">#6FC08A</color>
+    <color name="badge_notify">#33231F</color>
+    <color name="badge_notify_fg">#E08A74</color>
+    <color name="badge_theme">#242C33</color>
+    <color name="badge_theme_fg">#9BB0BE</color>
 </resources>

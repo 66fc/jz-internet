@@ -11,4 +11,12 @@ public class AuthRequest {
      * 不传（旧版客户端）时仍按单槽位轮换，行为和之前一样。
      */
     public String deviceId;
+
+    /**
+     * 找回手机号，注册时可选。
+     *
+     * <p>没填也能注册（老版本客户端根本不传），但那种账号忘记密码只能找管理员。
+     * 服务端加密入库，任何响应都不回显。
+     */
+    public String phone;
 }
