@@ -187,16 +187,84 @@ public class BillDao {
         }
     }
 
-    /** 查某月某类型的所有账单，按日期倒序、同一天按创建时间倒序 */
+    /** 列表排序：日期倒序（默认，按日分组时也用它） */
+    public static final int ORDER_DATE_DESC = 0;
+    /** 列表排序：日期正序 */
+    public static final int ORDER_DATE_ASC = 1;
+    /** 列表排序：金额从高到低（平铺，不再按日分组） */
+    public static final int ORDER_AMOUNT_DESC = 2;
+    /** 列表排序：金额从低到高（平铺，不再按日分组） */
+    public static final int ORDER_AMOUNT_ASC = 3;
+
+    /**
+     * 排序对应的 ORDER BY。
+     * <p>
+     * 金额相同时按日期倒序兜底，保证同一份数据每次查出来的顺序一致
+     * （否则列表刷新时相等金额的两笔会来回跳）。
+     */
+    private static String orderClause(int order) {
+        switch (order) {
+            case ORDER_DATE_ASC:
+                return DbHelper.COL_DATE + " ASC, " + DbHelper.COL_CREATED_AT + " ASC";
+            case ORDER_AMOUNT_DESC:
+                return DbHelper.COL_AMOUNT + " DESC, " + DbHelper.COL_DATE + " DESC, "
+                        + DbHelper.COL_CREATED_AT + " DESC";
+            case ORDER_AMOUNT_ASC:
+                return DbHelper.COL_AMOUNT + " ASC, " + DbHelper.COL_DATE + " DESC, "
+                        + DbHelper.COL_CREATED_AT + " DESC";
+            case ORDER_DATE_DESC:
+            default:
+                return DbHelper.COL_DATE + " DESC, " + DbHelper.COL_CREATED_AT + " DESC";
+        }
+    }
+
+    /** 查某月某类型的所有账单，默认日期倒序 */
     public List<Bill> queryByMonth(String ym, int type) {
+        return queryByMonth(ym, type, ORDER_DATE_DESC);
+    }
+
+    /** 查某月某类型的所有账单，按指定排序 */
+    public List<Bill> queryByMonth(String ym, int type, int order) {
         SQLiteDatabase db = helper.getReadableDatabase();
         String[] range = monthRange(ym);
         List<Bill> list = new ArrayList<>();
         try (Cursor c = db.query(DbHelper.TABLE_BILL, null,
                 DbHelper.COL_DATE + ">=? AND " + DbHelper.COL_DATE + "<? AND " + DbHelper.COL_TYPE + "=?",
                 new String[]{range[0], range[1], String.valueOf(type)},
-                null, null,
-                DbHelper.COL_DATE + " DESC, " + DbHelper.COL_CREATED_AT + " DESC")) {
+                null, null, orderClause(order))) {
+            while (c.moveToNext()) {
+                list.add(read(c));
+            }
+        }
+        return list;
+    }
+
+    /**
+     * 某分类的账单：{@code ym} 传 null 表示不限月份。
+     * <p>
+     * 统计页点分类排行进来时用它。分类名是账单里存的历史名称，
+     * 分类后来被删掉也仍能查到那些旧账。
+     */
+    public List<Bill> queryByCategory(String ym, int type, String category, int order) {
+        if (category == null || category.isEmpty()) {
+            return new ArrayList<>();
+        }
+        SQLiteDatabase db = helper.getReadableDatabase();
+        StringBuilder where = new StringBuilder(DbHelper.COL_TYPE + "=? AND "
+                + DbHelper.COL_CATEGORY + "=?");
+        List<String> args = new ArrayList<>();
+        args.add(String.valueOf(type));
+        args.add(category);
+        if (ym != null) {
+            String[] range = monthRange(ym);
+            where.append(" AND ").append(DbHelper.COL_DATE).append(">=? AND ")
+                    .append(DbHelper.COL_DATE).append("<?");
+            args.add(range[0]);
+            args.add(range[1]);
+        }
+        List<Bill> list = new ArrayList<>();
+        try (Cursor c = db.query(DbHelper.TABLE_BILL, null, where.toString(),
+                args.toArray(new String[0]), null, null, orderClause(order))) {
             while (c.moveToNext()) {
                 list.add(read(c));
             }
@@ -212,6 +280,11 @@ public class BillDao {
      * 耗时操作，调用方必须放在子线程。
      */
     public List<Bill> search(int type, String keyword) {
+        return search(type, keyword, ORDER_DATE_DESC);
+    }
+
+    /** 关键词搜索，按指定排序 */
+    public List<Bill> search(int type, String keyword, int order) {
         if (keyword == null || keyword.trim().isEmpty()) {
             return new ArrayList<>();
         }
@@ -227,8 +300,7 @@ public class BillDao {
                 DbHelper.COL_TYPE + "=? AND (" + DbHelper.COL_CATEGORY + " LIKE ? OR "
                         + DbHelper.COL_NOTE + " LIKE ?)",
                 new String[]{String.valueOf(type), like, like},
-                null, null,
-                DbHelper.COL_DATE + " DESC, " + DbHelper.COL_CREATED_AT + " DESC")) {
+                null, null, orderClause(order))) {
             while (c.moveToNext()) {
                 list.add(read(c));
             }

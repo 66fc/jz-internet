@@ -111,7 +111,7 @@
     <string name="nav_profile">我的</string>
     <string name="profile_title">我的</string>
     <string name="profile_about">关于小账本</string>
-    <string name="profile_version">v1.3</string>
+    <string name="profile_version">v1.4</string>
     <string name="profile_section_settings">设置</string>
     <string name="profile_section_other">其他</string>
     <string name="profile_export">导出账单 CSV</string>
@@ -347,4 +347,23 @@
     <string name="pay_capture_title_income">检测到收入 ¥%1$s</string>
     <string name="pay_capture_title_expense">检测到支出 ¥%1$s</string>
     <string name="pay_capture_text">%1$s · 点一下记进小账本</string>
+
+    <!-- 排序 -->
+    <string name="sort_title">排序方式</string>
+    <string name="sort_date_desc">最新在前</string>
+    <string name="sort_date_asc">最早在前</string>
+    <string name="sort_amount_desc">金额从高到低</string>
+    <string name="sort_amount_asc">金额从低到高</string>
+    <string name="sort_label">排序</string>
+
+    <!-- 统计页：分类账单 -->
+    <string name="cat_bills_month">本月</string>
+    <string name="cat_bills_all">全部</string>
+    <string name="cat_bills_meta_month">%1$s · %2$d 笔</string>
+    <string name="cat_bills_meta_all">全部月份 · %1$d 笔</string>
+    <string name="cat_bills_total">本分类合计</string>
+    <string name="cat_bills_share_expense">占支出 %1$d%%</string>
+    <string name="cat_bills_share_income">占收入 %1$d%%</string>
+    <string name="cat_bills_empty">这个分类还没有账单</string>
+    <string name="cat_bills_open">查看该分类的全部账单</string>
 </resources>
