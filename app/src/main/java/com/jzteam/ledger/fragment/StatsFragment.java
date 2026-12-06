@@ -215,9 +215,7 @@ public class StatsFragment extends Fragment {
         String ym = (getActivity() instanceof MainActivity)
                 ? ((MainActivity) getActivity()).getCurrentMonth()
                 : DateUtil.currentMonth();
-        tvSubtitle.setText(getString(R.string.stats_subtitle,
-                DateFormat.month(requireContext(), ym),
-                getString(R.string.stats_header_title)));
+        tvSubtitle.setText(DateFormat.month(requireContext(), ym).toUpperCase());
         setupBudget(ym);
         setupPieAndLegend(ym);
         setupRank(ym);
@@ -286,13 +284,14 @@ public class StatsFragment extends Fragment {
         pieChart.getDescription().setEnabled(false);
         pieChart.getLegend().setEnabled(false);
         pieChart.setDrawEntryLabels(false);
-        pieChart.setHoleRadius(72f);
+        pieChart.setHoleRadius(76f);
         pieChart.setTransparentCircleRadius(0f);
-        pieChart.setHoleColor(ContextCompat.getColor(requireContext(), R.color.card_white));
+        pieChart.setHoleColor(android.graphics.Color.TRANSPARENT);
         pieChart.setCenterText((statsType == Bill.TYPE_EXPENSE ? "总支出\n" : "总收入\n")
                 + MoneyUtil.format(total));
-        pieChart.setCenterTextSize(17f);
-        pieChart.setCenterTextColor(ContextCompat.getColor(requireContext(), R.color.text_main));
+        pieChart.setCenterTextSize(18f);
+        pieChart.setCenterTextColor(ContextCompat.getColor(requireContext(), R.color.gold_hi));
+        pieChart.setRotationAngle(-90f);
         pieChart.animateY(500);
         pieChart.invalidate();
 
@@ -383,11 +382,17 @@ public class StatsFragment extends Fragment {
 
         BarDataSet dataSet = new BarDataSet(entries, "");
         dataSet.setColors(barColors);
-        dataSet.setValueTextSize(10f);
+        dataSet.setValueTextSize(9.5f);
         dataSet.setValueTextColor(subColor);
+        dataSet.setValueFormatter(new ValueFormatter() {
+            @Override
+            public String getFormattedValue(float value) {
+                return value < 1f ? "" : String.valueOf(Math.round(value));
+            }
+        });
 
         BarData data = new BarData(dataSet);
-        data.setBarWidth(0.42f);
+        data.setBarWidth(0.5f);
         barChart.setData(data);
         barChart.getDescription().setEnabled(false);
         barChart.getLegend().setEnabled(false);
@@ -410,8 +415,8 @@ public class StatsFragment extends Fragment {
 
         YAxis leftAxis = barChart.getAxisLeft();
         leftAxis.setDrawAxisLine(false);
-        leftAxis.setGridColor(gridColor);
-        leftAxis.setTextColor(subColor);
+        leftAxis.setDrawGridLines(false);
+        leftAxis.setDrawLabels(false);
         leftAxis.setAxisMinimum(0f);
 
         barChart.getAxisRight().setEnabled(false);
