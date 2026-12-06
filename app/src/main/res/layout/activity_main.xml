@@ -577,30 +577,19 @@
 
     <!-- 记一笔：铜币镶钻，悬浮在底栏正上方，不与导航栏重叠 -->
     <FrameLayout
-        android:layout_width="62dp"
-        android:layout_height="62dp"
+        android:layout_width="64dp"
+        android:layout_height="64dp"
         android:layout_gravity="bottom|end"
         android:layout_marginEnd="16dp"
         android:layout_marginBottom="94dp"
         android:clipChildren="false"
         android:clipToPadding="false">
 
-        <View
-            android:layout_width="58dp"
-            android:layout_height="58dp"
-            android:layout_gravity="center"
-            android:background="@drawable/bg_coin_glow" />
-
-        <View
-            android:layout_width="84dp"
-            android:layout_height="84dp"
-            android:layout_gravity="center"
-            android:background="@drawable/bg_coin_halo" />
-
+        <!-- 层里只剩这枚铜币本体：垫底面/光晕全部撤掉，夜色上不会再看到任何方形边界 -->
         <ImageButton
             android:id="@+id/fab_add"
-            android:layout_width="58dp"
-            android:layout_height="58dp"
+            android:layout_width="64dp"
+            android:layout_height="64dp"
             android:layout_gravity="center"
             android:background="@drawable/bg_coin_ripple"
             android:contentDescription="@string/fab_add"
