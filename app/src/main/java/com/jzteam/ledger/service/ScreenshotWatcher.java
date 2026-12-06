@@ -42,6 +42,8 @@ public final class ScreenshotWatcher {
     /** 启动时回看最近 1 小时：用户常常先截图、过一会儿才打开开关或升级版本 */
     private static final long RECENT_WINDOW_MS = 60 * 60 * 1000L;
     private static final int MAX_BATCH = 50;
+    /** 单次扫描最多翻 10 页（500 行），防止一次涌入大量图片时卡住主线程 */
+    private static final int MAX_PAGES = 10;
 
     private static final Object LOCK = new Object();
     private static HandlerThread observerThread;
@@ -189,27 +191,48 @@ public final class ScreenshotWatcher {
 
     private static void scanSinceDate(Context ctx, long cutoffMillis) {
         String[] projection = projection();
-        String selection = MediaStore.Images.Media.DATE_ADDED + ">=?";
-        String[] args = {String.valueOf(cutoffMillis / 1000L)};
-        queryAndProcess(ctx, projection, selection, args,
-                MediaStore.Images.Media._ID + " ASC", MAX_BATCH);
+        long cursor = 0L;
+        // 分页扫：一次涌入的图片可能超过 MAX_BATCH，只查一页会把游标越过未扫描的行
+        for (int page = 0; page < MAX_PAGES; page++) {
+            String selection = MediaStore.Images.Media.DATE_ADDED + ">=? AND "
+                    + MediaStore.Images.Media._ID + ">?";
+            String[] args = {String.valueOf(cutoffMillis / 1000L), String.valueOf(cursor)};
+            int rows = queryAndProcess(ctx, projection, selection, args,
+                    MediaStore.Images.Media._ID + " ASC", MAX_BATCH);
+            synchronized (LOCK) {
+                cursor = Math.max(cursor, lastMaxId);
+            }
+            if (rows < MAX_BATCH) {
+                return;
+            }
+        }
     }
 
     private static void scanAfterId(Context ctx, long afterId) {
         String[] projection = projection();
-        String selection = MediaStore.Images.Media._ID + ">?";
-        String[] args = {String.valueOf(afterId)};
-        queryAndProcess(ctx, projection, selection, args,
-                MediaStore.Images.Media._ID + " ASC", MAX_BATCH);
+        long cursor = afterId;
+        for (int page = 0; page < MAX_PAGES; page++) {
+            String selection = MediaStore.Images.Media._ID + ">?";
+            String[] args = {String.valueOf(cursor)};
+            int rows = queryAndProcess(ctx, projection, selection, args,
+                    MediaStore.Images.Media._ID + " ASC", MAX_BATCH);
+            synchronized (LOCK) {
+                cursor = Math.max(cursor, lastMaxId);
+            }
+            if (rows < MAX_BATCH) {
+                return;
+            }
+        }
     }
 
-    private static void queryAndProcess(Context ctx, String[] projection, String selection,
-                                        String[] args, String order, int limit) {
+    private static int queryAndProcess(Context ctx, String[] projection, String selection,
+                                       String[] args, String order, int limit) {
         ContentResolver resolver = ctx.getContentResolver();
+        int seen = 0;
         try (Cursor c = resolver.query(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
                 projection, selection, args, order)) {
             if (c == null) {
-                return;
+                return 0;
             }
             int idCol = c.getColumnIndex(MediaStore.Images.Media._ID);
             int nameCol = c.getColumnIndex(MediaStore.Images.Media.DISPLAY_NAME);
@@ -217,7 +240,6 @@ public final class ScreenshotWatcher {
             int dataCol = c.getColumnIndex(MediaStore.Images.Media.DATA);
             int addedCol = c.getColumnIndex(MediaStore.Images.Media.DATE_ADDED);
             int takenCol = c.getColumnIndex(MediaStore.Images.Media.DATE_TAKEN);
-            int seen = 0;
             while (c.moveToNext() && seen < limit) {
                 seen++;
                 long id = c.getLong(idCol);
@@ -245,6 +267,7 @@ public final class ScreenshotWatcher {
         } catch (Exception e) {
             Log.w(TAG, "查询截图失败", e);
         }
+        return seen;
     }
 
     private static long queryMaxId(Context ctx) {

@@ -147,11 +147,21 @@ public final class MerchantExtractor {
                 return false;
             }
         }
+        for (String word : DISCLAIMER_WORDS) {
+            if (s.contains(word)) {
+                return false;
+            }
+        }
         if (s.matches("[0-9\\p{Punct}\\s]+")) {
             return false;
         }
         return true;
     }
+
+    /** 截图免责声明里的词，绝不能出现在商户里（「请勿向他人泄露」曾被「向」规则误提取） */
+    private static final String[] DISCLAIMER_WORDS = {
+            "请勿", "勿", "泄露", "泄", "他人", "客服", "疑问", "联系"
+    };
 
     /** 纯状态词（凭证/回执/到账…）不构成商户信息 */
     private static boolean isNoise(String s) {
