@@ -90,4 +90,5 @@
 
     <color name="white">#FFFFFFFF</color>
     <color name="ic_launcher_background">#0B0B0C</color>
+    <color name="gold_ink">#3A2708</color>
 </resources>

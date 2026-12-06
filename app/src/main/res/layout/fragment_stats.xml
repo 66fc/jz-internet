@@ -52,8 +52,8 @@
 
             <LinearLayout
                 android:layout_width="wrap_content"
-                android:layout_height="34dp"
-                android:background="@drawable/bg_pill_soft"
+                android:layout_height="38dp"
+                android:background="@drawable/bg_toggle_tray"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
                 android:padding="2dp">
@@ -62,13 +62,14 @@
                     android:id="@+id/btn_dim_expense"
                     android:layout_width="wrap_content"
                     android:layout_height="match_parent"
-                    android:background="@drawable/bg_pill_selected"
+                    android:background="@drawable/bg_segment_gold"
                     android:fontFamily="sans-serif-medium"
                     android:gravity="center"
+                    android:letterSpacing="0.12"
                     android:paddingStart="14dp"
                     android:paddingEnd="14dp"
                     android:text="@string/stats_dim_expense"
-                    android:textColor="@color/glyph_on"
+                    android:textColor="#3A2708"
                     android:textSize="12.5sp" />
 
                 <TextView
@@ -126,15 +127,16 @@
             <TextView
                 android:id="@+id/tv_budget_pct_badge"
                 android:layout_width="wrap_content"
-                android:layout_height="30dp"
-                android:background="@drawable/bg_pill_selected"
+                android:layout_height="32dp"
+                android:background="@drawable/bg_btn_ingot"
                 android:fontFamily="sans-serif-medium"
                 android:fontFeatureSettings="tnum"
                 android:gravity="center"
-                android:paddingStart="14dp"
-                android:paddingEnd="14dp"
-                android:textColor="@color/glyph_on"
-                android:textSize="12sp"
+                android:letterSpacing="0.1"
+                android:paddingStart="15dp"
+                android:paddingEnd="15dp"
+                android:textColor="@color/gold_hi"
+                android:textSize="12.5sp"
                 tools:text="81%" />
         </LinearLayout>
 
@@ -440,18 +442,18 @@
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btn_run_stats"
                 android:layout_width="match_parent"
-                android:layout_height="46dp"
-                android:layout_marginTop="12dp"
+                android:layout_height="50dp"
+                android:layout_marginTop="14dp"
+                android:background="@drawable/bg_btn_imperial"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
-                android:letterSpacing="0.16"
+                android:letterSpacing="0.24"
                 android:stateListAnimator="@null"
                 android:text="@string/stats_service_run"
-                android:textColor="@color/glyph_on"
-                android:textSize="13sp"
-                app:backgroundTint="@color/gold_hi"
-                app:cornerRadius="12dp"
-                app:rippleColor="@color/gold_dk" />
+                android:textColor="#3A2708"
+                android:textSize="13.5sp"
+                app:backgroundTint="@null"
+                app:rippleColor="#33FFF6DC" />
         </LinearLayout>
     </LinearLayout>
 </ScrollView>

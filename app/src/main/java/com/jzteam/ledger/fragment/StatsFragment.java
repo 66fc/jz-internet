@@ -226,12 +226,12 @@ public class StatsFragment extends Fragment {
 
     private void applyDimensionTabs() {
         boolean isExp = statsType == Bill.TYPE_EXPENSE;
-        btnDimExpense.setBackgroundResource(isExp ? R.drawable.bg_pill_selected : 0);
-        btnDimIncome.setBackgroundResource(isExp ? 0 : R.drawable.bg_pill_selected);
-        btnDimExpense.setTextColor(ContextCompat.getColor(requireContext(), 
-                isExp ? R.color.glyph_on : R.color.text_sub));
-        btnDimIncome.setTextColor(ContextCompat.getColor(requireContext(), 
-                isExp ? R.color.text_sub : R.color.income_green));
+        btnDimExpense.setBackgroundResource(isExp ? R.drawable.bg_segment_gold : 0);
+        btnDimIncome.setBackgroundResource(isExp ? 0 : R.drawable.bg_segment_gold);
+        btnDimExpense.setTextColor(ContextCompat.getColor(requireContext(),
+                isExp ? R.color.gold_ink : R.color.text_sub));
+        btnDimIncome.setTextColor(ContextCompat.getColor(requireContext(),
+                isExp ? R.color.text_sub : R.color.gold_ink));
     }
 
     public void refresh() {
@@ -254,8 +254,8 @@ public class StatsFragment extends Fragment {
 
         if (budget <= 0) {
             tvBudgetInfo.setText(R.string.stats_budget_empty);
-            tvBudgetPctBadge.setText(R.string.profile_section_settings);
-            tvBudgetPctBadge.setTextColor(ContextCompat.getColor(requireContext(), R.color.glyph_on));
+            tvBudgetPctBadge.setText(R.string.stats_budget_set);
+            tvBudgetPctBadge.setTextColor(ContextCompat.getColor(requireContext(), R.color.gold_hi));
             return;
         }
 
@@ -266,8 +266,8 @@ public class StatsFragment extends Fragment {
                 MoneyUtil.format(Math.abs(remain)),
                 MoneyUtil.format(budget)));
         tvBudgetPctBadge.setText(getString(R.string.percent_value, pct));
-        tvBudgetPctBadge.setTextColor(ContextCompat.getColor(requireContext(), 
-                over ? R.color.expense_red : R.color.glyph_on));
+        tvBudgetPctBadge.setTextColor(ContextCompat.getColor(requireContext(),
+                over ? R.color.expense_red : R.color.gold_hi));
     }
 
     private void setupPieAndLegend(String ym) {
