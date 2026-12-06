@@ -78,6 +78,40 @@ public final class AuthClient {
     }
 
     /**
+     * 修改密码：必须带旧密码，光有令牌不够。
+     *
+     * <p>返回的是「当前设备」的新令牌——服务端改密会作废该账号所有设备上的令牌，
+     * 调用方拿到结果后要立刻把本地 token 换掉，否则下一次请求就是 401。
+     */
+    public AuthResult changePassword(String token, String oldPassword, String newPassword)
+            throws AuthException {
+        JSONObject body = new JSONObject();
+        try {
+            body.put("oldPassword", oldPassword);
+            body.put("newPassword", newPassword);
+        } catch (Exception e) {
+            throw new AuthException(0, "请求参数有误");
+        }
+        String response = request("/api/auth/change-password", body.toString(), token);
+        try {
+            JSONObject o = new JSONObject(response);
+            AuthResult r = new AuthResult();
+            r.userId = o.optLong("userId", 0);
+            r.username = o.optString("username", "");
+            r.token = o.optString("token", "");
+            r.expiresAt = o.optLong("expiresAt", 0);
+            if (r.token.isEmpty()) {
+                throw new AuthException(0, "服务端没有返回新令牌");
+            }
+            return r;
+        } catch (AuthException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new AuthException(0, "服务端返回格式不对");
+        }
+    }
+
+    /**
      * 退出登录：让服务端把当前设备的令牌作废。
      *
      * <p>不做也行（本地删掉就登出了），但那样令牌会在服务端留到 30 天后才失效，

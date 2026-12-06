@@ -3,12 +3,18 @@ package com.jzteam.ledger.fragment;
 import android.app.AlertDialog;
 import android.content.Intent;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.view.ContextMenu;
 import android.view.LayoutInflater;
 import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.AdapterView;
+import android.widget.EditText;
+import android.widget.ImageView;
 import android.widget.ListView;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -42,6 +48,14 @@ public class BillListFragment extends Fragment {
     private ListView listView;
     private View emptyView;
     private TextView tvEmptyTitle;
+    private TextView tvEmptyDesc;
+    private EditText etSearch;
+    private ImageView btnSearchClear;
+    /** 已 trim 的搜索词，为空表示按当前月份浏览 */
+    private String keyword = "";
+    /** 搜索防抖：连续打字只在停手 280ms 后查一次库 */
+    private final Handler searchHandler = new Handler(Looper.getMainLooper());
+    private Runnable pendingSearch;
 
     /**
      * 长按菜单弹出时记下的账单 id。
@@ -76,9 +90,13 @@ public class BillListFragment extends Fragment {
         listView = root.findViewById(R.id.list_bill);
         emptyView = root.findViewById(R.id.empty_view);
         tvEmptyTitle = root.findViewById(R.id.tv_empty_title);
+        tvEmptyDesc = root.findViewById(R.id.tv_empty_desc);
+        etSearch = root.findViewById(R.id.et_search);
+        btnSearchClear = root.findViewById(R.id.btn_search_clear);
         listView.setAdapter(adapter);
         tvEmptyTitle.setText(type == Bill.TYPE_EXPENSE ? R.string.empty_expense : R.string.empty_income);
         registerForContextMenu(listView);
+        bindSearch();
 
         listView.setOnItemClickListener((parent, view, position, id) -> {
             Bill bill = adapter.getBillAt(position);
@@ -92,13 +110,48 @@ public class BillListFragment extends Fragment {
         return root;
     }
 
+    /** 搜索框：输入防抖后交给 refresh 统一查库，清空按钮只在有内容时露出 */
+    private void bindSearch() {
+        etSearch.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {
+            }
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
+            }
+
+            @Override
+            public void afterTextChanged(Editable s) {
+                keyword = s == null ? "" : s.toString().trim();
+                btnSearchClear.setVisibility(keyword.isEmpty() ? View.GONE : View.VISIBLE);
+                if (pendingSearch != null) {
+                    searchHandler.removeCallbacks(pendingSearch);
+                }
+                pendingSearch = BillListFragment.this::refresh;
+                searchHandler.postDelayed(pendingSearch, 280);
+            }
+        });
+        btnSearchClear.setOnClickListener(v -> etSearch.setText(""));
+    }
+
+    @Override
+    public void onDestroyView() {
+        super.onDestroyView();
+        // 视图没了还留着延时任务，回调里再碰 listView 就是空指针
+        if (pendingSearch != null) {
+            searchHandler.removeCallbacks(pendingSearch);
+            pendingSearch = null;
+        }
+    }
+
     @Override
     public void onResume() {
         super.onResume();
         refresh();
     }
 
-    /** 读取宿主 MainActivity 当前月份并刷新按日分组列表 */
+    /** 有关键词时跨月份搜索，否则读宿主 MainActivity 当前月份并刷新按日分组列表 */
     public void refresh() {
         if (dao == null || adapter == null) {
             return;
@@ -107,9 +160,12 @@ public class BillListFragment extends Fragment {
                 ? ((MainActivity) getActivity()).getCurrentMonth()
                 : DateUtil.currentMonth();
         final int queryType = type;
+        final String kw = keyword;
         // 查库放后台，回主线程再改视图；Fragment 已 detach 就丢弃结果
         DbExecutor.io(() -> {
-            final List<Bill> bills = dao.queryByMonth(ym, queryType);
+            final List<Bill> bills = kw.isEmpty()
+                    ? dao.queryByMonth(ym, queryType)
+                    : dao.search(queryType, kw);
             DbExecutor.main(() -> {
                 if (!isAdded() || adapter == null || emptyView == null) {
                     return;
@@ -118,6 +174,15 @@ public class BillListFragment extends Fragment {
                 boolean empty = bills.isEmpty();
                 emptyView.setVisibility(empty ? View.VISIBLE : View.GONE);
                 listView.setVisibility(empty ? View.GONE : View.VISIBLE);
+                if (empty) {
+                    boolean searching = !kw.isEmpty();
+                    tvEmptyTitle.setText(searching
+                            ? R.string.search_empty_title
+                            : (queryType == Bill.TYPE_EXPENSE
+                                    ? R.string.empty_expense : R.string.empty_income));
+                    tvEmptyDesc.setText(searching
+                            ? R.string.search_empty_desc : R.string.empty_desc);
+                }
             });
         });
     }

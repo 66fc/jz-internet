@@ -204,6 +204,38 @@ public class BillDao {
         return list;
     }
 
+    /**
+     * 关键词搜索：分类与备注都参与匹配，跨全部月份。
+     * <p>
+     * 找一笔旧账时不该被当前月份困住，所以搜索不受月份范围限制；
+     * 返回顺序与其他列表一致（先按日期倒序，同日按创建时间倒序）。
+     * 耗时操作，调用方必须放在子线程。
+     */
+    public List<Bill> search(int type, String keyword) {
+        if (keyword == null || keyword.trim().isEmpty()) {
+            return new ArrayList<>();
+        }
+        // LIKE 的通配符要从用户输入里剔除，否则输入 % 会匹配到全部账单
+        String safe = keyword.trim().replace("%", "").replace("_", "");
+        if (safe.isEmpty()) {
+            return new ArrayList<>();
+        }
+        SQLiteDatabase db = helper.getReadableDatabase();
+        String like = "%" + safe + "%";
+        List<Bill> list = new ArrayList<>();
+        try (Cursor c = db.query(DbHelper.TABLE_BILL, null,
+                DbHelper.COL_TYPE + "=? AND (" + DbHelper.COL_CATEGORY + " LIKE ? OR "
+                        + DbHelper.COL_NOTE + " LIKE ?)",
+                new String[]{String.valueOf(type), like, like},
+                null, null,
+                DbHelper.COL_DATE + " DESC, " + DbHelper.COL_CREATED_AT + " DESC")) {
+            while (c.moveToNext()) {
+                list.add(read(c));
+            }
+        }
+        return list;
+    }
+
     /** 某月某类型总额（分） */
     public long sumByMonth(String ym, int type) {
         SQLiteDatabase db = helper.getReadableDatabase();

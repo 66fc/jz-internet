@@ -78,6 +78,8 @@ public class AddBillActivity extends AppCompatActivity {
 
     private BillDao dao;
     private Prefs prefs;
+    /** 内置数字键盘整块（include 的根视图），备注输入时收起 */
+    private View keypad;
     private int type = Bill.TYPE_EXPENSE;
     private long billId = -1;
     private String date;
@@ -127,6 +129,19 @@ public class AddBillActivity extends AppCompatActivity {
         btnDelete = findViewById(R.id.btn_delete);
         spCurrency = findViewById(R.id.sp_currency);
         tvFxHint = findViewById(R.id.tv_fx_hint);
+        keypad = findViewById(R.id.keypad_include);
+
+        // 金额改由内置数字键盘输入：屏蔽系统输入法，避免两套键盘同时弹
+        etAmount.setShowSoftInputOnFocus(false);
+        etAmount.setOnClickListener(v -> etAmount.setSelection(
+                etAmount.getText() == null ? 0 : etAmount.getText().length()));
+        // 备注要打字：聚焦时把数字键盘整块收起来，位置让给系统键盘
+        etNote.setOnFocusChangeListener((v, hasFocus) -> {
+            if (keypad != null) {
+                keypad.setVisibility(hasFocus ? View.GONE : View.VISIBLE);
+            }
+        });
+        bindKeypad();
 
         findViewById(R.id.btn_back).setOnClickListener(v -> finish());
         findViewById(R.id.row_date).setOnClickListener(v -> pickDate());
@@ -202,6 +217,73 @@ public class AddBillActivity extends AppCompatActivity {
         if (!TextUtils.isEmpty(note)) {
             etNote.setText(note);
         }
+    }
+
+    /** 内置数字键盘：1-9 / . / 0 / ⌫，长按 ⌫ 清空 */
+    private void bindKeypad() {
+        int[] digitIds = {R.id.key_0, R.id.key_1, R.id.key_2, R.id.key_3, R.id.key_4,
+                R.id.key_5, R.id.key_6, R.id.key_7, R.id.key_8, R.id.key_9};
+        for (int digit = 0; digit <= 9; digit++) {
+            final String piece = String.valueOf(digit);
+            findViewById(digitIds[digit]).setOnClickListener(v -> appendAmount(piece));
+        }
+        findViewById(R.id.key_dot).setOnClickListener(v -> appendAmount("."));
+        View del = findViewById(R.id.key_del);
+        del.setOnClickListener(v -> backspaceAmount());
+        del.setOnLongClickListener(v -> {
+            setAmountText("");
+            return true;
+        });
+    }
+
+    /**
+     * 追加一位数字或小数点。
+     * <p>
+     * 约束与输入法版本保持一致：整数最多 8 位、小数最多 2 位、只允许一个小数点；
+     * 前导 0 直接替换，避免出现「007」这种金额。
+     * 超限时静默忽略，不打断连续输入的手感。
+     */
+    private void appendAmount(String piece) {
+        String cur = currentAmount();
+        String next;
+        if (".".equals(piece)) {
+            if (cur.contains(".")) {
+                return;
+            }
+            next = cur.isEmpty() ? "0." : cur + ".";
+        } else if ("0".equals(cur)) {
+            next = piece;
+        } else if (cur.isEmpty() && "0".equals(piece)) {
+            next = "0";
+        } else {
+            int dot = cur.indexOf('.');
+            if (dot >= 0) {
+                if (cur.length() - dot - 1 >= 2) {
+                    return;
+                }
+            } else if (cur.length() >= 8) {
+                return;
+            }
+            next = cur + piece;
+        }
+        setAmountText(next);
+    }
+
+    private void backspaceAmount() {
+        String cur = currentAmount();
+        if (cur.isEmpty()) {
+            return;
+        }
+        setAmountText(cur.substring(0, cur.length() - 1));
+    }
+
+    private String currentAmount() {
+        return etAmount.getText() == null ? "" : etAmount.getText().toString();
+    }
+
+    private void setAmountText(String text) {
+        etAmount.setText(text);
+        etAmount.setSelection(text.length());
     }
 
     private void applyTypeStyle() {

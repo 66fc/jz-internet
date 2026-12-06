@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 记账页数字键盘按键：外观统一，宽高与权重由布局决定 -->
+    <style name="KeypadKey" parent="">
+        <item name="android:background">@drawable/bg_keypad_key</item>
+        <item name="android:gravity">center</item>
+        <item name="android:textColor">@color/text_main</item>
+        <item name="android:textSize">21sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+        <item name="android:includeFontPadding">false</item>
+    </style>
+
+    <!-- 功能键（⌫）比数字键弱一档，避免和数字抢注意力 -->
+    <style name="KeypadKeyFunction" parent="KeypadKey">
+        <item name="android:textSize">19sp</item>
+        <item name="android:textColor">@color/text_sub</item>
+    </style>
+</resources>
