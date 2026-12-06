@@ -70,15 +70,16 @@ public class Category {
             "数码", "健身", "电影", "宠物", "快递", "礼物", "维修", "理发"
     };
 
+    /** 顶奢 3D 细分图标：18K 金 + 黑珐琅 + 碎钻，与主分类同一族 */
     public static final int[] MORE_ICONS = {
-            R.drawable.ic_more_coffee, R.drawable.ic_more_restaurant,
-            R.drawable.ic_more_local_taxi, R.drawable.ic_more_local_parking,
-            R.drawable.ic_more_smartphone, R.drawable.ic_more_wifi,
-            R.drawable.ic_more_bolt, R.drawable.ic_more_checkroom,
-            R.drawable.ic_more_laptop, R.drawable.ic_more_fitness_center,
-            R.drawable.ic_more_movie, R.drawable.ic_more_pets,
-            R.drawable.ic_more_inventory_2, R.drawable.ic_more_card_giftcard,
-            R.drawable.ic_more_handyman, R.drawable.ic_more_content_cut
+            R.drawable.lux_more_coffee, R.drawable.lux_more_restaurant,
+            R.drawable.lux_more_taxi, R.drawable.lux_more_parking,
+            R.drawable.lux_more_phone, R.drawable.lux_more_wifi,
+            R.drawable.lux_more_energy, R.drawable.lux_more_dress,
+            R.drawable.lux_more_laptop, R.drawable.lux_more_fitness,
+            R.drawable.lux_more_movie, R.drawable.lux_more_pet,
+            R.drawable.lux_more_parcel, R.drawable.lux_more_gift,
+            R.drawable.lux_more_repair, R.drawable.lux_more_scissors
     };
 
     private Category() {
