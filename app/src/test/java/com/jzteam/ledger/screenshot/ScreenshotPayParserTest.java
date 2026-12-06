@@ -188,6 +188,24 @@ public class ScreenshotPayParserTest {
     }
 
     @Test
+    public void realOcr_fullResolution_douyinDetail() {
+        // 1.8.4 在 1080×2400 原分辨率下对同一张抖音账单详情截图的实际 OCR 输出。
+        // 旧实现会先降成 540×1200，识别结果里「抖音」很容易变成「抖者」。
+        String text = "01:19\nX\n当前状态\n支付时间\n收单和构\n|支付方式\n交易单号\n商戶单号\n"
+                + "订单详情\n账单服务\n抖音电商商家\n支付成功\n"
+                + "2026年12月7日 01:37:36\n零践\n-13.80\n财付通支付科技有限公司\n"
+                + "对订单有惑\n94.【 5G\n目在此商戶的交易\nKB/s\n"
+                + "4J00000388202b1207782404378\n2001026120707060209440【9J08\n5G\n"
+                + "本服务由付通機供\n同发起群收部\n全部账单\n@中请电子凭证";
+        ParsedTxn txn = parser.parse(text, 1_796_580_000_000L);
+        assertEquals("amount=" + txn.amountFen + " evidence=" + txn.evidenceText(),
+                1380, txn.amountFen);
+        assertEquals("抖音电商商家", txn.merchant);
+        assertTrue("confidence=" + txn.confidence + " evidence=" + txn.evidenceText(),
+                txn.confidence >= 85);
+    }
+
+    @Test
     public void notificationCenterScreenshot_notPayment() {
         // 用户截了通知中心，里面正好有「截图记账开启 / 支付后截屏」；
         // 这不是支付凭证，不能记成一条「未提取到金额」的失败。
