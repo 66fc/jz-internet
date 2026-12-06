@@ -193,8 +193,7 @@ public class AutoAccountingActivity extends AppCompatActivity {
             View row = getLayoutInflater().inflate(R.layout.item_auto_pending, llPending, false);
             ImageView icon = row.findViewById(R.id.iv_cat);
             icon.setImageResource(Category.iconOf(bill.type, bill.category));
-            icon.setImageTintList(ColorStateList.valueOf(
-                    ContextCompat.getColor(this, R.color.row_glyph)));
+            icon.setImageTintList(null);
 
             TextView merchant = row.findViewById(R.id.tv_merchant);
             String name = bill.merchant != null && !bill.merchant.isEmpty()

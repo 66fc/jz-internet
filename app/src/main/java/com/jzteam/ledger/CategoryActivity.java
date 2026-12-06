@@ -223,8 +223,7 @@ public class CategoryActivity extends AppCompatActivity {
             // 颜色只在统计环形图里出现，列表页不做「分类色板」。
             holder.box.setBackgroundResource(R.drawable.bg_row_badge);
             holder.icon.setImageResource(Category.iconOf(type, name));
-            holder.icon.setImageTintList(ColorStateList.valueOf(
-                    ContextCompat.getColor(holder.icon.getContext(), R.color.row_glyph)));
+            holder.icon.setImageTintList(null);
 
             // 监听器要跟着当前行重新绑，否则复用的行会拿到上一行的分类名
             holder.btnEdit.setOnClickListener(v -> showEditDialog(name));

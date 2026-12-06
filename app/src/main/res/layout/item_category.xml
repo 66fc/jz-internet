@@ -23,7 +23,7 @@
                 android:layout_height="18dp"
                 android:layout_gravity="center"
                 android:contentDescription="@null"
-                tools:src="@drawable/ic_cat_food" />
+                tools:src="@drawable/lux_cat_food" />
         </FrameLayout>
 
         <TextView
@@ -55,7 +55,9 @@
             android:layout_marginStart="4dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="@string/category_edit"
-            android:src="@drawable/ic_action_edit"
+            android:padding="5dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/lux_util_edit"
             android:visibility="gone"
             tools:visibility="visible" />
 
@@ -65,7 +67,9 @@
             android:layout_height="36dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="@string/category_delete"
-            android:src="@drawable/ic_row_trash"
+            android:padding="5dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/lux_util_delete"
             app:tint="@color/expense_red"
             android:visibility="gone"
             tools:visibility="visible" />

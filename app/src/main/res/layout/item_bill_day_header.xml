@@ -4,8 +4,8 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="horizontal"
-    android:paddingTop="14dp"
-    android:paddingBottom="4dp">
+    android:paddingTop="9dp"
+    android:paddingBottom="2dp">
 
     <TextView
         android:id="@+id/tv_day_title"

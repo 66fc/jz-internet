@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>金库 Vault 2.0 · UI 升级方案</title>
+<link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Noto+Serif+SC:wght@500;700;900&display=swap">
+<style>
+  :root{
+    --ink:#0B0B0C; --ink-2:#161513; --ink-3:#1E1C18;
+    --gold:#C9A227; --gold-hi:#F6E7B0; --gold-dk:#8A6A1F; --gold-line:#E8C56A;
+    --paper:#F7F3E8; --paper-2:#EFE8D6; --paper-3:#E4DAC0;
+    --text:#1A1712; --muted:#6B6252; --muted-2:#8D8474;
+    --red:#A83A2B; --green:#3E6B4F;
+    --r-s:8px; --r-m:14px; --r-l:22px;
+    --serif:"Noto Serif SC","Songti SC",Georgia,serif;
+    --sans:-apple-system,"PingFang SC","Microsoft YaHei",'Segoe UI',sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--ink);color:#EDE7D8;font-family:var(--sans);line-height:1.75;-webkit-font-smoothing:antialiased}
+
+  /* ---------- 吸顶导航 ---------- */
+  nav{position:sticky;top:0;z-index:50;background:rgba(11,11,12,.92);backdrop-filter:blur(12px);border-bottom:1px solid rgba(201,162,39,.18)}
+  nav .in{max-width:1180px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+  nav .brand{font-family:var(--serif);font-weight:700;color:var(--gold-hi);letter-spacing:.14em;font-size:14px}
+  nav a{color:#B8AF9C;text-decoration:none;font-size:13px;padding:3px 0;border-bottom:1px solid transparent}
+  nav a:hover{color:var(--gold-hi);border-bottom-color:var(--gold)}
+
+  /* ---------- 容器 ---------- */
+  .wrap{max-width:1180px;margin:0 auto;padding:0 28px}
+  section{padding:66px 0;border-bottom:1px solid rgba(201,162,39,.12)}
+  section.paper{background:var(--paper);color:var(--text);border-bottom-color:rgba(138,106,31,.18)}
+  section.paper .kicker{color:var(--gold-dk)}
+
+  .kicker{font-size:12px;letter-spacing:.28em;color:var(--gold);text-transform:uppercase;margin-bottom:14px}
+  h2{font-family:var(--serif);font-size:34px;font-weight:700;letter-spacing:.02em;line-height:1.35;margin-bottom:12px}
+  section.paper h2{color:var(--ink)}
+  .lede{color:#A79E8B;font-size:15px;max-width:760px}
+  section.paper .lede{color:var(--muted)}
+
+  /* ---------- Hero ---------- */
+  .hero{padding:92px 0 78px;background:
+    radial-gradient(900px 420px at 78% -10%, rgba(201,162,39,.16), transparent 62%),
+    radial-gradient(700px 340px at 8% 110%, rgba(138,106,31,.14), transparent 60%), var(--ink)}
+  .hero h1{font-family:var(--serif);font-size:60px;line-height:1.18;font-weight:900;color:#FFF8E4;letter-spacing:.02em}
+  .hero h1 em{font-style:normal;color:var(--gold-hi)}
+  .hero .sub{margin-top:20px;font-size:16px;color:#B4AA96;max-width:720px}
+  .chips{display:flex;gap:10px;flex-wrap:wrap;margin-top:30px}
+  .chip{font-size:12.5px;padding:7px 14px;border-radius:999px;border:1px solid rgba(201,162,39,.35);color:var(--gold-line);background:rgba(201,162,39,.06)}
+  .rule{height:1px;background:linear-gradient(90deg,var(--gold),transparent);margin:40px 0 0}
+
+  /* ---------- 诊断卡 ---------- */
+  .grid{display:grid;gap:16px}
+  .g4{grid-template-columns:repeat(4,1fr)}
+  .g3{grid-template-columns:repeat(3,1fr)}
+  .g2{grid-template-columns:repeat(2,1fr)}
+  .card{background:#141310;border:1px solid rgba(201,162,39,.16);border-radius:var(--r-m);padding:20px}
+  .card h3{font-size:15px;font-weight:600;color:#F3EAD3;margin-bottom:8px;display:flex;align-items:center;gap:8px}
+  .card p{font-size:13.5px;color:#A19884;line-height:1.7}
+  .dot{width:7px;height:7px;border-radius:50%;flex:none}
+  .dot.p0{background:#D9553F;box-shadow:0 0 0 4px rgba(217,85,63,.14)}
+  .dot.p1{background:var(--gold);box-shadow:0 0 0 4px rgba(201,162,39,.14)}
+  .dot.p2{background:#7E8C7A;box-shadow:0 0 0 4px rgba(126,140,122,.14)}
+  .sev{font-size:11px;color:var(--muted-2);letter-spacing:.1em;margin-left:auto}
+
+  /* ---------- 路线 ---------- */
+  .route{background:#141310;border:1px solid rgba(201,162,39,.16);border-radius:var(--r-l);padding:26px;position:relative;overflow:hidden}
+  .route.pick{border-color:rgba(246,231,176,.5);background:linear-gradient(180deg,rgba(201,162,39,.10),rgba(20,19,16,.9))}
+  .route .tag{position:absolute;top:0;right:0;background:var(--gold);color:#14120C;font-size:11.5px;font-weight:700;padding:6px 14px;border-bottom-left-radius:12px;letter-spacing:.1em}
+  .route h3{font-family:var(--serif);font-size:22px;color:#FBF3DC;margin-bottom:6px}
+  .route .en{font-size:11.5px;letter-spacing:.22em;color:var(--muted-2);margin-bottom:16px}
+  .route ul{list-style:none;font-size:13.5px;color:#A79E8B}
+  .route li{padding-left:14px;position:relative;margin-bottom:6px}
+  .route li::before{content:"";position:absolute;left:0;top:11px;width:5px;height:1px;background:var(--gold)}
+  .verdict{display:flex;gap:16px;font-size:12px;color:var(--muted-2);margin-top:18px;border-top:1px dashed rgba(201,162,39,.2);padding-top:14px}
+  .verdict b{color:var(--gold-line);font-weight:600}
+
+  /* ---------- 令牌 ---------- */
+  .swatches{display:grid;grid-template-columns:repeat(6,1fr);gap:12px}
+  .sw{border:1px solid rgba(138,106,31,.22);border-radius:12px;overflow:hidden;background:#151410}
+  .sw .c{height:66px}
+  .sw .m{padding:9px 10px;font-size:11px;color:#B6AC98;line-height:1.5}
+  .sw .m b{display:block;color:#F2E9D4;font-size:12px;font-weight:600}
+
+  table{width:100%;border-collapse:collapse;font-size:13.5px}
+  th,td{text-align:left;padding:12px 14px;border-bottom:1px solid rgba(201,162,39,.14);vertical-align:top}
+  th{color:var(--gold-line);font-weight:600;font-size:12px;letter-spacing:.14em;text-transform:uppercase}
+  td{color:#A79E8B}
+  td b{color:#EFE6CF;font-weight:600}
+  section.paper table th{color:var(--gold-dk)}
+  section.paper table td{color:#4B4438}
+  section.paper table td b{color:var(--ink)}
+  section.paper th,section.paper td{border-bottom-color:rgba(138,106,31,.2)}
+
+  /* ---------- 手机模型 ---------- */
+  .screens{display:flex;gap:40px;flex-wrap:wrap;align-items:flex-start}
+  .phone{width:302px;flex:none}
+  .phone .frame{background:#000;border-radius:38px;padding:9px;box-shadow:0 26px 60px rgba(0,0,0,.42),0 0 0 1px rgba(201,162,39,.18)}
+  .screen{height:624px;border-radius:30px;overflow:hidden;position:relative;background:var(--paper);display:flex;flex-direction:column}
+  .cap{font-size:12.5px;color:var(--muted);margin-top:14px;letter-spacing:.06em}
+  .cap b{color:var(--ink);font-weight:600}
+
+  /* 状态栏 */
+  .sbar{height:34px;display:flex;align-items:center;justify-content:space-between;padding:0 18px;font-size:10.5px;color:#2C2820;flex:none}
+  .sbar .r{letter-spacing:2px;opacity:.6}
+
+  /* ==== after 首页 ==== */
+  .hdr{margin:4px 12px 0;background:linear-gradient(160deg,#151310 0%,#0B0B0C 58%,#100E0B 100%);border-radius:20px;padding:14px 16px 14px;color:#EDE4CE;position:relative;overflow:hidden;border:1px solid rgba(201,162,39,.22)}
+  .hdr::after{content:"";position:absolute;inset:0;background:radial-gradient(260px 120px at 88% 0%,rgba(246,231,176,.16),transparent 70%);pointer-events:none}
+  .hdr .row1{display:flex;justify-content:space-between;align-items:flex-start}
+  .hdr .hi{font-size:10.5px;color:#B9AF98;letter-spacing:.04em}
+  .hdr .name{font-size:12px;color:#EDE4CE;margin-top:1px}
+  .month{font-size:10px;color:var(--gold-line);border:1px solid rgba(201,162,39,.4);border-radius:999px;padding:3px 9px;background:rgba(201,162,39,.08)}
+  .hdr .lab{font-size:9.5px;color:#8E836C;letter-spacing:.16em;margin-top:12px}
+  .hdr .amt{font-family:var(--serif);font-size:33px;line-height:1.15;color:#FFEFC2;letter-spacing:.01em;font-variant-numeric:tabular-nums}
+  .hdr .split{display:flex;gap:16px;margin-top:10px;padding-top:10px;border-top:1px solid rgba(201,162,39,.16);font-size:10px;color:#9C9179}
+  .hdr .split b{display:block;font-size:12.5px;margin-top:2px;font-variant-numeric:tabular-nums}
+  .hdr .split .inc b{color:#7FBF95}
+  .hdr .split .bal b{color:#E7C98A}
+
+  .bud{display:flex;align-items:center;gap:8px;margin:8px 14px 0;font-size:9.5px;color:var(--muted)}
+  .bud .bar{flex:1;height:2px;background:rgba(138,106,31,.2);border-radius:2px;overflow:hidden}
+  .bud .bar i{display:block;height:100%;width:26%;background:linear-gradient(90deg,var(--gold-dk),var(--gold),var(--gold-hi))}
+
+  .seg{display:flex;background:var(--paper-2);border-radius:999px;padding:3px;margin:12px 14px 0;font-size:11.5px}
+  .seg span{flex:1;text-align:center;padding:5px 0;border-radius:999px;color:var(--muted-2)}
+  .seg span.on{background:#FFFDF6;color:var(--ink);font-weight:600;box-shadow:0 1px 3px rgba(138,106,31,.16)}
+
+  .search{display:flex;gap:8px;margin:10px 14px 0}
+  .search .inp{flex:1;background:var(--paper-2);border-radius:10px;padding:6px 10px;font-size:10px;color:var(--muted-2);display:flex;align-items:center;gap:6px}
+  .search .sort{background:#FFFDF6;border:1px solid rgba(138,106,31,.24);border-radius:10px;padding:6px 9px;font-size:10px;color:#4B4438;white-space:nowrap}
+
+  .dhead{display:flex;justify-content:space-between;margin:12px 16px 6px;font-size:9.5px;color:var(--muted-2);letter-spacing:.06em}
+  .list{flex:1;overflow:hidden;padding:0 8px}
+  .row{display:flex;align-items:center;gap:10px;padding:7px 8px}
+  .ico{width:34px;height:34px;border-radius:11px;background:#FFFDF6;border:1px solid rgba(138,106,31,.16);display:flex;align-items:center;justify-content:center;flex:none}
+  .ico img{width:30px;height:30px;object-fit:contain}
+  .row .mid{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center}
+  .row .mid .n{font-size:11.5px;color:var(--ink);font-weight:600}
+  .row .mid .s{font-size:9.5px;color:var(--muted-2);margin-top:1px}
+  .row .val{font-size:11.5px;color:var(--red);font-variant-numeric:tabular-nums}
+
+  .navisl{position:absolute;left:12px;right:12px;bottom:12px;display:flex;align-items:center;gap:4px;background:rgba(11,11,12,.96);border:1px solid rgba(201,162,39,.2);border-radius:999px;padding:5px;box-shadow:0 10px 24px rgba(0,0,0,.24)}
+  .navisl .it{flex:1;display:flex;align-items:center;justify-content:center;gap:4px;font-size:9.5px;color:#9A917E;padding:6px 0;border-radius:999px}
+  .navisl .it.on{background:linear-gradient(180deg,var(--gold-hi),var(--gold));color:#1A160C;font-weight:700}
+  .navisl .fab{width:34px;height:34px;border-radius:50%;background:linear-gradient(180deg,var(--gold-hi),var(--gold));color:#1A160C;display:flex;align-items:center;justify-content:center;font-size:19px;font-weight:400;flex:none}
+
+  /* ==== after 记一笔 ==== */
+  .addtop{display:flex;align-items:center;justify-content:space-between;padding:8px 16px 0}
+  .back{font-size:15px;color:#2C2820}
+  .seg.mini{margin:0;width:150px;font-size:10.5px}
+  .amount{padding:14px 18px 8px}
+  .amount .lb{font-size:9.5px;color:var(--muted-2);letter-spacing:.14em}
+  .amount .num{font-family:var(--serif);font-size:38px;color:var(--ink);line-height:1.15;font-variant-numeric:tabular-nums}
+  .amount .num small{font-size:20px;color:var(--muted);margin-right:2px}
+  .cats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px 4px;padding:4px 12px 0}
+  .cat{display:flex;flex-direction:column;align-items:center;gap:2px;padding:5px 0 3px;border-radius:12px}
+  .cat img{width:40px;height:40px;object-fit:contain}
+  .cat span{font-size:9.5px;color:var(--muted)}
+  .cat.on{background:linear-gradient(180deg,#FFF9E4,#F3E3B4);box-shadow:0 0 0 1px var(--gold) inset}
+  .cat.on span{color:#3A2F17;font-weight:600}
+  .dateline{display:flex;justify-content:space-between;margin:10px 18px 6px;padding-top:9px;border-top:1px solid rgba(138,106,31,.18);font-size:10px;color:var(--muted)}
+  .keys{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;padding:0 12px}
+  .key{background:#FFFDF7;border:1px solid rgba(138,106,31,.12);border-radius:10px;text-align:center;font-size:15px;color:#2C2820;padding:8px 0}
+  .save{margin:9px 12px 0;background:linear-gradient(180deg,#D8B349,#A8831F);color:#FFF8E4;text-align:center;border-radius:12px;padding:11px 0;font-size:12.5px;font-weight:600;letter-spacing:.08em}
+
+  /* ==== after 统计 ==== */
+  .stattop{padding:12px 16px 0;display:flex;align-items:center;justify-content:space-between}
+  .stattop h4{font-size:14px;color:var(--ink);font-weight:700}
+  .bcard{margin:10px 14px 0;border:1px dashed rgba(138,106,31,.4);border-radius:14px;padding:10px 12px;display:flex;align-items:center;justify-content:space-between;background:#FBF7EB}
+  .bcard .t{font-size:10px;color:var(--muted)}
+  .bcard .t b{display:block;font-size:11.5px;color:var(--ink);margin-top:2px;font-weight:600}
+  .bcard .btn{font-size:9.5px;border:1px solid rgba(138,106,31,.5);border-radius:999px;padding:4px 10px;color:var(--gold-dk)}
+  .donutwrap{margin:12px 14px 0;background:#FFFDF7;border:1px solid rgba(138,106,31,.14);border-radius:16px;padding:14px;display:flex;align-items:center;gap:14px}
+  .donut{width:104px;height:104px;border-radius:50%;flex:none;
+    background:conic-gradient(#B8863B 0 76%, #8E6B4A 76% 92%, #9A4B3F 92% 98%, #6E6A60 98% 100%);
+    -webkit-mask:radial-gradient(circle, transparent 52%, #000 53%);mask:radial-gradient(circle, transparent 52%, #000 53%)}
+  .donuthole{position:relative;width:104px;height:104px;flex:none}
+  .donuthole .c{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:8.5px;color:var(--muted-2)}
+  .donuthole .c b{font-size:12px;color:var(--ink);font-variant-numeric:tabular-nums}
+  .legend{flex:1;font-size:9.5px;color:#4B4438}
+  .legend div{display:flex;align-items:center;gap:6px;padding:3px 0}
+  .legend i{width:7px;height:7px;border-radius:2px;flex:none}
+  .legend em{margin-left:auto;font-style:normal;color:var(--muted);font-variant-numeric:tabular-nums}
+  .rank{margin:10px 14px 0;background:#FFFDF7;border:1px solid rgba(138,106,31,.14);border-radius:16px;padding:12px 14px}
+  .rank h5{font-size:10.5px;color:var(--muted);font-weight:600;margin-bottom:8px}
+  .rrow{margin-bottom:8px}
+  .rrow .l{display:flex;justify-content:space-between;font-size:9.5px;color:#3A3427;margin-bottom:3px}
+  .rrow .l em{font-style:normal;color:var(--muted);font-variant-numeric:tabular-nums}
+  .rrow .b{height:4px;border-radius:3px;background:#F5EFDD}
+  .rrow .b i{display:block;height:100%;border-radius:3px}
+
+  /* ---------- 时间线 ---------- */
+  .tl{display:grid;grid-template-columns:120px 1fr 90px 110px;gap:0;border-top:1px solid rgba(201,162,39,.18)}
+  .tl >div{padding:15px 12px;border-bottom:1px solid rgba(201,162,39,.12);font-size:13.5px;color:#A79E8B}
+  .tl .st{color:var(--gold-line);font-weight:600;font-size:12.5px;letter-spacing:.06em}
+  .tl .du{color:var(--gold-line);font-variant-numeric:tabular-nums}
+  .tl .pr{color:#8E8676;font-size:12px}
+
+  .check{display:grid;grid-template-columns:repeat(2,1fr);gap:10px 26px;font-size:13.5px;color:#A79E8B}
+  .check div{padding-left:22px;position:relative}
+  .check div::before{content:"";position:absolute;left:0;top:8px;width:11px;height:11px;border:1px solid var(--gold);border-radius:3px}
+
+  footer{padding:42px 0 60px;color:var(--muted-2);font-size:12.5px;text-align:center;letter-spacing:.08em}
+
+  @media (max-width:900px){
+    .g4,.g3,.g2,.swatches,.check{grid-template-columns:1fr 1fr}
+    .hero h1{font-size:38px}
+    h2{font-size:26px}
+    .tl{grid-template-columns:1fr;}
+    .tl >div{border-bottom:none;padding:8px 0}
+    .screens{gap:22px}
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="in">
+    <span class="brand">金库 VAULT 2.0</span>
+    <a href="#diag">诊断</a>
+    <a href="#route">路线</a>
+    <a href="#token">令牌</a>
+    <a href="#home">首页</a>
+    <a href="#add">记一笔</a>
+    <a href="#stats">统计</a>
+    <a href="#plan">节奏</a>
+    <a href="#accept">验收</a>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="kicker">UI Upgrade Proposal · v2.0</div>
+    <h1>从「看起来有钱」<br>到<em>「用起来像私人银行」</em></h1>
+    <p class="sub">1.6 已经把黑金配色和貂哥贴上了，但它现在还是一张涂了金的普通记账表。2.0 要做的是三件事：把信息层级重新排、把材质做实、把系统能力补齐（深色、空态、动效、无障碍）。</p>
+    <div class="chips">
+      <span class="chip">基于 1.6 真机版</span>
+      <span class="chip">4 个主页面 × 2 套主题</span>
+      <span class="chip">预估 3.5 人日</span>
+      <span class="chip">拆 3 个 PR</span>
+    </div>
+    <div class="rule"></div>
+  </div>
+</header>
+
+<!-- ============ 01 诊断 ============ -->
+<section id="diag">
+  <div class="wrap">
+    <div class="kicker">01 · Diagnosis</div>
+    <h2>先说实话：现在的界面有 12 个坑</h2>
+    <p class="lede">全部来自 1.6 在真机（1280×2800 / 560dpi）上的实际截图，不是纸面推演。红色是必须修的，金色是影响质感的，灰色是锦上添花。</p>
+
+    <div class="grid g4" style="margin-top:32px">
+      <div class="card"><h3><span class="dot p0"></span>顶卡吃掉三分之一屏<span class="sev">P0</span></h3><p>固定 220dp 不随滚动收缩，一屏只能看到 4 条账单。记账 App 的主业务是流水，不是余额。</p></div>
+      <div class="card"><h3><span class="dot p0"></span>深色模式不跟随<span class="sev">P0</span></h3><p>theme 没走 DayNight，切系统深色后仍是纸面。夜间记账直接白屏刺眼。</p></div>
+      <div class="card"><h3><span class="dot p0"></span>记一笔要滑动才见保存<span class="sev">P0</span></h3><p>金额→币种→分类→日期→键盘→保存竖着堆，保存按钮掉到首屏之外，高频动作多一次滑动。</p></div>
+      <div class="card"><h3><span class="dot p0"></span>空态是纯白<span class="sev">P0</span></h3><p>新用户首屏一条记录都没有，只有一片纸色。没有插画、没有引导，貂哥一次都不出场。</p></div>
+
+      <div class="card"><h3><span class="dot p1"></span>统计页标题折行<span class="sev">P1</span></h3><p>「2026年12月·收支统计与预算」挤成两行，右侧分段控件被顶到边缘。</p></div>
+      <div class="card"><h3><span class="dot p1"></span>统计是彩虹色<span class="sev">P1</span></h3><p>陶红、草绿、橙黄、灰，八色齐上，和黑金调性完全脱节，像另一套产品。</p></div>
+      <div class="card"><h3><span class="dot p1"></span>预算条是绿色空壳<span class="sev">P1</span></h3><p>未设置时是一条约 60dp 的绿底提示，占用首页黄金位置却零信息量。</p></div>
+      <div class="card"><h3><span class="dot p1"></span>金额数字会跳宽<span class="sev">P1</span></h3><p>非等宽数字，切换账目时数字宽度变化，整行金额左右抖。</p></div>
+
+      <div class="card"><h3><span class="dot p1"></span>底栏是一根黑杠<span class="sev">P1</span></h3><p>浅色纸上横一条纯黑胶囊，割裂感强，还压住最后一条记录。</p></div>
+      <div class="card"><h3><span class="dot p2"></span>双轨图标尺度打架<span class="sev">P2</span></h3><p>手办 44dp、金线 34dp，同一屏出现时视觉重量差一倍，行内图标偏小。</p></div>
+      <div class="card"><h3><span class="dot p2"></span>零动效<span class="sev">P2</span></h3><p>切页、选中、保存、删除都没有过渡，点完只有硬切，缺少「金库」的厚重感。</p></div>
+      <div class="card"><h3><span class="dot p2"></span>没有材质<span class="sev">P2</span></h3><p>只有配色，没有金箔、皮革、压纹。远看是黑底黄字，近看还是普通 App。</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 02 路线 ============ -->
+<section class="paper" id="route">
+  <div class="wrap">
+    <div class="kicker">02 · Direction</div>
+    <h2>三条可选路线，我推荐 A</h2>
+    <p class="lede">差别不在配色，在「信息怎么组织」和「质感从哪来」。选定后 3.5 天可以推到 2.0。</p>
+
+    <div class="grid g3" style="margin-top:32px">
+      <div class="route pick">
+        <span class="tag">推荐</span>
+        <h3>私人银行</h3>
+        <div class="en">BANKING NOIR</div>
+        <ul>
+          <li>黑金 + 纸金双主题保留</li>
+          <li>顶卡做成可折叠「账户卡」</li>
+          <li>金箔渐变、0.5dp 细描边、双层阴影</li>
+          <li>数字等宽，金额永不跳宽</li>
+          <li>统计改金属色阶，去彩虹</li>
+        </ul>
+        <div class="verdict"><span>风险 <b>低</b></span><span>工作量 <b>中</b></span><span>改动面 <b>视觉 + 首页结构</b></span></div>
+      </div>
+
+      <div class="route">
+        <h3>金库仪表盘</h3>
+        <div class="en">VAULT DASHBOARD</div>
+        <ul>
+          <li>首页变卡片流：资产 / 预算 / 快捷记账 / 趋势</li>
+          <li>横向滑动切换模块，像车机中控</li>
+          <li>信息密度高，但手势学习成本也高</li>
+          <li>记账入口从「一个按钮」变成「一块卡片」</li>
+        </ul>
+        <div class="verdict"><span>风险 <b>中高</b></span><span>工作量 <b>大</b></span><span>改动面 <b>信息架构</b></span></div>
+      </div>
+
+      <div class="route">
+        <h3>复古账簿</h3>
+        <div class="en">RETRO LEDGER</div>
+        <ul>
+          <li>羊皮纸 + 火漆印 + 打孔票据</li>
+          <li>手写体数字，账本翻页动效</li>
+          <li>风格最独特，但可读性最差</li>
+          <li>深色模式下几乎无法成立</li>
+        </ul>
+        <div class="verdict"><span>风险 <b>高</b></span><span>工作量 <b>中</b></span><span>改动面 <b>纯视觉</b></span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 03 令牌 ============ -->
+<section id="token">
+  <div class="wrap">
+    <div class="kicker">03 · Design Tokens</div>
+    <h2>先立令牌，再动页面</h2>
+    <p class="lede">这一步是所有页面的公共地基。令牌落进 <code style="color:var(--gold-line)">colors.xml / dimens.xml / styles.xml</code>，后面每个页面都只是调用，不再各写各的十六进制。</p>
+
+    <h3 style="margin:34px 0 14px;font-size:14px;letter-spacing:.16em;color:var(--gold-line)">色板 · 浅色（纸金）</h3>
+    <div class="swatches">
+      <div class="sw"><div class="c" style="background:#F7F3E8"></div><div class="m"><b>surface</b>#F7F3E8 纸底</div></div>
+      <div class="sw"><div class="c" style="background:#EFE8D6"></div><div class="m"><b>surface-2</b>#EFE8D6 槽位</div></div>
+      <div class="sw"><div class="c" style="background:#0B0B0C"></div><div class="m"><b>ink</b>#0B0B0C 账户卡</div></div>
+      <div class="sw"><div class="c" style="background:#C9A227"></div><div class="m"><b>gold</b>#C9A227 主金</div></div>
+      <div class="sw"><div class="c" style="background:#8A6A1F"></div><div class="m"><b>gold-dk</b>#8A6A1F 线稿/文字</div></div>
+      <div class="sw"><div class="c" style="background:#A83A2B"></div><div class="m"><b>debit</b>#A83A2B 支出</div></div>
+    </div>
+
+    <h3 style="margin:30px 0 14px;font-size:14px;letter-spacing:.16em;color:var(--gold-line)">色板 · 深色（黑金）</h3>
+    <div class="swatches">
+      <div class="sw"><div class="c" style="background:#0B0B0C"></div><div class="m"><b>surface</b>#0B0B0C 墨底</div></div>
+      <div class="sw"><div class="c" style="background:#161513"></div><div class="m"><b>surface-2</b>#161513 卡面</div></div>
+      <div class="sw"><div class="c" style="background:#241C0C"></div><div class="m"><b>surface-3</b>#241C0C 选中槽</div></div>
+      <div class="sw"><div class="c" style="background:#E8C56A"></div><div class="m"><b>gold-line</b>#E8C56A 线稿</div></div>
+      <div class="sw"><div class="c" style="background:#F6E7B0"></div><div class="m"><b>gold-hi</b>#F6E7B0 高光字</div></div>
+      <div class="sw"><div class="c" style="background:#7FBF95"></div><div class="m"><b>credit</b>#7FBF95 收入</div></div>
+    </div>
+
+    <h3 style="margin:38px 0 10px;font-size:14px;letter-spacing:.16em;color:var(--gold-line)">字阶 / 圆角 / 阴影 / 动效</h3>
+    <table>
+      <tr><th style="width:130px">类别</th><th>规则</th><th style="width:280px">理由</th></tr>
+      <tr><td><b>金额</b></td><td>衬线 + <b>tabular-nums</b>，32 / 24 / 18sp 三档</td><td>切换账目时数字不跳宽，这是现在最刺眼的细节</td></tr>
+      <tr><td><b>标题</b></td><td>系统 sans 600 字重，17sp；页面大标题用衬线 22sp</td><td>不引第三方字体，包体零增长，靠字重和字距拉层级</td></tr>
+      <tr><td><b>正文 / 辅助</b></td><td>14sp / 12sp，行高 1.55</td><td>记账信息密集，行高不能再松</td></tr>
+      <tr><td><b>圆角</b></td><td>8 / 14 / 20 / 28 四阶，卡片 20dp，格子 12dp</td><td>现在 12/16/22 混用，看起来像三个 App 拼的</td></tr>
+      <tr><td><b>描边</b></td><td>统一 0.5dp 金线，透明度 18%–45%</td><td>金库的「分格」感靠细线，不靠阴影</td></tr>
+      <tr><td><b>阴影</b></td><td>两级：0 2dp 8% / 0 8dp 16%，只用暖黑</td><td>禁彩色阴影，否则纸面上会发脏</td></tr>
+      <tr><td><b>动效</b></td><td>150 / 220 / 320ms；按压 scale .97 + 金箔高光位移 2dp</td><td>厚重感来自「慢一点点」，不是弹跳</td></tr>
+    </table>
+  </div>
+</section>
+
+<!-- ============ 04 首页 ============ -->
+<section class="paper" id="home">
+  <div class="wrap">
+    <div class="kicker">04 · Home</div>
+    <h2>首页：把屏幕还给流水</h2>
+    <p class="lede">左边是现在的 1.6，右边是 2.0。核心变化只有一个：顶卡从「固定巨块」变成「会收缩的账户卡」，滚动时收成 72dp 细条，一屏多出约 150dp，账单从 4 条变 5 条以上，收起顶卡后能到 6 条。</p>
+
+    <div class="screens" style="margin-top:34px">
+      <div class="phone">
+        <div class="frame"><div class="screen" style="background:#F7F3E8">
+          <img src="assets/before-home.png" style="width:100%;height:100%;object-fit:cover;object-position:top" alt="1.6 首页">
+        </div></div>
+        <div class="cap"><b>现在 1.6</b> · 顶卡 220dp 固定，首屏 4 条账单</div>
+      </div>
+
+      <div class="phone">
+        <div class="frame"><div class="screen">
+          <div class="sbar"><span>21:58</span><span class="r">5G ▮ 64%</span></div>
+
+          <div class="hdr">
+            <div class="row1">
+              <div>
+                <div class="hi">晚上好</div>
+                <div class="name">genius</div>
+              </div>
+              <div class="month">2026年12月 ▾</div>
+            </div>
+            <div class="lab">本月支出</div>
+            <div class="amt">¥308.50</div>
+            <div class="split">
+              <div class="inc">收入<b>¥300.00</b></div>
+              <div class="bal">结余<b>-¥8.50</b></div>
+            </div>
+          </div>
+
+          <div class="bud"><span>预算未设</span><span class="bar"><i style="width:8%"></i></span><span>点这里设</span></div>
+
+          <div class="seg"><span class="on">支出</span><span>收入</span></div>
+
+          <div class="search">
+            <span class="inp">⌕ 搜索分类或备注</span>
+            <span class="sort">最新在前 ▾</span>
+          </div>
+
+          <div class="dhead"><span>12月06日</span><span>支出 ¥308.50</span></div>
+
+          <div class="list">
+            <div class="row"><span class="ico"><img src="assets/cat3d-shopping.webp" alt=""></span><span class="mid"><span class="n">购物</span><span class="s">罗森</span></span><span class="val">-¥8.00</span></div>
+            <div class="row"><span class="ico"><img src="assets/cat3d-food.webp" alt=""></span><span class="mid"><span class="n">餐饮</span><span class="s">肯德基</span></span><span class="val">-¥12.00</span></div>
+            <div class="row"><span class="ico"><img src="assets/cat3d-food.webp" alt=""></span><span class="mid"><span class="n">餐饮</span><span class="s">海底捞</span></span><span class="val">-¥30.00</span></div>
+            <div class="row"><span class="ico"><img src="assets/cat3d-food.webp" alt=""></span><span class="mid"><span class="n">餐饮</span><span class="s">海底捞</span></span><span class="val">-¥100.00</span></div>
+            <div class="row"><span class="ico"><img src="assets/cat3d-transport.webp" alt=""></span><span class="mid"><span class="n">交通</span><span class="s">地铁</span></span><span class="val">-¥6.00</span></div>
+            <div class="row"><span class="ico"><img src="assets/cat3d-work.webp" alt=""></span><span class="mid"><span class="n">兼职工资</span><span class="s">稿费</span></span><span class="val" style="color:#3E6B4F">+¥300.00</span></div>
+          </div>
+
+          <div class="navisl">
+            <span class="it on">◉ 首页</span><span class="it">▮ 统计</span><span class="it">◍ 我的</span>
+            <span class="fab">+</span>
+          </div>
+        </div></div>
+        <div class="cap"><b>2.0 方案</b> · 折叠头 + 悬浮导航岛，首屏 5 条完整</div>
+      </div>
+
+      <div style="flex:1;min-width:280px">
+        <div class="card" style="background:#FBF7EB;border-color:rgba(138,106,31,.22)">
+          <h3 style="color:#2C2820"><span class="dot p0"></span>四个结构改动</h3>
+          <p style="color:#4B4438">
+            <b>1. 折叠头</b>：AppBarLayout + CoordinatorLayout 的 scrollFlags，展开 220dp、收起 72dp，收起态只留「本月支出 ¥308.50」和月份切换。<br><br>
+            <b>2. 预算条降为 2dp 细线</b>：未设置时是虚线 + 「点这里设」，不再占 60dp 方块。<br><br>
+            <b>3. 底栏改浮岛</b>：不贴底、不占满宽，四周留 12dp，列表最后一条能完整露出。黑底保留，但缩短宽度减少割裂。<br><br>
+            <b>4. 行内图标座</b>：34dp 圆角纸槽装手办，行高 56dp，信息两行——分类 + 备注，金额等宽右对齐。
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 05 记一笔 ============ -->
+<section id="add">
+  <div class="wrap">
+    <div class="kicker">05 · Add Bill</div>
+    <h2>记一笔：首屏必须能按到「保存」</h2>
+    <p class="lede">现在记一笔要下滑才能看到保存按钮。2.0 把金额区压到 96dp、分类格 4×2 紧凑排列、保存按钮常驻底部，整页不滚动就能完成一次记账。</p>
+
+    <div class="screens" style="margin-top:34px">
+      <div class="phone">
+        <div class="frame"><div class="screen">
+          <div class="sbar"><span>21:58</span><span class="r">5G ▮ 64%</span></div>
+          <div class="addtop"><span class="back">←</span><span class="seg mini"><span class="on">支出</span><span>收入</span></span></div>
+          <div class="amount">
+            <div class="lb">金额</div>
+            <div class="num"><small>¥</small>0.00</div>
+          </div>
+          <div class="cats">
+            <div class="cat on"><img src="assets/cat3d-food.webp" alt=""><span>餐饮</span></div>
+            <div class="cat"><img src="assets/cat3d-transport.webp" alt=""><span>交通</span></div>
+            <div class="cat"><img src="assets/cat3d-shopping.webp" alt=""><span>购物</span></div>
+            <div class="cat"><img src="assets/cat3d-study.webp" alt=""><span>学习</span></div>
+            <div class="cat"><img src="assets/cat3d-fun.webp" alt=""><span>娱乐</span></div>
+            <div class="cat"><img src="assets/cat3d-medical.webp" alt=""><span>医疗</span></div>
+            <div class="cat"><img src="assets/cat3d-home.webp" alt=""><span>房租</span></div>
+            <div class="cat"><img src="assets/cat3d-other.webp" alt=""><span>其他</span></div>
+          </div>
+          <div class="dateline"><span>日期</span><span>2026-12-06</span></div>
+          <div class="keys">
+            <span class="key">1</span><span class="key">2</span><span class="key">3</span>
+            <span class="key">4</span><span class="key">5</span><span class="key">6</span>
+            <span class="key">7</span><span class="key">8</span><span class="key">9</span>
+            <span class="key">.</span><span class="key">0</span><span class="key">⌫</span>
+          </div>
+          <div class="save">保存这一笔</div>
+        </div></div>
+        <div class="cap"><b>2.0 方案</b> · 不滚动完成记账，选中格金底 + 上浮 2dp</div>
+      </div>
+
+      <div style="flex:1;min-width:300px">
+        <div class="card">
+          <h3><span class="dot p1"></span>关键取舍</h3>
+          <p>
+            <b>去掉「币种」整行</b>：99% 的记录是 CNY，降级成金额右侧一个「CNY ▾」小胶囊，需要时再点。<br><br>
+            <b>键盘可折叠</b>：向上滑动键盘收成一条，露出分类二级与备注，写「海底捞」时不再被键盘挤死。<br><br>
+            <b>选中态三重反馈</b>：金底 + 0.5dp 金描边 + 上浮 2dp + 右上金点。现在只有金底 + 小点，扫一眼容易漏。<br><br>
+            <b>保存按钮常驻</b>：不随内容滚动，底部 12dp 安全边距，拇指区可达。
+          </p>
+        </div>
+        <div class="card" style="margin-top:16px">
+          <h3><span class="dot p2"></span>关于手办</h3>
+          <p>手办在 44dp 是清晰下限，2.0 统一到 48dp，并在图片外加 1dp 暖色描边，避免浅色纸面上「飘」。分类管理页继续只走金线轨。</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 06 统计 ============ -->
+<section class="paper" id="stats">
+  <div class="wrap">
+    <div class="kicker">06 · Stats</div>
+    <h2>统计：把彩虹收成金属</h2>
+    <p class="lede">这是现在最割裂的一页——绿色预算条、陶红环形图、八色排行条，和黑金完全是两个产品。2.0 换成一条「金属色阶」：金、古铜、赭石、橄榄、铁灰、紫铜、暗青、烟褐，全部压进同一明度带，仍能两两区分。</p>
+
+    <div class="screens" style="margin-top:34px">
+      <div class="phone">
+        <div class="frame"><div class="screen">
+          <div class="sbar"><span>21:58</span><span class="r">5G ▮ 64%</span></div>
+          <div class="stattop"><h4>收支统计</h4><span class="month">12月 ▾</span></div>
+
+          <div class="bcard">
+            <span class="t">本月预算<b>未设置，点此设定</b></span>
+            <span class="btn">去设置</span>
+          </div>
+
+          <div class="donutwrap">
+            <div class="donuthole">
+              <div class="donut"></div>
+              <span class="c">总支出<b>¥308.50</b></span>
+            </div>
+            <div class="legend">
+              <div><i style="background:#B8863B"></i>餐饮<em>76%</em></div>
+              <div><i style="background:#8E6B4A"></i>红包<em>16%</em></div>
+              <div><i style="background:#9A4B3F"></i>购物<em>6%</em></div>
+              <div><i style="background:#6E6A60"></i>其他<em>2%</em></div>
+            </div>
+          </div>
+
+          <div class="rank">
+            <h5>分类排行</h5>
+            <div class="rrow"><div class="l"><span>餐饮</span><em>¥233.50 · 76%</em></div><div class="b"><i style="width:76%;background:linear-gradient(90deg,#8E6B4A,#B8863B)"></i></div></div>
+            <div class="rrow"><div class="l"><span>红包</span><em>¥50.00 · 16%</em></div><div class="b"><i style="width:16%;background:linear-gradient(90deg,#7A5A3C,#8E6B4A)"></i></div></div>
+            <div class="rrow"><div class="l"><span>购物</span><em>¥19.00 · 6%</em></div><div class="b"><i style="width:6%;background:linear-gradient(90deg,#7B3B32,#9A4B3F)"></i></div></div>
+            <div class="rrow" style="margin-bottom:0"><div class="l"><span>其他</span><em>¥6.00 · 2%</em></div><div class="b"><i style="width:2%;background:#6E6A60"></i></div></div>
+          </div>
+
+          <div class="rank" style="margin-top:8px">
+            <h5>近 6 个月</h5>
+            <div style="display:flex;align-items:flex-end;gap:7px;height:52px">
+              <span style="flex:1;height:38%;background:linear-gradient(180deg,#D8B349,#8A6A1F);border-radius:3px 3px 0 0"></span>
+              <span style="flex:1;height:52%;background:linear-gradient(180deg,#D8B349,#8A6A1F);border-radius:3px 3px 0 0"></span>
+              <span style="flex:1;height:31%;background:linear-gradient(180deg,#D8B349,#8A6A1F);border-radius:3px 3px 0 0"></span>
+              <span style="flex:1;height:68%;background:linear-gradient(180deg,#D8B349,#8A6A1F);border-radius:3px 3px 0 0"></span>
+              <span style="flex:1;height:44%;background:linear-gradient(180deg,#D8B349,#8A6A1F);border-radius:3px 3px 0 0"></span>
+              <span style="flex:1;height:100%;background:linear-gradient(180deg,#F6E7B0,#C9A227);border-radius:3px 3px 0 0"></span>
+            </div>
+          </div>
+        </div></div>
+        <div class="cap"><b>2.0 方案</b> · 标题单行、预算改虚线卡、图表走金属色阶</div>
+      </div>
+
+      <div style="flex:1;min-width:300px">
+        <div class="card" style="background:#FBF7EB;border-color:rgba(138,106,31,.22)">
+          <h3 style="color:#2C2820"><span class="dot p1"></span>金属色阶（替代彩虹）</h3>
+          <div style="display:flex;gap:6px;margin:14px 0 16px">
+            <span style="flex:1;height:36px;border-radius:6px;background:#B8863B"></span>
+            <span style="flex:1;height:36px;border-radius:6px;background:#8E6B4A"></span>
+            <span style="flex:1;height:36px;border-radius:6px;background:#9A4B3F"></span>
+            <span style="flex:1;height:36px;border-radius:6px;background:#5C6E5A"></span>
+            <span style="flex:1;height:36px;border-radius:6px;background:#A2623A"></span>
+            <span style="flex:1;height:36px;border-radius:6px;background:#6B4A5A"></span>
+            <span style="flex:1;height:36px;border-radius:6px;background:#4F6D68"></span>
+            <span style="flex:1;height:36px;border-radius:6px;background:#6E6A60"></span>
+          </div>
+          <p style="color:#4B4438">
+            八色保持可区分，但全部降饱和、压到同一明度带，深浅主题各出一套（深色版提亮 12%）。<br><br>
+            环形图分开用 <b>2dp 间隙</b>，中心显示总额；排行榜条从 10dp 压到 <b>4dp 细条 + 金属渐变</b>，视觉重心回到数字。
+          </p>
+        </div>
+        <div class="card" style="margin-top:16px;background:#FBF7EB;border-color:rgba(138,106,31,.22)">
+          <h3 style="color:#2C2820"><span class="dot p0"></span>预算提示不再用绿色</h3>
+          <p style="color:#4B4438">绿色属于「成功」语义，用在「未设置预算」上是错误映射。改成虚线金边卡片 + 「去设置」，与主题同源。</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 07 系统能力 ============ -->
+<section id="system">
+  <div class="wrap">
+    <div class="kicker">07 · System</div>
+    <h2>三件系统能力：深色、三态、动效</h2>
+    <p class="lede">这三样不是「好看」，是能不能用的分界线。缺了它们，2.0 仍然只是个换皮版。</p>
+
+    <div class="grid g3" style="margin-top:30px">
+      <div class="card">
+        <h3><span class="dot p0"></span>深色模式</h3>
+        <p>Theme 改 <b>Theme.MaterialComponents.DayNight</b>，运行时用 AppCompatDelegate 切换，不重启、不闪白。两套令牌同源，手办与金线各出深色版本（已备好 <code>_dark</code> 一套）。</p>
+      </div>
+      <div class="card">
+        <h3><span class="dot p0"></span>空态 / 加载 / 错误</h3>
+        <p>空态：貂哥「金库空着」+ 一句话 + 金色「记第一笔」。加载：5 行金灰骨架屏，不用转圈。错误：锁扣图标 + 重试按钮。三套都要深浅两版。</p>
+      </div>
+      <div class="card">
+        <h3><span class="dot p2"></span>动效体系</h3>
+        <p>页面切换共享元素（分类格 → 明细）、保存时金箔扫光一次、删除时行折叠。统一 220ms 标准曲线，低端机自动降级为纯淡入。</p>
+      </div>
+    </div>
+
+    <h3 style="margin:36px 0 10px;font-size:14px;letter-spacing:.16em;color:var(--gold-line)">组件状态矩阵（每个组件必须四态齐全）</h3>
+    <table>
+      <tr><th>组件</th><th>默认</th><th>按压</th><th>选中 / 激活</th><th>禁用 / 加载</th></tr>
+      <tr><td><b>分类格</b></td><td>纸槽 + 金线</td><td>scale .97，纸槽加深 4%</td><td>金底 + 金描边 + 上浮 2dp + 金点</td><td>透明度 40%，不可点</td></tr>
+      <tr><td><b>账单行</b></td><td>纸底 + 分隔线</td><td>纸底压深，轻触高光</td><td>长按进入多选（可选）</td><td>同步中显示细进度</td></tr>
+      <tr><td><b>主按钮</b></td><td>金箔渐变</td><td>渐变下沉 + 内阴影</td><td>—</td><td>灰金 + 禁止光标</td></tr>
+      <tr><td><b>底栏项</b></td><td>暗金线稿</td><td>微亮</td><td>金箔胶囊 + 深色字</td><td>—</td></tr>
+    </table>
+  </div>
+</section>
+
+<!-- ============ 08 节奏 ============ -->
+<section class="paper" id="plan">
+  <div class="wrap">
+    <div class="kicker">08 · Roadmap</div>
+    <h2>3.5 人日，拆 3 个 PR</h2>
+    <p class="lede">按「令牌 → 首页 → 其余页面 → 收尾」推进，每一步都能单独合并、单独回滚，不会出现大爆炸式重构。</p>
+
+    <div class="tl" style="margin-top:28px">
+      <div class="st">阶段 0 · 0.5 天</div>
+      <div>设计令牌落地 + DayNight 骨架：colors / dimens / styles 三件套，全局换皮先跑通</div>
+      <div class="du">0.5 天</div>
+      <div class="pr">PR ①</div>
+
+      <div class="st">阶段 1 · 1 天</div>
+      <div>首页重构：折叠头、预算细线、行内图标座、浮岛底栏</div>
+      <div class="du">1 天</div>
+      <div class="pr">PR ①</div>
+
+      <div class="st">阶段 2 · 1 天</div>
+      <div>记一笔压缩高度 + 统计页金属色阶与单行标题</div>
+      <div class="du">1 天</div>
+      <div class="pr">PR ②</div>
+
+      <div class="st">阶段 3 · 0.5 天</div>
+      <div>空态 / 加载 / 错误三态插画 + 动效 + 补 8 枚状态图标</div>
+      <div class="du">0.5 天</div>
+      <div class="pr">PR ③</div>
+
+      <div class="st">阶段 4 · 0.5 天</div>
+      <div>真机回归：4 页 × 2 主题截图对比 + 对比度 / 触控尺寸审计</div>
+      <div class="du">0.5 天</div>
+      <div class="pr">PR ③</div>
+    </div>
+
+    <h3 style="margin:36px 0 12px;font-size:14px;letter-spacing:.16em;color:var(--gold-dark, #8A6A1F)">三个已知风险，都有解法</h3>
+    <div class="grid g3">
+      <div class="card" style="background:#FBF7EB;border-color:rgba(138,106,31,.22)">
+        <h3 style="color:#2C2820">折叠头与 ViewPager2 打架</h3>
+        <p style="color:#4B4438">项目用 ViewPager2 装三页，折叠头必须放在每个页面内部，或用 AppBarLayout + CoordinatorLayout 统一托管。推荐后者，避免三份滚动状态不同步。</p>
+      </div>
+      <div class="card" style="background:#FBF7EB;border-color:rgba(138,106,31,.22)">
+        <h3 style="color:#2C2820">材质靠位图会撑爆包体</h3>
+        <p style="color:#4B4438">金箔、纸纹全部用矢量渐变 + 1px 噪点 drawable 实现，不引入纹理 PNG。当前整包 5 MB，2.0 目标不超过 5.4 MB。</p>
+      </div>
+      <div class="card" style="background:#FBF7EB;border-color:rgba(138,106,31,.22)">
+        <h3 style="color:#2C2820">深色切换后图表要重绘</h3>
+        <p style="color:#4B4438">MPAndroidChart 切换主题需 setData 重绘一次，否则环图仍是旧色。封装一个 reapplyTheme() 统一处理，避免逐页漏掉。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 09 验收 ============ -->
+<section id="accept">
+  <div class="wrap">
+    <div class="kicker">09 · Acceptance</div>
+    <h2>什么叫「做完了」</h2>
+    <p class="lede">不靠感觉验收，下面每一条都能截图或量出来。</p>
+    <div class="check" style="margin-top:26px">
+      <div>首页展开态可见 ≥ 5 条完整账单，收起顶卡后 ≥ 6 条（现在 4 条）</div>
+      <div>记一笔首屏内可见「保存这一笔」，无需滚动</div>
+      <div>系统切深色后 4 个页面全部跟随，无重启、无闪白</div>
+      <div>所有文字对比度 ≥ 4.5:1，按钮触控区 ≥ 48dp</div>
+      <div>金额数字等宽，切换账目不发生横向抖动</div>
+      <div>统计页不再出现绿色语义色，八色同属金属带</div>
+      <div>空库时有插画与引导，不出现纯白页面</div>
+      <div>整包体积 ≤ 5.4 MB，冷启动不慢于 1.6</div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  金库 Vault 2.0 · UI 升级方案 · 基于 1.6 真机版（Realme RMX5062 / Android 17 / 560dpi）
+</footer>
+
+</body>
+</html>

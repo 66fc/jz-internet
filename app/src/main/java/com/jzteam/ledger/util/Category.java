@@ -34,15 +34,15 @@ public class Category {
 
     /** 支出 8 类对应的矢量图标，与 EXPENSE_NAMES 顺序一致 */
     public static final int[] EXPENSE_ICONS = {
-            R.drawable.ic_cat_food, R.drawable.ic_cat_transport, R.drawable.ic_cat_shopping,
-            R.drawable.ic_cat_study, R.drawable.ic_cat_fun, R.drawable.ic_cat_medical,
-            R.drawable.ic_cat_home, R.drawable.ic_cat_other
+            R.drawable.lux_cat_food, R.drawable.lux_cat_transport, R.drawable.lux_cat_shopping,
+            R.drawable.lux_cat_study, R.drawable.lux_cat_fun, R.drawable.lux_cat_medical,
+            R.drawable.lux_cat_home, R.drawable.lux_cat_other
     };
 
     /** 收入 5 类对应的矢量图标，与 INCOME_NAMES 顺序一致 */
     public static final int[] INCOME_ICONS = {
-            R.drawable.ic_cat_work, R.drawable.ic_cat_gift, R.drawable.ic_cat_award,
-            R.drawable.ic_cat_invest, R.drawable.ic_cat_other
+            R.drawable.lux_cat_salary, R.drawable.lux_cat_gift, R.drawable.lux_cat_award,
+            R.drawable.lux_cat_invest, R.drawable.lux_cat_other
     };
 
     /**
@@ -52,16 +52,16 @@ public class Category {
      * 分类管理页、账单列表仍走上面的矢量金线轨，两轨不会互相污染。
      */
     public static final int[] EXPENSE_3D_ICONS = {
-            R.drawable.ic_vault_cat3d_food, R.drawable.ic_vault_cat3d_transport,
-            R.drawable.ic_vault_cat3d_shopping, R.drawable.ic_vault_cat3d_study,
-            R.drawable.ic_vault_cat3d_fun, R.drawable.ic_vault_cat3d_medical,
-            R.drawable.ic_vault_cat3d_home, R.drawable.ic_vault_cat3d_other
+            R.drawable.lux_cat_food, R.drawable.lux_cat_transport,
+            R.drawable.lux_cat_shopping, R.drawable.lux_cat_study,
+            R.drawable.lux_cat_fun, R.drawable.lux_cat_medical,
+            R.drawable.lux_cat_home, R.drawable.lux_cat_other
     };
 
     public static final int[] INCOME_3D_ICONS = {
-            R.drawable.ic_vault_cat3d_work, R.drawable.ic_vault_cat3d_gift,
-            R.drawable.ic_vault_cat3d_award, R.drawable.ic_vault_cat3d_invest,
-            R.drawable.ic_vault_cat3d_other
+            R.drawable.lux_cat_salary, R.drawable.lux_cat_gift,
+            R.drawable.lux_cat_award, R.drawable.lux_cat_invest,
+            R.drawable.lux_cat_other
     };
 
     /** 「其他」展开的细分分类：名字与图标一一对应，顺序不能乱 */
@@ -185,7 +185,7 @@ public class Category {
                 return MORE_ICONS[i];
             }
         }
-        return R.drawable.ic_cat_other;
+        return R.drawable.lux_cat_other;
     }
 
     /** 手办图标；自定义分类没有手办，返回 0 表示回落矢量图标 */

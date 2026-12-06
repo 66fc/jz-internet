@@ -49,7 +49,7 @@
             android:layout_width="20dp"
             android:layout_height="20dp"
             android:contentDescription="@null"
-            android:src="@drawable/ic_check"
+            android:src="@drawable/lux_util_check"
             app:tint="@color/brand_primary" />
     </LinearLayout>
 
@@ -75,7 +75,7 @@
             android:layout_width="20dp"
             android:layout_height="20dp"
             android:contentDescription="@null"
-            android:src="@drawable/ic_check"
+            android:src="@drawable/lux_util_check"
             app:tint="@color/brand_primary" />
     </LinearLayout>
 
@@ -101,7 +101,7 @@
             android:layout_width="20dp"
             android:layout_height="20dp"
             android:contentDescription="@null"
-            android:src="@drawable/ic_check"
+            android:src="@drawable/lux_util_check"
             app:tint="@color/brand_primary" />
     </LinearLayout>
 
@@ -127,7 +127,7 @@
             android:layout_width="20dp"
             android:layout_height="20dp"
             android:contentDescription="@null"
-            android:src="@drawable/ic_check"
+            android:src="@drawable/lux_util_check"
             app:tint="@color/brand_primary" />
     </LinearLayout>
 </LinearLayout>

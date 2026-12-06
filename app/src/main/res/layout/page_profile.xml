@@ -15,7 +15,8 @@
         android:paddingStart="@dimen/page_gutter"
         android:paddingTop="@dimen/space_4"
         android:paddingEnd="@dimen/page_gutter"
-        android:paddingBottom="@dimen/space_6">
+        android:clipToPadding="false"
+    android:paddingBottom="24dp">
 
         <!-- 页头：PRIVATE VAULT + 衬线大标题 -->
         <LinearLayout
@@ -244,7 +245,7 @@
             android:background="@drawable/bg_card_outline"
             android:orientation="vertical"
             android:paddingTop="4dp"
-            android:paddingBottom="4dp">
+            android:paddingBottom="24dp">
 
             <LinearLayout
                 android:id="@+id/row_profile_budget"
@@ -257,17 +258,15 @@
                 android:paddingEnd="14dp">
 
                 <FrameLayout
-                    android:layout_width="32dp"
-                    android:layout_height="32dp"
-                    android:background="@drawable/bg_plate_gold">
+                    android:layout_width="30dp"
+                    android:layout_height="30dp">
 
                     <ImageView
-                        android:layout_width="16dp"
-                        android:layout_height="16dp"
+                        android:layout_width="26dp"
+                        android:layout_height="26dp"
                         android:layout_gravity="center"
                         android:contentDescription="@null"
-                        android:src="@drawable/ic_row_budget"
-                        app:tint="@color/gold_hi" />
+                        android:src="@drawable/lux_line_budget" />
                 </FrameLayout>
 
                 <TextView
@@ -314,17 +313,15 @@
                 android:paddingEnd="14dp">
 
                 <FrameLayout
-                    android:layout_width="32dp"
-                    android:layout_height="32dp"
-                    android:background="@drawable/bg_plate_gold">
+                    android:layout_width="30dp"
+                    android:layout_height="30dp">
 
                     <ImageView
-                        android:layout_width="16dp"
-                        android:layout_height="16dp"
+                        android:layout_width="26dp"
+                        android:layout_height="26dp"
                         android:layout_gravity="center"
                         android:contentDescription="@null"
-                        android:src="@drawable/ic_row_category"
-                        app:tint="@color/gold_hi" />
+                        android:src="@drawable/lux_line_tag" />
                 </FrameLayout>
 
                 <TextView
@@ -371,17 +368,15 @@
                 android:paddingEnd="14dp">
 
                 <FrameLayout
-                    android:layout_width="32dp"
-                    android:layout_height="32dp"
-                    android:background="@drawable/bg_plate_gold">
+                    android:layout_width="30dp"
+                    android:layout_height="30dp">
 
                     <ImageView
-                        android:layout_width="16dp"
-                        android:layout_height="16dp"
+                        android:layout_width="26dp"
+                        android:layout_height="26dp"
                         android:layout_gravity="center"
                         android:contentDescription="@null"
-                        android:src="@drawable/ic_row_cloud"
-                        app:tint="@color/gold_hi" />
+                        android:src="@drawable/lux_line_sync" />
                 </FrameLayout>
 
                 <TextView
@@ -428,17 +423,15 @@
                 android:paddingEnd="14dp">
 
                 <FrameLayout
-                    android:layout_width="32dp"
-                    android:layout_height="32dp"
-                    android:background="@drawable/bg_plate_gold">
+                    android:layout_width="30dp"
+                    android:layout_height="30dp">
 
                     <ImageView
-                        android:layout_width="16dp"
-                        android:layout_height="16dp"
+                        android:layout_width="26dp"
+                        android:layout_height="26dp"
                         android:layout_gravity="center"
                         android:contentDescription="@null"
-                        android:src="@drawable/ic_row_phone"
-                        app:tint="@color/gold_hi" />
+                        android:src="@drawable/lux_line_settings" />
                 </FrameLayout>
 
                 <TextView
@@ -476,17 +469,15 @@
                 android:paddingEnd="14dp">
 
                 <FrameLayout
-                    android:layout_width="32dp"
-                    android:layout_height="32dp"
-                    android:background="@drawable/bg_plate_gold">
+                    android:layout_width="30dp"
+                    android:layout_height="30dp">
 
                     <ImageView
-                        android:layout_width="16dp"
-                        android:layout_height="16dp"
+                        android:layout_width="26dp"
+                        android:layout_height="26dp"
                         android:layout_gravity="center"
                         android:contentDescription="@null"
-                        android:src="@drawable/ic_row_lock"
-                        app:tint="@color/gold_hi" />
+                        android:src="@drawable/lux_line_lock" />
                 </FrameLayout>
 
                 <TextView
@@ -524,17 +515,15 @@
                 android:paddingEnd="14dp">
 
                 <FrameLayout
-                    android:layout_width="32dp"
-                    android:layout_height="32dp"
-                    android:background="@drawable/bg_plate_gold">
+                    android:layout_width="30dp"
+                    android:layout_height="30dp">
 
                     <ImageView
-                        android:layout_width="16dp"
-                        android:layout_height="16dp"
+                        android:layout_width="26dp"
+                        android:layout_height="26dp"
                         android:layout_gravity="center"
                         android:contentDescription="@null"
-                        android:src="@drawable/ic_row_import"
-                        app:tint="@color/gold_hi" />
+                        android:src="@drawable/lux_line_transfer" />
                 </FrameLayout>
 
                 <TextView
@@ -572,17 +561,15 @@
                 android:paddingEnd="14dp">
 
                 <FrameLayout
-                    android:layout_width="32dp"
-                    android:layout_height="32dp"
-                    android:background="@drawable/bg_plate_gold">
+                    android:layout_width="30dp"
+                    android:layout_height="30dp">
 
                     <ImageView
-                        android:layout_width="16dp"
-                        android:layout_height="16dp"
+                        android:layout_width="26dp"
+                        android:layout_height="26dp"
                         android:layout_gravity="center"
                         android:contentDescription="@null"
-                        android:src="@drawable/ic_row_export"
-                        app:tint="@color/gold_hi" />
+                        android:src="@drawable/lux_line_transfer" />
                 </FrameLayout>
 
                 <TextView
@@ -620,17 +607,15 @@
                 android:paddingEnd="14dp">
 
                 <FrameLayout
-                    android:layout_width="32dp"
-                    android:layout_height="32dp"
-                    android:background="@drawable/bg_plate_gold">
+                    android:layout_width="30dp"
+                    android:layout_height="30dp">
 
                     <ImageView
-                        android:layout_width="16dp"
-                        android:layout_height="16dp"
+                        android:layout_width="26dp"
+                        android:layout_height="26dp"
                         android:layout_gravity="center"
                         android:contentDescription="@null"
-                        android:src="@drawable/ic_row_theme"
-                        app:tint="@color/gold_hi" />
+                        android:src="@drawable/lux_line_settings" />
                 </FrameLayout>
 
                 <TextView
@@ -669,17 +654,15 @@
                 android:paddingEnd="14dp">
 
                 <FrameLayout
-                    android:layout_width="32dp"
-                    android:layout_height="32dp"
-                    android:background="@drawable/bg_plate_gold">
+                    android:layout_width="30dp"
+                    android:layout_height="30dp">
 
                     <ImageView
-                        android:layout_width="16dp"
-                        android:layout_height="16dp"
+                        android:layout_width="26dp"
+                        android:layout_height="26dp"
                         android:layout_gravity="center"
                         android:contentDescription="@null"
-                        android:src="@drawable/ic_row_notify"
-                        app:tint="@color/gold_hi" />
+                        android:src="@drawable/lux_line_remind" />
                 </FrameLayout>
 
                 <TextView
@@ -726,17 +709,15 @@
                 android:paddingEnd="14dp">
 
                 <FrameLayout
-                    android:layout_width="32dp"
-                    android:layout_height="32dp"
-                    android:background="@drawable/bg_plate_gold">
+                    android:layout_width="30dp"
+                    android:layout_height="30dp">
 
                     <ImageView
-                        android:layout_width="16dp"
-                        android:layout_height="16dp"
+                        android:layout_width="26dp"
+                        android:layout_height="26dp"
                         android:layout_gravity="center"
                         android:contentDescription="@null"
-                        android:src="@drawable/ic_row_notify"
-                        app:tint="@color/gold_hi" />
+                        android:src="@drawable/lux_line_remind" />
                 </FrameLayout>
 
                 <TextView
@@ -783,17 +764,15 @@
                 android:paddingEnd="14dp">
 
                 <FrameLayout
-                    android:layout_width="32dp"
-                    android:layout_height="32dp"
-                    android:background="@drawable/bg_plate_gold">
+                    android:layout_width="30dp"
+                    android:layout_height="30dp">
 
                     <ImageView
-                        android:layout_width="16dp"
-                        android:layout_height="16dp"
+                        android:layout_width="26dp"
+                        android:layout_height="26dp"
                         android:layout_gravity="center"
                         android:contentDescription="@null"
-                        android:src="@drawable/ic_row_notify"
-                        app:tint="@color/gold_hi" />
+                        android:src="@drawable/lux_line_remind" />
                 </FrameLayout>
 
                 <TextView
@@ -840,9 +819,8 @@
                 android:paddingEnd="14dp">
 
                 <FrameLayout
-                    android:layout_width="32dp"
-                    android:layout_height="32dp"
-                    android:background="@drawable/bg_plate_gold">
+                    android:layout_width="30dp"
+                    android:layout_height="30dp">
 
                     <ImageView
                         android:layout_width="16dp"
@@ -904,7 +882,7 @@
             android:background="@drawable/bg_card_outline"
             android:orientation="vertical"
             android:paddingTop="4dp"
-            android:paddingBottom="4dp">
+            android:paddingBottom="24dp">
 
             <LinearLayout
                 android:id="@+id/row_profile_about"
@@ -917,17 +895,15 @@
                 android:paddingEnd="14dp">
 
                 <FrameLayout
-                    android:layout_width="32dp"
-                    android:layout_height="32dp"
-                    android:background="@drawable/bg_plate_gold">
+                    android:layout_width="30dp"
+                    android:layout_height="30dp">
 
                     <ImageView
-                        android:layout_width="16dp"
-                        android:layout_height="16dp"
+                        android:layout_width="26dp"
+                        android:layout_height="26dp"
                         android:layout_gravity="center"
                         android:contentDescription="@null"
-                        android:src="@drawable/ic_row_info"
-                        app:tint="@color/gold_hi" />
+                        android:src="@drawable/lux_line_bill" />
                 </FrameLayout>
 
                 <TextView
@@ -974,17 +950,15 @@
                 android:paddingEnd="14dp">
 
                 <FrameLayout
-                    android:layout_width="32dp"
-                    android:layout_height="32dp"
-                    android:background="@drawable/bg_plate_gold">
+                    android:layout_width="30dp"
+                    android:layout_height="30dp">
 
                     <ImageView
-                        android:layout_width="16dp"
-                        android:layout_height="16dp"
+                        android:layout_width="26dp"
+                        android:layout_height="26dp"
                         android:layout_gravity="center"
                         android:contentDescription="@null"
-                        android:src="@drawable/ic_row_privacy"
-                        app:tint="@color/gold_hi" />
+                        android:src="@drawable/lux_line_lock" />
                 </FrameLayout>
 
                 <TextView
@@ -1022,17 +996,15 @@
                 android:paddingEnd="14dp">
 
                 <FrameLayout
-                    android:layout_width="32dp"
-                    android:layout_height="32dp"
-                    android:background="@drawable/bg_plate_gold">
+                    android:layout_width="30dp"
+                    android:layout_height="30dp">
 
                     <ImageView
-                        android:layout_width="16dp"
-                        android:layout_height="16dp"
+                        android:layout_width="26dp"
+                        android:layout_height="26dp"
                         android:layout_gravity="center"
                         android:contentDescription="@null"
-                        android:src="@drawable/ic_row_trash"
-                        app:tint="@color/ruby" />
+                        android:src="@drawable/lux_util_delete" />
                 </FrameLayout>
 
                 <TextView
@@ -1070,17 +1042,15 @@
                 android:paddingEnd="14dp">
 
                 <FrameLayout
-                    android:layout_width="32dp"
-                    android:layout_height="32dp"
-                    android:background="@drawable/bg_plate_gold">
+                    android:layout_width="30dp"
+                    android:layout_height="30dp">
 
                     <ImageView
-                        android:layout_width="16dp"
-                        android:layout_height="16dp"
+                        android:layout_width="26dp"
+                        android:layout_height="26dp"
                         android:layout_gravity="center"
                         android:contentDescription="@null"
-                        android:src="@drawable/ic_row_logout"
-                        app:tint="@color/ruby" />
+                        android:src="@drawable/lux_util_arrow" />
                 </FrameLayout>
 
                 <TextView

@@ -1,11 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/bg_page"
-    android:orientation="vertical">
+    android:background="@color/bg_page">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@color/bg_page"
+        android:orientation="vertical">
 
     <!-- 顶部汇总区：墨绿主卡（问候 + 月份快切 + 本月支出）+ 预算微卡 -->
     <LinearLayout
@@ -15,9 +20,9 @@
         android:background="@color/bg_page"
         android:orientation="vertical"
         android:paddingStart="@dimen/page_gutter"
-        android:paddingTop="12dp"
+        android:paddingTop="8dp"
         android:paddingEnd="@dimen/page_gutter"
-        android:paddingBottom="@dimen/space_3">
+        android:paddingBottom="8dp">
 
         <!-- 主卡：整页唯一的视觉重心 -->
         <LinearLayout
@@ -25,10 +30,10 @@
             android:layout_height="wrap_content"
             android:background="@drawable/bg_hero_card"
             android:orientation="vertical"
-            android:paddingStart="18dp"
-            android:paddingTop="14dp"
-            android:paddingEnd="14dp"
-            android:paddingBottom="18dp">
+            android:paddingStart="16dp"
+            android:paddingTop="8dp"
+            android:paddingEnd="12dp"
+            android:paddingBottom="10dp">
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -77,6 +82,11 @@
                 <!-- 月份快切胶囊：‹ 2026年12月 › -->
                 <LinearLayout
                     android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:gravity="end"
+                    android:orientation="vertical">
+                <LinearLayout
+                    android:layout_width="wrap_content"
                     android:layout_height="36dp"
                     android:background="@drawable/bg_hero_pill"
                     android:gravity="center_vertical"
@@ -88,7 +98,7 @@
                         android:id="@+id/btn_prev_month"
                         android:layout_width="32dp"
                         android:layout_height="32dp"
-                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:background="@drawable/bg_coin_ripple"
                         android:contentDescription="@string/label_expense_month"
                         android:src="@drawable/ic_chevron_left"
                         app:tint="@color/hero_on" />
@@ -117,17 +127,61 @@
                         android:id="@+id/btn_next_month"
                         android:layout_width="32dp"
                         android:layout_height="32dp"
-                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:background="@drawable/bg_coin_ripple"
                         android:contentDescription="@string/label_expense_month"
                         android:src="@drawable/ic_chevron_right"
                         app:tint="@color/hero_on" />
+                </LinearLayout>
+        <!--
+          支出 / 收入 是「列表看哪一侧」的筛选，不是页面导航。
+          原来这里是 TabLayout（带下划线指示器 + 可以左右滑），和底部导航抢同一层语义：
+          用户在同一个首页要学会两套「切换」。改成胶囊分段，与统计页的支出/收入开关同一套样式，
+          整个应用只剩一层导航（底部三项）+ 一种分段（胶囊）。
+        -->
+        <LinearLayout
+            android:id="@+id/home_segment"
+            android:layout_width="wrap_content"
+            android:layout_height="28dp"
+            android:layout_marginTop="5dp"
+            android:gravity="center"
+            android:background="@drawable/bg_pill_soft"
+            android:orientation="horizontal"
+            android:padding="2dp">
+    
+            <TextView
+                android:id="@+id/btn_feed_expense"
+                android:layout_width="wrap_content"
+                android:layout_height="match_parent"
+                android:background="@drawable/bg_pill_selected"
+                android:fontFamily="sans-serif-medium"
+                android:gravity="center"
+                android:minWidth="62dp"
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp"
+                android:text="@string/tab_expense"
+                android:textColor="@color/brand_primary"
+                android:textSize="11.5sp" />
+    
+            <TextView
+                android:id="@+id/btn_feed_income"
+                android:layout_width="wrap_content"
+                android:layout_height="match_parent"
+                android:fontFamily="sans-serif-medium"
+                android:gravity="center"
+                android:minWidth="62dp"
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp"
+                android:text="@string/tab_income"
+                android:textColor="@color/text_sub"
+                android:textSize="11.5sp" />
+        </LinearLayout>
                 </LinearLayout>
             </LinearLayout>
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="18dp"
+                android:layout_marginTop="7dp"
                 android:text="@string/label_expense_month"
                 android:letterSpacing="0.24"
                 android:textColor="@color/hero_on_sub"
@@ -149,13 +203,13 @@
             <View
                 android:layout_width="match_parent"
                 android:layout_height="1dp"
-                android:layout_marginTop="14dp"
+                android:layout_marginTop="8dp"
                 android:background="@drawable/bg_gold_line" />
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
+                android:layout_marginTop="8dp"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
@@ -223,13 +277,13 @@
             android:id="@+id/budget_block"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/space_3"
+            android:layout_marginTop="8dp"
             android:background="@drawable/bg_card_outline"
             android:orientation="vertical"
-            android:paddingStart="14dp"
-            android:paddingTop="11dp"
-            android:paddingEnd="14dp"
-            android:paddingBottom="11dp">
+            android:paddingStart="12dp"
+            android:paddingTop="8dp"
+            android:paddingEnd="12dp"
+            android:paddingBottom="8dp">
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -262,8 +316,8 @@
                 android:id="@+id/pb_budget"
                 style="@android:style/Widget.Material.ProgressBar.Horizontal"
                 android:layout_width="match_parent"
-                android:layout_height="5dp"
-                android:layout_marginTop="9dp"
+                android:layout_height="4dp"
+                android:layout_marginTop="7dp"
                 android:max="1000"
                 android:progress="0"
                 android:progressBackgroundTint="@color/track"
@@ -277,53 +331,9 @@
         android:layout_height="1dp"
         android:background="@color/divider" />
 
-    <!--
-      支出 / 收入 是「列表看哪一侧」的筛选，不是页面导航。
-      原来这里是 TabLayout（带下划线指示器 + 可以左右滑），和底部导航抢同一层语义：
-      用户在同一个首页要学会两套「切换」。改成胶囊分段，与统计页的支出/收入开关同一套样式，
-      整个应用只剩一层导航（底部三项）+ 一种分段（胶囊）。
-    -->
-    <LinearLayout
-        android:id="@+id/home_segment"
-        android:layout_width="wrap_content"
-        android:layout_height="32dp"
-        android:layout_gravity="center_horizontal"
-        android:layout_marginTop="7dp"
-        android:layout_marginBottom="7dp"
-        android:background="@drawable/bg_pill_soft"
-        android:orientation="horizontal"
-        android:padding="2dp">
-
-        <TextView
-            android:id="@+id/btn_feed_expense"
-            android:layout_width="wrap_content"
-            android:layout_height="match_parent"
-            android:background="@drawable/bg_pill_selected"
-            android:fontFamily="sans-serif-medium"
-            android:gravity="center"
-            android:minWidth="72dp"
-            android:paddingStart="14dp"
-            android:paddingEnd="14dp"
-            android:text="@string/tab_expense"
-            android:textColor="@color/brand_primary"
-            android:textSize="12.5sp" />
-
-        <TextView
-            android:id="@+id/btn_feed_income"
-            android:layout_width="wrap_content"
-            android:layout_height="match_parent"
-            android:fontFamily="sans-serif-medium"
-            android:gravity="center"
-            android:minWidth="72dp"
-            android:paddingStart="14dp"
-            android:paddingEnd="14dp"
-            android:text="@string/tab_income"
-            android:textColor="@color/text_sub"
-            android:textSize="12.5sp" />
-    </LinearLayout>
-
     <FrameLayout
         android:id="@+id/page_container"
+        android:layout_marginBottom="82dp"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1">
@@ -349,46 +359,7 @@
 
     </FrameLayout>
 
-    <!-- 记一笔：从底栏摘出，独立成条停在底栏上方 -->
-    <FrameLayout
-        android:id="@+id/fab_dock"
-        android:layout_width="match_parent"
-        android:layout_height="64dp"
-        android:background="@android:color/transparent"
-        android:paddingStart="14dp"
-        android:paddingTop="8dp"
-        android:paddingEnd="14dp"
-        android:paddingBottom="8dp">
-
-        <LinearLayout
-            android:id="@+id/fab_add"
-            android:layout_width="match_parent"
-            android:layout_height="48dp"
-            android:background="@drawable/bg_btn_imperial"
-            android:clickable="true"
-            android:contentDescription="@string/fab_add"
-            android:focusable="true"
-            android:gravity="center"
-            android:orientation="horizontal">
-
-            <ImageView
-                android:layout_width="17dp"
-                android:layout_height="17dp"
-                android:contentDescription="@null"
-                android:src="@android:drawable/ic_input_add"
-                app:tint="@color/gold_ink" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
-                android:fontFamily="sans-serif-medium"
-                android:letterSpacing="0.34"
-                android:text="记 一 笔"
-                android:textColor="@color/gold_ink"
-                android:textSize="14sp" />
-        </LinearLayout>
-    </FrameLayout>\n\n    <View
+    <View
         android:layout_width="match_parent"
         android:layout_height="1dp"
         android:background="@color/divider" />
@@ -399,9 +370,9 @@
         android:layout_height="wrap_content"
         android:background="@color/bg_page"
         android:orientation="vertical"
-        android:paddingStart="14dp"
+        android:paddingStart="12dp"
         android:paddingTop="8dp"
-        android:paddingEnd="14dp"
+        android:paddingEnd="12dp"
         android:paddingBottom="10dp">
 
         <LinearLayout
@@ -411,11 +382,13 @@
             android:orientation="horizontal">
 
             <LinearLayout
-                android:layout_width="match_parent"
+                android:layout_width="0dp"
                 android:layout_height="72dp"
+                android:layout_weight="1"
                 android:background="@drawable/bg_nav_shell"
                 android:orientation="horizontal"
-                android:padding="6dp">
+                android:padding="6dp"
+                android:paddingEnd="62dp">
 
             <FrameLayout
                 android:layout_width="0dp"
@@ -431,33 +404,46 @@
                     android:background="@android:color/transparent"
                     android:clickable="true"
                     android:focusable="true"
+                    android:clipChildren="false"
                     android:gravity="center"
                     android:orientation="vertical"
                     android:paddingStart="12dp"
                     android:paddingEnd="12dp">
 
                     <FrameLayout
-                        android:layout_width="36dp"
-                        android:layout_height="36dp"
-                        android:background="@drawable/bg_nav_medal"
-                        android:duplicateParentState="true">
+                        android:layout_width="42dp"
+                        android:layout_height="42dp"
+                        android:clipChildren="false"
+                        android:clipToPadding="false">
+
+                        <View
+                            android:id="@+id/nav_home_halo"
+                            android:layout_width="42dp"
+                            android:layout_height="42dp"
+                            android:background="@drawable/bg_piggy_halo" />
 
                         <ImageView
                             android:id="@+id/nav_home_icon"
-                            android:layout_width="18dp"
-                            android:layout_height="18dp"
+                            android:layout_width="40dp"
+                            android:layout_height="40dp"
                             android:layout_gravity="center"
                             android:contentDescription="@string/nav_home"
-                            android:duplicateParentState="true"
-                            android:src="@drawable/ic_nav_home"
-                            app:tint="@color/gold" />
+                            android:scaleType="fitCenter"
+                            android:src="@drawable/ic_piggy_bank" />
+
+                        <FrameLayout
+                            android:id="@+id/nav_home_coin_layer"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:clipChildren="false"
+                            android:clipToPadding="false" />
                     </FrameLayout>
 
                     <TextView
                         android:id="@+id/nav_home_label"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
+                        android:layout_marginTop="2dp"
                         android:fontFamily="sans-serif-medium"
                         android:letterSpacing="0.18"
                         android:text="@string/nav_home"
@@ -486,27 +472,32 @@
                     android:paddingEnd="12dp">
 
                     <FrameLayout
-                        android:layout_width="36dp"
-                        android:layout_height="36dp"
-                        android:background="@drawable/bg_nav_medal"
-                        android:duplicateParentState="true">
+                        android:layout_width="42dp"
+                        android:layout_height="42dp"
+                        android:clipChildren="false"
+                        android:clipToPadding="false">
+
+                        <View
+                            android:id="@+id/nav_stats_halo"
+                            android:layout_width="42dp"
+                            android:layout_height="42dp"
+                            android:background="@drawable/bg_piggy_halo" />
 
                         <ImageView
                             android:id="@+id/nav_stats_icon"
-                            android:layout_width="18dp"
-                            android:layout_height="18dp"
+                            android:layout_width="40dp"
+                            android:layout_height="40dp"
                             android:layout_gravity="center"
                             android:contentDescription="@string/nav_stats"
-                            android:duplicateParentState="true"
-                            android:src="@drawable/ic_nav_stats"
-                            app:tint="@color/gold" />
+                            android:scaleType="fitCenter"
+                            android:src="@drawable/ic_nav_stats_medal" />
                     </FrameLayout>
 
                     <TextView
                         android:id="@+id/nav_stats_label"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
+                        android:layout_marginTop="2dp"
                         android:fontFamily="sans-serif-medium"
                         android:letterSpacing="0.18"
                         android:text="@string/nav_stats"
@@ -535,27 +526,32 @@
                     android:paddingEnd="12dp">
 
                     <FrameLayout
-                        android:layout_width="36dp"
-                        android:layout_height="36dp"
-                        android:background="@drawable/bg_nav_medal"
-                        android:duplicateParentState="true">
+                        android:layout_width="42dp"
+                        android:layout_height="42dp"
+                        android:clipChildren="false"
+                        android:clipToPadding="false">
+
+                        <View
+                            android:id="@+id/nav_profile_halo"
+                            android:layout_width="42dp"
+                            android:layout_height="42dp"
+                            android:background="@drawable/bg_piggy_halo" />
 
                         <ImageView
                             android:id="@+id/nav_profile_icon"
-                            android:layout_width="18dp"
-                            android:layout_height="18dp"
+                            android:layout_width="40dp"
+                            android:layout_height="40dp"
                             android:layout_gravity="center"
                             android:contentDescription="@string/nav_profile"
-                            android:duplicateParentState="true"
-                            android:src="@drawable/ic_nav_profile"
-                            app:tint="@color/gold" />
+                            android:scaleType="fitCenter"
+                            android:src="@drawable/ic_nav_profile_medal" />
                     </FrameLayout>
 
                     <TextView
                         android:id="@+id/nav_profile_label"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
+                        android:layout_marginTop="2dp"
                         android:fontFamily="sans-serif-medium"
                         android:letterSpacing="0.18"
                         android:text="@string/nav_profile"
@@ -567,4 +563,48 @@
             </LinearLayout>
         </LinearLayout>
     </LinearLayout>
-</LinearLayout>
+    </LinearLayout>
+
+    <!-- 悬浮币下方的渐隐，柔化内容底边 -->
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="112dp"
+        android:layout_gravity="bottom"
+        android:layout_marginBottom="84dp"
+        android:background="@drawable/bg_fade_bottom"
+        android:clickable="false"
+        android:focusable="false" />
+
+    <!-- 记一笔：铜币镶钻，悬浮在底栏正上方，不与导航栏重叠 -->
+    <FrameLayout
+        android:layout_width="62dp"
+        android:layout_height="62dp"
+        android:layout_gravity="bottom|end"
+        android:layout_marginEnd="16dp"
+        android:layout_marginBottom="94dp"
+        android:clipChildren="false"
+        android:clipToPadding="false">
+
+        <View
+            android:layout_width="58dp"
+            android:layout_height="58dp"
+            android:layout_gravity="center"
+            android:background="@drawable/bg_coin_glow" />
+
+        <View
+            android:layout_width="84dp"
+            android:layout_height="84dp"
+            android:layout_gravity="center"
+            android:background="@drawable/bg_coin_halo" />
+
+        <ImageButton
+            android:id="@+id/fab_add"
+            android:layout_width="58dp"
+            android:layout_height="58dp"
+            android:layout_gravity="center"
+            android:background="@drawable/bg_coin_ripple"
+            android:contentDescription="@string/fab_add"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_coin_add" />
+    </FrameLayout>
+</FrameLayout>

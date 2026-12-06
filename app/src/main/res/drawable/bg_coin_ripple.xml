@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 金币按压：圆形涟漪，避免方形底衬在深色底上留下一个黑方块 -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="#33F6E7B0">
+    <item>
+        <shape android:shape="oval">
+            <solid android:color="@android:color/transparent" />
+        </shape>
+    </item>
+</ripple>

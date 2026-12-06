@@ -372,7 +372,7 @@ public class StatsFragment extends Fragment {
             int percent = total == 0 ? 0 : (int) Math.round(sum.amount * 100.0 / total);
 
             ivIcon.setImageResource(Category.iconOf(statsType, sum.category));
-            ivIcon.setColorFilter(catColor);
+            ivIcon.setColorFilter(null);
             tvName.setText(sum.category);
             tvValue.setText(getString(R.string.amount_with_percent,
                     MoneyUtil.format(sum.amount), percent));

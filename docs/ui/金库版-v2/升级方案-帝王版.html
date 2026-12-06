@@ -1,0 +1,829 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>金库 3.0 · 帝王版 · UI 史诗级升级方案</title>
+<link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Noto+Serif+SC:wght@600;900&display=swap">
+<style>
+  :root{
+    --ink:#08070６; --ink:#080706; --ink-2:#100E0B; --ink-3:#171310;
+    --gold:#C9A227; --gold-2:#E8C56A; --gold-3:#F6E7B0; --gold-4:#FFF6D8;
+    --gold-dk:#8A6A1F; --copper:#B87333;
+    --paper:#F7F3E8;
+    --serif:"Noto Serif SC","Songti SC",Georgia,serif;
+    --sans:-apple-system,"PingFang SC","Microsoft YaHei",'Segoe UI',sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{background:#080706;color:#E9E0CC;font-family:var(--sans);line-height:1.8;overflow-x:hidden;-webkit-font-smoothing:antialiased}
+
+  /* 背景光 + 噪点 + 暗角 */
+  .bg{position:fixed;inset:0;z-index:0;pointer-events:none;
+    background:
+      radial-gradient(1100px 620px at 82% -8%, rgba(201,162,39,.20), transparent 62%),
+      radial-gradient(900px 520px at 10% 18%, rgba(184,115,51,.10), transparent 60%),
+      radial-gradient(1200px 800px at 50% 110%, rgba(138,106,31,.12), transparent 65%),
+      #080706}
+  .bg::after{content:"";position:absolute;inset:0;background:radial-gradient(120% 90% at 50% 40%, transparent 55%, rgba(0,0,0,.72) 100%)}
+  .noise{position:fixed;inset:0;z-index:1;pointer-events:none;opacity:.055;mix-blend-mode:overlay;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E")}
+  canvas#dust{position:fixed;inset:0;z-index:1;pointer-events:none;opacity:.55}
+
+  .page{position:relative;z-index:2}
+
+  /* 顶部导航 */
+  nav{position:sticky;top:0;z-index:60;background:rgba(8,7,6,.86);backdrop-filter:blur(16px);border-bottom:1px solid rgba(201,162,39,.16)}
+  nav .in{max-width:1240px;margin:0 auto;padding:13px 32px;display:flex;align-items:center;gap:24px;flex-wrap:wrap}
+  .brand{font-family:var(--serif);font-weight:900;letter-spacing:.22em;font-size:13px;
+    background:linear-gradient(100deg,#8A6A1F,#F6E7B0 40%,#FFF6D8 55%,#C9A227 80%);
+    -webkit-background-clip:text;background-clip:text;color:transparent}
+  nav a{color:#9C927E;text-decoration:none;font-size:12.5px;letter-spacing:.06em}
+  nav a:hover{color:var(--gold-3)}
+  nav .cta{margin-left:auto;font-size:12px;color:#1A160C;background:linear-gradient(180deg,#F6E7B0,#C9A227);padding:6px 14px;border-radius:999px;font-weight:700;text-decoration:none}
+
+  .wrap{max-width:1240px;margin:0 auto;padding:0 32px}
+
+  /* HERO */
+  .hero{min-height:min(88vh,820px);display:flex;flex-direction:column;justify-content:center;padding:80px 0 60px;position:relative}
+  .hero .eyebrow{font-size:11.5px;letter-spacing:.42em;color:var(--gold-2);margin-bottom:26px}
+  .hero h1{font-family:var(--serif);font-weight:900;font-size:78px;line-height:1.14;letter-spacing:.01em;
+    background:linear-gradient(96deg,#8A6A1F 0%,#E8C56A 28%,#FFF6D8 48%,#F6E7B0 62%,#B8863B 100%);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+    filter:drop-shadow(0 10px 40px rgba(201,162,39,.18))}
+  .hero h1 span{display:block}
+  .hero .sub{margin-top:28px;font-size:16px;color:#A99E88;max-width:640px}
+  .hero .sub b{color:var(--gold-3);font-weight:600}
+  .hero .metrics{display:flex;gap:34px;margin-top:48px;flex-wrap:wrap}
+  .metric{border-left:1px solid rgba(201,162,39,.4);padding-left:16px}
+  .metric b{display:block;font-family:var(--serif);font-size:26px;color:var(--gold-3);line-height:1.2}
+  .metric span{font-size:12px;color:#8B8171;letter-spacing:.1em}
+  .scroll-hint{position:absolute;bottom:26px;left:50%;transform:translateX(-50%);font-size:11px;letter-spacing:.3em;color:#7C7364;animation:bob 2.4s ease-in-out infinite}
+  @keyframes bob{0%,100%{opacity:.4;transform:translate(-50%,0)}50%{opacity:1;transform:translate(-50%,6px)}}
+
+  section{padding:74px 0;position:relative}
+  .sec-head{margin-bottom:44px}
+  .idx{font-family:var(--serif);font-size:13px;color:var(--gold-2);letter-spacing:.3em}
+  h2{font-family:var(--serif);font-size:46px;font-weight:900;line-height:1.28;margin-top:14px;color:#FBF3DC}
+  h2 em{font-style:normal;background:linear-gradient(100deg,#E8C56A,#FFF6D8 50%,#C9A227);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .lede{color:#A29884;font-size:15px;max-width:780px;margin-top:16px}
+
+  .hair{height:1px;background:linear-gradient(90deg,rgba(201,162,39,.55),rgba(201,162,39,.06));margin:26px 0 0}
+
+  /* 对比条 */
+  .versus{display:grid;grid-template-columns:1fr 1fr;gap:22px;margin-top:44px}
+  .vs{border:1px solid rgba(201,162,39,.16);border-radius:20px;padding:28px;background:rgba(20,17,13,.6)}
+  .vs.now{opacity:.72}
+  .vs .t{font-size:12px;letter-spacing:.24em;color:#8A8070;margin-bottom:16px}
+  .vs h3{font-family:var(--serif);font-size:24px;color:#E8DFC8;margin-bottom:10px}
+  .vs p{font-size:13.5px;color:#948A78}
+  .vs.epic{border-color:rgba(232,197,106,.42);background:linear-gradient(160deg,rgba(201,162,39,.14),rgba(16,14,11,.8));box-shadow:0 0 60px rgba(201,162,39,.1) inset}
+  .vs.epic h3{color:var(--gold-3)}
+
+  /* 五感关键词 */
+  .keys{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;margin-top:44px}
+  .key{border:1px solid rgba(201,162,39,.18);border-radius:16px;padding:22px 18px;background:rgba(18,15,12,.7);position:relative;overflow:hidden}
+  .key::before{content:"";position:absolute;inset:0;background:linear-gradient(140deg,rgba(246,231,176,.10),transparent 55%);opacity:0;transition:.4s}
+  .key:hover::before{opacity:1}
+  .key .g{font-family:var(--serif);font-size:34px;color:var(--gold-3);line-height:1}
+  .key h4{font-size:14px;color:#EADFC6;margin:14px 0 6px;letter-spacing:.06em}
+  .key p{font-size:12.5px;color:#8F8574;line-height:1.7}
+
+  /* 手机 */
+  .stage{display:flex;gap:46px;flex-wrap:wrap;align-items:flex-start;margin-top:52px}
+  .phone{width:318px;flex:none}
+  .frame{padding:10px;border-radius:42px;
+    background:linear-gradient(160deg,#3A2E14,#0E0C09 42%,#241B0C 100%);
+    box-shadow:0 34px 90px rgba(0,0,0,.72),0 0 0 1px rgba(246,231,176,.22),0 0 46px rgba(201,162,39,.16)}
+  .screen{height:700px;border-radius:33px;overflow:hidden;position:relative;background:#0B0A08;display:flex;flex-direction:column;isolation:isolate}
+  .screen::after{content:"";position:absolute;inset:0;pointer-events:none;
+    background:radial-gradient(120% 70% at 50% -20%,rgba(246,231,176,.10),transparent 55%)}
+  .cap{margin-top:16px;font-size:12px;color:#8C8272;letter-spacing:.04em}
+  .cap b{color:var(--gold-3);font-weight:600}
+
+  .sbar{height:32px;display:flex;align-items:center;justify-content:space-between;padding:0 18px;font-size:10px;color:#8E8371;flex:none}
+
+  /* ==== 3.0 首页 ==== */
+  .brandrow{display:flex;align-items:center;justify-content:space-between;padding:2px 16px 10px}
+  .brandrow .b{font-family:var(--serif);font-size:10.5px;letter-spacing:.34em;color:var(--gold-2)}
+  .brandrow .m{font-size:9.5px;color:#B39A5E;border:1px solid rgba(201,162,39,.45);border-radius:999px;padding:3px 9px}
+
+  .card3{margin:0 12px;border-radius:22px;padding:18px 18px 16px;position:relative;overflow:hidden;
+    background:
+      radial-gradient(420px 200px at 85% -30%,rgba(246,231,176,.22),transparent 62%),
+      linear-gradient(155deg,#1A150D 0%,#0A0907 46%,#141008 100%);
+    border:1px solid rgba(246,231,176,.28);
+    box-shadow:0 18px 44px rgba(0,0,0,.6),0 0 0 1px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,246,216,.16)}
+  .card3::after{content:"";position:absolute;top:0;left:-30%;width:40%;height:100%;
+    background:linear-gradient(100deg,transparent,rgba(255,246,216,.16),transparent);transform:skewX(-14deg);
+    animation:sweep 6.5s ease-in-out infinite}
+  @keyframes sweep{0%,72%{left:-40%}100%{left:120%}}
+  .card3 .lab{font-size:9px;letter-spacing:.28em;color:#96896E}
+  .card3 .big{font-family:var(--serif);font-size:46px;line-height:1.08;margin-top:6px;letter-spacing:.005em;
+    background:linear-gradient(96deg,#C9A227,#F6E7B0 36%,#FFF6D8 52%,#D8B349 100%);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+    filter:drop-shadow(0 4px 18px rgba(201,162,39,.3));font-variant-numeric:tabular-nums}
+  .card3 .big small{font-size:24px;margin-right:2px}
+  .card3 .split{display:flex;gap:22px;margin-top:12px;padding-top:11px;border-top:1px solid rgba(246,231,176,.14);font-size:9px;color:#8B8069;letter-spacing:.2em}
+  .card3 .split b{display:block;font-family:var(--serif);font-size:15px;letter-spacing:.02em;margin-top:3px;font-variant-numeric:tabular-nums}
+  .card3 .split .i b{color:#8FD3A6}
+  .card3 .split .b b{color:var(--gold-3)}
+  .crest{display:flex;align-items:center;gap:6px;margin-bottom:8px;padding-right:46px}
+  .crest span{font-size:8px;letter-spacing:.24em;color:#B9A473}
+  .crest .tag24{margin-left:auto}
+  .coin{position:absolute;right:16px;top:16px;width:44px;height:44px;border-radius:50%;
+    background:radial-gradient(circle at 34% 28%,#FFF6D8,#E8C56A 34%,#C9A227 62%,#8A6A1F 100%);
+    box-shadow:0 6px 18px rgba(201,162,39,.4),inset 0 -2px 6px rgba(90,64,10,.6),inset 0 2px 4px rgba(255,255,255,.5);
+    display:flex;align-items:center;justify-content:center;font-family:var(--serif);color:#4A3608;font-size:19px;font-weight:900}
+  .coin::after{content:"";position:absolute;inset:5px;border-radius:50%;border:1px dashed rgba(74,54,8,.35)}
+
+  .quick{display:flex;gap:8px;margin:12px 12px 0}
+  .q{flex:1;text-align:center;font-size:10px;color:var(--gold-2);border:1px solid rgba(201,162,39,.28);border-radius:12px;padding:7px 0;background:rgba(201,162,39,.06)}
+  .q.on{background:linear-gradient(180deg,rgba(246,231,176,.24),rgba(201,162,39,.10));color:var(--gold-4);border-color:rgba(246,231,176,.5)}
+
+  .dhead{display:flex;justify-content:space-between;margin:14px 18px 4px;font-size:9px;letter-spacing:.18em;color:#7E7462}
+  .list{flex:1;padding:0 8px 62px;overflow:hidden}
+  .row{display:flex;align-items:center;gap:10px;padding:7px 8px;border-radius:12px}
+  .ico{width:38px;height:38px;border-radius:12px;flex:none;display:flex;align-items:center;justify-content:center;
+    background:linear-gradient(160deg,#1C1710,#0C0A08);border:1px solid rgba(201,162,39,.3);
+    box-shadow:inset 0 0 10px rgba(201,162,39,.12)}
+  .ico img{width:34px;height:34px;object-fit:contain}
+  .row .mid{flex:1;display:flex;flex-direction:column;justify-content:center;min-width:0}
+  .row .n{font-size:11.5px;color:#EFE5CC;font-weight:600}
+  .row .s{font-size:9.5px;color:#7E7462;margin-top:1px}
+  .row .v{font-size:12px;font-variant-numeric:tabular-nums;color:#E8A593}
+  .row .v.in{color:#8FD3A6}
+
+  .navbar{position:absolute;left:14px;right:14px;bottom:14px;height:52px;border-radius:999px;
+    background:linear-gradient(180deg,rgba(24,20,14,.96),rgba(10,9,7,.98));
+    border:1px solid rgba(246,231,176,.24);
+    box-shadow:0 16px 36px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,246,216,.14);
+    display:flex;align-items:center;padding:0 6px}
+  .navbar .it{flex:1;text-align:center;font-size:9.5px;color:#8B8171}
+  .navbar .it.on{color:#1A1509;font-weight:700}
+  .navbar .it.on span{display:inline-block;background:linear-gradient(180deg,#FFF6D8,#D8B349);border-radius:999px;padding:6px 14px;box-shadow:0 4px 14px rgba(201,162,39,.4)}
+  .navbar .fab{width:40px;height:40px;border-radius:50%;margin-left:6px;flex:none;
+    background:radial-gradient(circle at 34% 26%,#FFF6D8,#E8C56A 42%,#B8863B 78%,#7A5A18 100%);
+    box-shadow:0 8px 20px rgba(201,162,39,.42),inset 0 -2px 6px rgba(80,56,8,.5);
+    display:flex;align-items:center;justify-content:center;color:#3E2C06;font-size:22px;font-weight:300}
+
+  /* ==== 3.0 记一笔 ==== */
+  .atop{display:flex;align-items:center;justify-content:space-between;padding:4px 18px 0}
+  .atop .t{font-family:var(--serif);font-size:17px;color:#F6EDD6;letter-spacing:.12em}
+  .atop .x{font-size:14px;color:#7E7462}
+  .amt3{padding:16px 20px 10px;position:relative}
+  .amt3 .lb{font-size:9px;letter-spacing:.3em;color:#8B8069}
+  .amt3 .n{font-family:var(--serif);font-size:46px;line-height:1.05;margin-top:4px;font-variant-numeric:tabular-nums;
+    background:linear-gradient(96deg,#C9A227,#F6E7B0 40%,#FFF6D8 56%,#D8B349 100%);
+    -webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 6px 22px rgba(201,162,39,.26))}
+  .amt3 .n small{font-size:23px;margin-right:3px}
+  .amt3 .rule{height:1px;margin-top:12px;background:linear-gradient(90deg,rgba(246,231,176,.5),rgba(246,231,176,.02))}
+
+  .cats3{display:grid;grid-template-columns:repeat(4,1fr);gap:8px 4px;padding:10px 12px 0}
+  .c3{display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 0 5px;border-radius:14px;border:1px solid transparent}
+  .c3 img{width:40px;height:40px;object-fit:contain;filter:drop-shadow(0 4px 8px rgba(0,0,0,.5))}
+  .c3 span{font-size:9.5px;color:#8B8171}
+  .c3.on{background:linear-gradient(180deg,rgba(246,231,176,.20),rgba(201,162,39,.06));border-color:rgba(246,231,176,.55);
+    box-shadow:0 0 22px rgba(201,162,39,.28),inset 0 0 14px rgba(246,231,176,.10);transform:translateY(-2px)}
+  .c3.on span{color:var(--gold-3);font-weight:600}
+
+  .dl3{display:flex;justify-content:space-between;margin:12px 20px 8px;padding-top:9px;border-top:1px solid rgba(201,162,39,.16);font-size:9.5px;color:#8B8171;letter-spacing:.12em}
+  .keys3{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:0 12px}
+  .k3{background:linear-gradient(180deg,#191510,#0E0C09);border:1px solid rgba(201,162,39,.2);border-radius:11px;
+    text-align:center;font-family:var(--serif);font-size:17px;color:#EFE5CC;padding:7px 0;
+    box-shadow:inset 0 1px 0 rgba(255,246,216,.08)}
+  .save3{margin:9px 12px 0;height:42px;border-radius:13px;display:flex;align-items:center;justify-content:center;
+    font-size:13px;font-weight:700;letter-spacing:.2em;color:#241A05;position:relative;overflow:hidden;
+    background:linear-gradient(180deg,#FFF6D8,#E8C56A 34%,#C9A227 72%,#9C761F 100%);
+    box-shadow:0 14px 30px rgba(201,162,39,.3),inset 0 1px 0 rgba(255,255,255,.6)}
+  .save3::after{content:"";position:absolute;top:0;left:-40%;width:36%;height:100%;
+    background:linear-gradient(100deg,transparent,rgba(255,255,255,.55),transparent);transform:skewX(-16deg);
+    animation:sweep 3.6s ease-in-out infinite}
+
+  /* ==== 3.0 统计 ==== */
+  .stop{display:flex;align-items:flex-end;justify-content:space-between;padding:6px 18px 0}
+  .stop .t{font-family:var(--serif);font-size:19px;color:#F6EDD6;letter-spacing:.08em}
+  .stop .t small{display:block;font-family:var(--sans);font-size:9px;letter-spacing:.26em;color:#8B8069;margin-bottom:4px}
+  .month3{font-size:9.5px;color:#1A1509;background:linear-gradient(180deg,#FFF6D8,#D8B349);padding:4px 11px;border-radius:999px;font-weight:700}
+
+  .ringwrap{margin:14px 14px 0;padding:16px;border-radius:18px;position:relative;
+    background:linear-gradient(160deg,rgba(26,21,13,.9),rgba(10,9,7,.9));
+    border:1px solid rgba(201,162,39,.26);box-shadow:inset 0 0 40px rgba(201,162,39,.06)}
+  .ringbox{position:relative;width:132px;height:132px;margin:0 auto}
+  .ring{width:132px;height:132px;border-radius:50%;
+    background:conic-gradient(from -90deg,#FFFBEA 0 10%,transparent 10% 10.7%,#F2D98F 10.7% 40%,transparent 40% 40.7%,#D2AC45 40.7% 74%,transparent 74% 74.7%,#9A7A2A 74.7% 90%,transparent 90% 90.7%,#5C4A1C 90.7% 100%);
+    -webkit-mask:radial-gradient(circle,transparent 56%,#000 57%);mask:radial-gradient(circle,transparent 56%,#000 57%);
+    filter:drop-shadow(0 0 18px rgba(201,162,39,.45))}
+  .ringc{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+  .ringc .l{font-size:8.5px;letter-spacing:.22em;color:#8B8069}
+  .ringc .v{font-family:var(--serif);font-size:22px;margin-top:2px;font-variant-numeric:tabular-nums;
+    background:linear-gradient(96deg,#C9A227,#FFF6D8 50%,#D8B349);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .legend3{display:grid;grid-template-columns:1fr 1fr;gap:5px 12px;margin-top:14px;font-size:9.5px;color:#A2967F}
+  .legend3 div{display:flex;align-items:center;gap:6px}
+  .legend3 i{width:7px;height:7px;border-radius:2px;flex:none}
+  .legend3 em{margin-left:auto;font-style:normal;color:#7E7462;font-variant-numeric:tabular-nums}
+
+  .bars3{margin:10px 14px 0;padding:14px 16px;border-radius:18px;background:rgba(18,15,11,.82);border:1px solid rgba(201,162,39,.2)}
+  .bars3 h5{font-size:9.5px;letter-spacing:.22em;color:#8B8069;margin-bottom:12px}
+  .barrow{display:flex;align-items:flex-end;gap:8px;height:84px}
+  .barrow span{flex:1;border-radius:4px 4px 0 0;position:relative;
+    background:linear-gradient(180deg,#F6E7B0,#C9A227 46%,#7A5A18);box-shadow:0 -4px 16px rgba(201,162,39,.22)}
+  .barrow span::after{content:"";position:absolute;left:0;right:0;top:0;height:2px;background:#FFF6D8;border-radius:2px;opacity:.7}
+
+  .rank3{margin:10px 14px 0;padding:13px 16px 12px;border-radius:18px;background:rgba(18,15,11,.82);border:1px solid rgba(201,162,39,.2)}
+  .rank3 h5{font-size:9.5px;letter-spacing:.22em;color:#8B8069;margin-bottom:9px}
+  .rk{display:flex;align-items:center;gap:9px;margin:7px 0}
+  .rk .lb{font-size:9.5px;color:#B7AB92;width:30px;flex:none}
+  .rk .track{flex:1;height:6px;border-radius:999px;background:rgba(246,231,176,.09);overflow:hidden}
+  .rk .track i{display:block;height:100%;border-radius:999px;
+    background:linear-gradient(90deg,#8A6A1F,#E8C56A 60%,#FFF6D8);
+    box-shadow:0 0 10px rgba(232,197,106,.55)}
+  .rk .pc{font-size:9px;color:#8B8069;font-variant-numeric:tabular-nums;width:30px;text-align:right}
+  .net3{margin:10px 14px 14px;padding:12px 16px;border-radius:14px;display:flex;align-items:center;justify-content:space-between;
+    background:linear-gradient(100deg,rgba(201,162,39,.16),rgba(201,162,39,.04));
+    border:1px solid rgba(246,231,176,.28)}
+  .net3 .l{font-size:9px;letter-spacing:.22em;color:#A2967F}
+  .net3 .v{font-family:var(--serif);font-size:19px;font-variant-numeric:tabular-nums;
+    background:linear-gradient(96deg,#C9A227,#FFF6D8 55%,#D8B349);-webkit-background-clip:text;background-clip:text;color:transparent}
+
+  /* 动效表 */
+  .motion{display:grid;grid-template-columns:1fr;gap:12px;margin-top:40px}
+  .mrow{display:grid;grid-template-columns:118px 1fr 96px;gap:16px;align-items:start;
+    padding:16px 18px;border:1px solid rgba(201,162,39,.16);border-radius:14px;background:rgba(18,15,11,.6)}
+  .mrow .nm{font-size:13px;color:var(--gold-3);letter-spacing:.06em}
+  .mrow .ds{font-size:12.5px;color:#948A78}
+  .mrow .tm{font-size:11.5px;color:#7E7462;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;line-height:1.5}
+
+  /* 演示区 */
+  .demo{margin-top:44px;border:1px solid rgba(201,162,39,.24);border-radius:22px;padding:34px;text-align:center;
+    background:radial-gradient(600px 240px at 50% 0%,rgba(201,162,39,.12),transparent 70%),rgba(12,10,8,.7)}
+  .demo h3{font-family:var(--serif);font-size:22px;color:#F6EDD6;margin-bottom:10px}
+  .demo p{font-size:13px;color:#948A78;margin-bottom:22px}
+  .goldbtn{display:inline-flex;align-items:center;gap:10px;padding:14px 34px;border-radius:999px;cursor:pointer;
+    background:linear-gradient(180deg,#FFF6D8,#E8C56A 36%,#C9A227 74%,#9C761F);
+    color:#241A05;font-weight:700;letter-spacing:.14em;font-size:13.5px;
+    box-shadow:0 16px 40px rgba(201,162,39,.34),inset 0 1px 0 rgba(255,255,255,.65);
+    border:none;font-family:var(--sans)}
+  .goldbtn:active{transform:translateY(1px);box-shadow:0 8px 22px rgba(201,162,39,.3)}
+  #coinfx{position:fixed;inset:0;z-index:99;pointer-events:none}
+  .coin-fly{position:fixed;width:16px;height:16px;border-radius:50%;pointer-events:none;z-index:100;
+    background:radial-gradient(circle at 34% 28%,#FFF6D8,#E8C56A 40%,#C9A227 70%,#8A6A1F);
+    box-shadow:0 0 14px rgba(246,231,176,.7);animation:fly 1.05s cubic-bezier(.2,.7,.3,1) forwards}
+  @keyframes fly{0%{transform:translate(0,0) scale(1);opacity:0}12%{opacity:1}100%{transform:translate(var(--dx),var(--dy)) scale(.35);opacity:0}}
+
+  /* 表格 */
+  table{width:100%;border-collapse:collapse;font-size:13.5px;margin-top:34px}
+  th{text-align:left;padding:13px 16px;font-size:11px;letter-spacing:.2em;color:var(--gold-2);border-bottom:1px solid rgba(201,162,39,.3);font-weight:600}
+  td{padding:14px 16px;border-bottom:1px solid rgba(201,162,39,.12);color:#9C927F;vertical-align:top}
+  td b{color:#EFE5CC;font-weight:600}
+
+  /* 风险 / 验收 */
+  .risk{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:40px}
+  .rcard{border:1px solid rgba(201,162,39,.18);border-radius:16px;padding:22px;background:rgba(18,15,11,.65)}
+  .rcard h4{font-size:13.5px;color:#EFE5CC;margin-bottom:8px}
+  .rcard p{font-size:12.5px;color:#8F8574}
+
+  .check{display:grid;grid-template-columns:1fr 1fr;gap:12px 34px;margin-top:40px;font-size:13.5px;color:#A29884}
+  .check div{padding-left:26px;position:relative}
+  .check div::before{content:"";position:absolute;left:0;top:6px;width:12px;height:12px;border-radius:3px;
+    border:1px solid rgba(232,197,106,.7);background:linear-gradient(180deg,rgba(246,231,176,.25),transparent)}
+
+  /* 屏内金框 + 四角纹章 */
+  .screen{border:1px solid rgba(246,231,176,.16)}
+  .screen::before{content:"";position:absolute;inset:5px;border-radius:28px;pointer-events:none;z-index:6;
+    border:1px solid rgba(246,231,176,.10);
+    background:
+      linear-gradient(#F6E7B0,#F6E7B0) left 0 top 0/16px 1.6px no-repeat,
+      linear-gradient(#F6E7B0,#F6E7B0) left 0 top 0/1.6px 16px no-repeat,
+      linear-gradient(#F6E7B0,#F6E7B0) right 0 top 0/16px 1.6px no-repeat,
+      linear-gradient(#F6E7B0,#F6E7B0) right 0 top 0/1.6px 16px no-repeat,
+      linear-gradient(#F6E7B0,#F6E7B0) left 0 bottom 0/16px 1.6px no-repeat,
+      linear-gradient(#F6E7B0,#F6E7B0) left 0 bottom 0/1.6px 16px no-repeat,
+      linear-gradient(#F6E7B0,#F6E7B0) right 0 bottom 0/16px 1.6px no-repeat,
+      linear-gradient(#F6E7B0,#F6E7B0) right 0 bottom 0/1.6px 16px no-repeat}
+
+  /* 皇冠 / 宝石 / 24K */
+  .crown{width:26px;height:19px;display:block}
+  .gem{width:7px;height:7px;border-radius:50%;display:inline-block;
+    background:radial-gradient(circle at 34% 30%,#FFE3E6,#F0455C 38%,#8C0F22 100%);
+    box-shadow:0 0 8px rgba(240,69,92,.65),inset 0 1px 1px rgba(255,255,255,.7)}
+  .gem.g{background:radial-gradient(circle at 34% 30%,#DCFFE9,#2FBF71 40%,#0B5B33 100%);box-shadow:0 0 8px rgba(47,191,113,.6),inset 0 1px 1px rgba(255,255,255,.6)}
+  .tag24{font-size:8px;letter-spacing:.18em;color:#F3DFA0;border:1px solid rgba(246,231,176,.55);
+    border-radius:999px;padding:2px 7px;background:linear-gradient(180deg,rgba(246,231,176,.16),rgba(201,162,39,.04))}
+
+  /* 图标墙 */
+  .iwall{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:40px}
+  .itile{position:relative;border-radius:20px;padding:12px 12px 10px;text-align:center;
+    background:
+      radial-gradient(120% 100% at 50% 0%,rgba(246,231,176,.14),transparent 60%),
+      linear-gradient(160deg,#171208,#0A0907 60%,#120E08);
+    border:1px solid rgba(246,231,176,.26);
+    box-shadow:0 18px 40px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,246,216,.14);
+    transition:transform .3s ease, box-shadow .3s ease}
+  .itile:hover{transform:translateY(-4px);box-shadow:0 26px 54px rgba(0,0,0,.6),0 0 40px rgba(201,162,39,.22),inset 0 1px 0 rgba(255,246,216,.2)}
+  .itile img{width:100%;aspect-ratio:1/1;object-fit:contain;display:block;filter:drop-shadow(0 10px 20px rgba(0,0,0,.6))}
+  .itile .nm{display:block;margin-top:6px;font-size:12.5px;color:#E4D8BC;letter-spacing:.12em}
+  .itile .en{display:block;font-size:9px;color:#7E7462;letter-spacing:.16em;margin-top:1px}
+  .itile .bevel{position:absolute;inset:0;border-radius:20px;pointer-events:none;
+    background:linear-gradient(140deg,rgba(255,246,216,.14),transparent 38%,transparent 70%,rgba(201,162,39,.10))}
+
+  /* 新旧对比 */
+  .cmp{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:26px}
+  .cmp .col{border:1px solid rgba(201,162,39,.18);border-radius:18px;padding:18px;background:rgba(16,14,11,.7)}
+  .cmp .col.new{border-color:rgba(246,231,176,.4);background:linear-gradient(160deg,rgba(201,162,39,.14),rgba(14,12,9,.85))}
+  .cmp .hd{font-size:11.5px;letter-spacing:.2em;color:#8B8069;margin-bottom:12px}
+  .cmp .col.new .hd{color:var(--gold-3)}
+  .cmp .imgs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+  .cmp .imgs img{width:100%;aspect-ratio:1;object-fit:contain;border-radius:12px;background:#0A0907;border:1px solid rgba(201,162,39,.16)}\n  .cmp .col:first-child .imgs img{background:#EFE7D6}
+
+  /* 吉祥物 */
+  .mascot{display:grid;grid-template-columns:1fr 360px;gap:44px;align-items:center;margin-top:30px}
+  .mascot figure{position:relative;border-radius:26px;overflow:hidden;border:1px solid rgba(246,231,176,.28);
+    box-shadow:0 30px 70px rgba(0,0,0,.65),0 0 60px rgba(201,162,39,.18)}
+  .mascot figure img{width:100%;display:block}
+  .mascot figure::after{content:"";position:absolute;inset:0;border-radius:26px;border:1px solid rgba(255,246,216,.18)}
+  .mascot .txt h3{font-family:var(--serif);font-size:30px;color:#FBF3DC;margin-bottom:14px}
+  .mascot .txt p{font-size:13.5px;color:#9C927F;margin-bottom:12px}
+  .mascot .txt b{color:var(--gold-3)}
+
+  footer{padding:60px 0 80px;text-align:center;color:#6E6557;font-size:12px;letter-spacing:.14em}
+
+  /* 材质样片 */
+  .swgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:22px}
+  .sw{height:104px;border-radius:14px;position:relative;overflow:hidden;border:1px solid rgba(201,162,39,.2)}
+  .sw span{position:absolute;left:13px;bottom:10px;font-size:11px;color:#B49A5E;letter-spacing:.14em}
+  .sw span.dk{color:#2A2010;font-weight:700}
+  .sw-foil{background:linear-gradient(115deg,#1A150D,#0A0907 40%,#241B0C 62%,#0B0A08)}
+  .sw-foil::after{content:"";position:absolute;inset:0;
+    background:linear-gradient(100deg,transparent 28%,rgba(255,246,216,.26) 47%,transparent 64%)}
+  .sw-velvet{background:
+      radial-gradient(120% 100% at 30% 15%,rgba(255,246,216,.10),transparent 55%),
+      radial-gradient(90% 80% at 70% 90%,rgba(138,106,31,.22),transparent 60%),
+      #100D0A}
+  .sw-marble{background:
+      linear-gradient(102deg,transparent 0 18%,rgba(255,255,255,.11) 18.4%,transparent 19% 46%,rgba(255,255,255,.07) 46.4%,transparent 47% 100%),
+      linear-gradient(76deg,transparent 0 62%,rgba(255,255,255,.06) 62.5%,transparent 63.4% 100%),
+      radial-gradient(140% 100% at 20% 30%,#1B1712,#0B0A08 62%,#14100C)}
+  .sw-brass{background:linear-gradient(160deg,#2A2010 0%,#7A5A18 18%,#E8C56A 42%,#B8863B 60%,#F6E7B0 74%,#8A6A1F 100%)}
+  footer .mark{font-family:var(--serif);color:var(--gold-2);letter-spacing:.3em;margin-bottom:12px;font-size:13px}
+
+  @media (max-width:980px){
+    .hero h1{font-size:44px}
+    h2{font-size:30px}
+    .versus,.motion,.risk,.check,.keys{grid-template-columns:1fr}
+    .keys{grid-template-columns:1fr 1fr}
+    .stage{gap:26px}
+  }
+</style>
+</head>
+<body>
+<div class="bg"></div>
+<canvas id="dust"></canvas>
+<div class="noise"></div>
+<canvas id="coinfx"></canvas>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<linearGradient id="goldgrad" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0" stop-color="#FFF6D8"/><stop offset=".45" stop-color="#E8C56A"/><stop offset="1" stop-color="#9C761F"/>
+</linearGradient></defs></svg>
+
+<div class="page">
+<nav>
+  <div class="in">
+    <span class="brand">VAULT · 帝王版 3.0</span>
+    <a href="#why">为什么不够狠</a>
+    <a href="#look">视觉宣言</a>
+    <a href="#screens">三屏改造</a>
+    <a href="#icons">图标重铸</a>
+    <a href="#motion">动效脚本</a>
+    <a href="#plan">工期</a>
+    <a class="cta" href="#accept">看验收</a>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="eyebrow">EPIC UI UPGRADE · VAULT 3.0</div>
+    <h1>
+      <span>让记账</span>
+      <span>像推开一座金库的门</span>
+    </h1>
+    <p class="sub">上一版还是太乖——金色只敢描个边，像理财经理的 PPT。<br>这一版<b>金色不设上限</b>：卡面镶钻、数字镀 24K、图标全部推倒重铸成黄金摆件，钱一落袋金币炸屏。</p>
+    <div class="metrics">
+      <div class="metric"><b>8 枚</b><span>鎏金图标 · 12 类全覆盖</span></div>
+      <div class="metric"><b>7 段</b><span>动效 从开屏到落账</span></div>
+      <div class="metric"><b>≥25%</b><span>每屏金色占比下限</span></div>
+      <div class="metric"><b>6.5 人日</b><span>拆 5 个 PR</span></div>
+    </div>
+    <div class="scroll-hint">向 下 滚 动</div>
+  </div>
+</header>
+
+<!-- 01 -->
+<section id="why">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="idx">01 / 为什么 2.0 不够狠</div>
+      <h2>漂亮是一回事，<em>有气势</em>是另一回事</h2>
+      <p class="lede">2.0 解决的是「难用」：折叠头、深色模式、保存按钮。但它解决不了「看完没感觉」。史诗感来自三件事——尺度的夸张、材质的真实、动作的仪式感。</p>
+    </div>
+
+    <div class="versus">
+      <div class="vs now">
+        <div class="t">2.0 私人银行</div>
+        <h3>克制、安静、像一份理财报告</h3>
+        <p>金色只用来点线，其余全是留白。看久了舒服，但打开没有任何情绪起伏。记一笔像填表，存完像提交表单。</p>
+      </div>
+      <div class="vs epic">
+        <div class="t">3.0 帝王金库</div>
+        <h3>夸张、有光、像走进金库</h3>
+        <p>余额镶在金框里、数字镀 24K、卡面嵌红宝石、图标是带钻的黄金摆件，落账瞬间金币炸满屏。这才叫「一看就很有钱」——不是暗示，是明说。</p>
+      </div>
+    </div>
+
+    <div class="hair"></div>
+
+    <div class="keys">
+      <div class="key"><div class="g">金</div><h4>金箔</h4><p>卡面斜切高光缓慢扫过，像金条在灯下转了个角度</p></div>
+      <div class="key"><div class="g">绒</div><h4>丝绒</h4><p>深色底用极低对比的绒面渐变，黑得有厚度</p></div>
+      <div class="key"><div class="g">石</div><h4>大理石</h4><p>开屏与空态用石纹，冷硬，和金形成对撞</p></div>
+      <div class="key"><div class="g">铜</div><h4>黄铜</h4><p>按钮、徽章、分隔用黄铜质感，比纯金更沉</p></div>
+      <div class="key"><div class="g">光</div><h4>光</h4><p>所有金色都带外发光，像真的在发亮，不是黄色色块</p></div>
+    </div>
+
+    <div class="mascot">
+      <div class="txt">
+        <div class="idx" style="margin-bottom:12px">形 象 加 冕</div>
+        <h3>貂哥 · 金冠版</h3>
+        <p>同一个貂哥，加冠、加钻、加满金：头顶镶钻皇冠，颈上粗金链配金牌，貂皮换成更厚的驼金渐层，脚下常亮一圈金粉光环。</p>
+        <p>他出现在开屏、空态、记一笔顶部、以及所有「有钱真好」的瞬间——<b>他是这个 App 的财神，不是吉祥物</b>。</p>
+        <p style="font-size:12.5px;color:#7E7462">用于：启动画面 / 空态 / 保存成功 / 关于页</p>
+      </div>
+      <figure><img src="assets/mascot-crown.png" alt="金冠貂哥"></figure>
+    </div>
+  </div>
+</section>
+
+<!-- 02 -->
+<section id="look">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="idx">02 / 视觉宣言</div>
+      <h2>四条硬规矩，<em>破了就不叫史诗</em></h2>
+    </div>
+    <table>
+      <tr><th style="width:150px">规矩</th><th>做法</th><th style="width:300px">为什么</th></tr>
+      <tr><td><b>金色不设上限</b></td><td>每屏金色面积 ≥25%：卡面成片压金、图标是黄金摆件、底栏金条浮岛。禁止再用「细金线 + 大量留白」</td><td>上一版就输在金太少，看着像理财 App 而不是金库</td></tr>
+      <tr><td><b>数字必须是主角</b></td><td>余额 46–52px 镀金渐变 + 外发光；切账目时数字滚动进位（0→308.50 逐位滚）</td><td>记账 App 的情绪全在数字上，字不大就没有冲击力</td></tr>
+      <tr><td><b>金色必须有光</b></td><td>每个金色元素配 drop-shadow 或 inset 高光，禁止平涂 #C9A227</td><td>平涂的金是黄色，有光的金才是金</td></tr>
+      <tr><td><b>动作必须有重量</b></td><td>按压下沉 1px + 阴影收紧；页面切换 320ms 缓入；保存成功金币炸开 1s</td><td>厚重感来自惯性和余震，弹跳只会显廉价</td></tr>
+    </table>
+
+    <div class="hair"></div>
+
+    <h3 style="font-family:var(--serif);font-size:24px;color:#F6EDD6;margin-top:36px">材质怎么在不加一张图的前提下做出来</h3>
+    <div class="swgrid">
+      <div class="sw sw-foil">
+        <span>金箔扫光</span>
+      </div>
+      <div class="sw sw-velvet">
+        <span>丝绒底</span>
+      </div>
+      <div class="sw sw-marble">
+        <span>大理石纹</span>
+      </div>
+      <div class="sw sw-brass">
+        <span class="dk">黄铜</span>
+      </div>
+    </div>
+    <p style="font-size:12.5px;color:#7E7462;margin-top:16px">全部用多重 linear/radial 渐变叠加实现，不引纹理位图，包体不涨。</p>
+  </div>
+</section>
+
+<!-- 03 -->
+<section id="screens">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="idx">03 / 三屏改造</div>
+      <h2>同样的数据，<em>换一副金身</em></h2>
+      <p class="lede">下面三块是真实比例的界面示意：余额 46px 镀金、卡面带扫光、鎏金图标立在金框里、环形图会发光。数据沿用你现在的真机账目。</p>
+    </div>
+
+    <div class="stage">
+      <!-- 首页 -->
+      <div class="phone">
+        <div class="frame"><div class="screen">
+          <div class="sbar"><span>21:58</span><span>5G ▮ 64%</span></div>
+          <div class="brandrow"><span class="b">VAULT · 私人金库</span><span class="m">12月 ▾</span></div>
+
+          <div class="card3">
+            <div class="coin">¥</div>
+            <div class="crest">
+              <svg class="crown" viewBox="0 0 24 18" aria-hidden="true"><path d="M2 16.4 L1.2 5.4 L7 9.2 L12 1.2 L17 9.2 L22.8 5.4 L22 16.4 Z" fill="url(#goldgrad)"/><circle cx="12" cy="12.4" r="1.5" fill="#8C0F22"/><circle cx="5.2" cy="12.6" r="1.2" fill="#0B5B33"/><circle cx="18.8" cy="12.6" r="1.2" fill="#0B5B33"/></svg>
+              <span>PRIVATE VAULT</span>
+              <span class="tag24">24K</span>
+            </div>
+            <div class="lab">本 月 支 出</div>
+            <div class="big"><small>¥</small>308.50</div>
+            <div class="split">
+              <div class="i">收 入<b>¥300.00</b></div>
+              <div class="b">结 余<b>-¥8.50</b></div>
+            </div>
+          </div>
+
+          <div class="quick"><span class="q on">记一笔</span><span class="q">预算</span><span class="q">导入</span></div>
+
+          <div class="dhead"><span>12 月 06 日</span><span>支出 ¥308.50</span></div>
+          <div class="list">
+            <div class="row"><span class="ico"><img src="assets/v3-shopping.webp" alt=""></span><span class="mid"><span class="n">购物</span><span class="s">罗森</span></span><span class="v">-¥8.00</span></div>
+            <div class="row"><span class="ico"><img src="assets/v3-food.webp" alt=""></span><span class="mid"><span class="n">餐饮</span><span class="s">肯德基</span></span><span class="v">-¥12.00</span></div>
+            <div class="row"><span class="ico"><img src="assets/v3-food.webp" alt=""></span><span class="mid"><span class="n">餐饮</span><span class="s">海底捞</span></span><span class="v">-¥30.00</span></div>
+            <div class="row"><span class="ico"><img src="assets/v3-food.webp" alt=""></span><span class="mid"><span class="n">餐饮</span><span class="s">海底捞</span></span><span class="v">-¥100.00</span></div>
+            <div class="row"><span class="ico"><img src="assets/v3-transport.webp" alt=""></span><span class="mid"><span class="n">交通</span><span class="s">地铁</span></span><span class="v">-¥6.00</span></div>
+          </div>
+
+          <div class="navbar">
+            <span class="it on"><span>首页</span></span><span class="it">统计</span><span class="it">我的</span>
+            <span class="fab">+</span>
+          </div>
+        </div></div>
+        <div class="cap"><b>首页</b> · 皇冠铭牌 + 24K 标 + 镀金余额 + 扫光卡面</div>
+      </div>
+
+      <!-- 记一笔 -->
+      <div class="phone">
+        <div class="frame"><div class="screen">
+          <div class="sbar"><span>21:58</span><span>5G ▮ 64%</span></div>
+          <div class="atop"><span class="t" style="display:flex;align-items:center;gap:7px"><svg class="crown" style="width:20px;height:15px" viewBox="0 0 24 18"><path d="M2 16.4 L1.2 5.4 L7 9.2 L12 1.2 L17 9.2 L22.8 5.4 L22 16.4 Z" fill="url(#goldgrad)"/></svg>记 一 笔</span><span class="x">✕</span></div>
+          <div class="amt3">
+            <div class="lb">金 额</div>
+            <div class="n"><small>¥</small>0.00</div>
+            <div class="rule"></div>
+          </div>
+          <div class="cats3">
+            <div class="c3 on"><img src="assets/v3-food.webp" alt=""><span>餐饮</span></div>
+            <div class="c3"><img src="assets/v3-transport.webp" alt=""><span>交通</span></div>
+            <div class="c3"><img src="assets/v3-shopping.webp" alt=""><span>购物</span></div>
+            <div class="c3"><img src="assets/v3-study.webp" alt=""><span>学习</span></div>
+            <div class="c3"><img src="assets/v3-fun.webp" alt=""><span>娱乐</span></div>
+            <div class="c3"><img src="assets/v3-medical.webp" alt=""><span>医疗</span></div>
+            <div class="c3"><img src="assets/v3-home.webp" alt=""><span>房租</span></div>
+            <div class="c3"><img src="assets/v3-other.webp" alt=""><span>其他</span></div>
+          </div>
+          <div class="dl3"><span>日 期</span><span>2026-12-06</span></div>
+          <div class="keys3">
+            <span class="k3">1</span><span class="k3">2</span><span class="k3">3</span>
+            <span class="k3">4</span><span class="k3">5</span><span class="k3">6</span>
+            <span class="k3">7</span><span class="k3">8</span><span class="k3">9</span>
+            <span class="k3">.</span><span class="k3">0</span><span class="k3">⌫</span>
+          </div>
+          <div class="save3">保 存 这 一 笔</div>
+        </div></div>
+        <div class="cap"><b>记一笔</b> · 鎏金图标立金框 + 皇冠标题 + 金箔按钮扫光</div>
+      </div>
+
+      <!-- 统计 -->
+      <div class="phone">
+        <div class="frame"><div class="screen">
+          <div class="sbar"><span>21:58</span><span>5G ▮ 64%</span></div>
+          <div class="stop">
+            <span class="t"><small>DECEMBER 2026</small>收支统计</span>
+            <span class="month3">12月 ▾</span>
+          </div>
+
+          <div class="ringwrap">
+            <div class="ringbox">
+              <div class="ring"></div>
+              <div class="ringc"><span class="l">总 支 出</span><span class="v">¥308.50</span></div>
+            </div>
+            <div class="legend3">
+              <div><i style="background:#F2D98F"></i>餐饮<em>76%</em></div>
+              <div><i style="background:#D2AC45"></i>红包<em>16%</em></div>
+              <div><i style="background:#9A7A2A"></i>购物<em>6%</em></div>
+              <div><i style="background:#5C4A1C"></i>其他<em>2%</em></div>
+            </div>
+          </div>
+
+          <div class="bars3">
+            <h5>近 六 个 月 · 支 出 走 势</h5>
+            <div class="barrow">
+              <span style="height:38%"></span><span style="height:52%"></span><span style="height:31%"></span>
+              <span style="height:68%"></span><span style="height:44%"></span><span style="height:100%"></span>
+            </div>
+          </div>
+
+          <div class="rank3">
+            <h5>分 类 排 行</h5>
+            <div class="rk"><span class="lb">餐饮</span><span class="track"><i style="width:76%"></i></span><span class="pc">¥235</span></div>
+            <div class="rk"><span class="lb">红包</span><span class="track"><i style="width:16%"></i></span><span class="pc">¥50</span></div>
+            <div class="rk"><span class="lb">购物</span><span class="track"><i style="width:6%"></i></span><span class="pc">¥18</span></div>
+          </div>
+
+          <div class="net3">
+            <span class="l">本 月 结 余</span>
+            <span class="v">-¥8.50</span>
+          </div>
+        </div></div>
+        <div class="cap"><b>统计</b> · 发光金环 + 黄铜渐层柱状</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 04 -->
+<section id="icons">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="idx">04 / 图标重铸</div>
+      <h2>十二枚图标，<em>全部熔了重铸</em></h2>
+      <p class="lede">1.6 的手办是「可爱」，3.0 的图标是「贵」。同样的分类、同样的辨识度，但材质换成 24K 镜面金 + 厚倒角 + 红绿宝石镶嵌，光源统一从左上打来，摆在黑丝绒上像柜台里的展品。</p>
+    </div>
+
+    <div class="iwall">
+      <div class="itile"><span class="bevel"></span><img src="assets/v3-food.webp" alt="餐饮"><span class="nm">餐饮</span><span class="en">DINING</span></div>
+      <div class="itile"><span class="bevel"></span><img src="assets/v3-transport.webp" alt="交通"><span class="nm">交通</span><span class="en">TRANSIT</span></div>
+      <div class="itile"><span class="bevel"></span><img src="assets/v3-shopping.webp" alt="购物"><span class="nm">购物</span><span class="en">SHOPPING</span></div>
+      <div class="itile"><span class="bevel"></span><img src="assets/v3-study.webp" alt="学习"><span class="nm">学习</span><span class="en">STUDY</span></div>
+      <div class="itile"><span class="bevel"></span><img src="assets/v3-fun.webp" alt="娱乐"><span class="nm">娱乐</span><span class="en">LEISURE</span></div>
+      <div class="itile"><span class="bevel"></span><img src="assets/v3-medical.webp" alt="医疗"><span class="nm">医疗</span><span class="en">MEDICAL</span></div>
+      <div class="itile"><span class="bevel"></span><img src="assets/v3-home.webp" alt="房租"><span class="nm">房租</span><span class="en">RENT</span></div>
+      <div class="itile"><span class="bevel"></span><img src="assets/v3-other.webp" alt="其他"><span class="nm">其他</span><span class="en">OTHERS</span></div>
+    </div>
+    <p style="font-size:12.5px;color:#7E7462;margin-top:16px">以上 8 枚为支出；收入侧 4 枚（工资 / 红包 / 奖金 / 理财）同工艺重铸，合计 12 枚，接入现有 <b style="color:#B9A473">ic_vault_cat3d_*</b> 命名位，代码零改动。</p>
+
+    <div class="cmp">
+      <div class="col">
+        <div class="hd">1.6 旧手办 · 可爱但便宜</div>
+        <div class="imgs">
+          <img src="assets/cat3d-food.webp" alt=""><img src="assets/cat3d-transport.webp" alt="">
+          <img src="assets/cat3d-shopping.webp" alt=""><img src="assets/cat3d-study.webp" alt="">
+        </div>
+        <p style="font-size:12px;color:#8F8574;margin-top:10px">1.6 是白底素材，进黑金界面还得额外抠底；哑光塑料感，金只是配色。</p>
+      </div>
+      <div class="col new">
+        <div class="hd">3.0 鎏金 · 有反光才有钱</div>
+        <div class="imgs">
+          <img src="assets/v3-food.webp" alt=""><img src="assets/v3-transport.webp" alt="">
+          <img src="assets/v3-shopping.webp" alt=""><img src="assets/v3-study.webp" alt="">
+        </div>
+        <p style="font-size:12px;color:#A29884;margin-top:10px">镜面高光 + 宝石点色，在黑底上「跳出来」，一眼是金。</p>
+      </div>
+    </div>
+
+    <table>
+      <tr><th style="width:150px">规格</th><th>标准</th><th style="width:280px">落地方式</th></tr>
+      <tr><td><b>材质</b></td><td>24K 镜面金 + 厚倒角 + 单侧高光，红/绿宝石点缀，禁止哑光金</td><td>生成 1024 源图统一修光，再切图</td></tr>
+      <tr><td><b>尺寸</b></td><td>列表 34dp / 分类格 44dp / 图标墙与关于页 96dp</td><td>一套源图出 x/xx/xxxhdpi 三档 webp</td></tr>
+      <tr><td><b>交互</b></td><td>按下缩到 0.96 + 金光一闪；选中金框呼吸 + 上浮 2dp；长按放大预览</td><td>selector + scale 动画，代码侧统一封装</td></tr>
+      <tr><td><b>主题</b></td><td>深色：外发光 12px；浅色：投影 4px + 描边 1px，避免金在纸色上糊掉</td><td>两套 drawable，走 DayNight</td></tr>
+      <tr><td><b>包体</b></td><td>12 枚 × 3 档，webp q90，预计 +180KB</td><td>旧 cat3d 保留一版做回滚</td></tr>
+    </table>
+
+    <div class="hair"></div>
+
+    <h3 style="font-family:var(--serif);font-size:24px;color:#F6EDD6;margin-top:34px">启动图标也一起加冕</h3>
+    <p style="font-size:13.5px;color:#9C927F;margin-top:10px;max-width:820px">保留你选定的写实封面构图，只做三件事：给貂哥加一顶镶钻金冠、把背景金环加粗成双层浮雕、底部加一道 24K 刻字。不动人脸、不动构图，桌面上更「贵」。</p>
+  </div>
+</section>
+
+<!-- 05 -->
+<section id="motion">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="idx">05 / 动效脚本</div>
+      <h2>七段动作，<em>把记账做成开箱</em></h2>
+      <p class="lede">史诗感一半来自动效。这里每一条都写了时长和缓动，开发照着做就行；低端机会自动降级成淡入，不影响可用。</p>
+    </div>
+
+    <div class="motion">
+      <div class="mrow"><span class="nm">① 冷启动</span><span class="ds">金库大门向两侧打开，金光溢出，金冠貂哥立在门内</span><span class="tm">1200ms 缓出</span></div>
+      <div class="mrow"><span class="nm">② 余额进场</span><span class="ds">数字从 ¥0.00 逐位滚动到实际金额，金色由暗到亮</span><span class="tm">600ms</span></div>
+      <div class="mrow"><span class="nm">③ 卡面扫光</span><span class="ds">每 6.5s 一道高光斜切过黑卡，像金条被转了一下</span><span class="tm">循环 1.2s</span></div>
+      <div class="mrow"><span class="nm">④ 选中分类</span><span class="ds">图标上浮 2dp，金框呼吸一次，金粉落下</span><span class="tm">320ms 回弹</span></div>
+      <div class="mrow"><span class="nm">⑤ 保存落账</span><span class="ds">按钮下沉 → 金币从按钮炸向屏幕四散 → 首页数字滚动进位</span><span class="tm">1000ms</span></div>
+      <div class="mrow"><span class="nm">⑥ 页面转场</span><span class="ds">共享元素：分类图标飞到明细页头部，卡片淡出</span><span class="tm">360ms 缓入缓出</span></div>
+      <div class="mrow"><span class="nm">⑦ 空态</span><span class="ds">金库大门半掩，光从缝里漏出，一行「还没存下第一笔」</span><span class="tm">静止 + 微光</span></div>
+    </div>
+
+    <div class="demo">
+      <h3>点一下，看看落账是什么感觉</h3>
+      <p>下面是保存按钮的真实动效，金币从按钮位置炸开。真机上还会带一次金属质感的轻震（HapticFeedback）。</p>
+      <button class="goldbtn" id="trybtn">保 存 这 一 笔</button>
+    </div>
+  </div>
+</section>
+
+<!-- 05 -->
+<section id="plan">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="idx">06 / 工期与拆解</div>
+      <h2>6.5 人日，<em>5 个 PR</em></h2>
+      <p class="lede">史诗级不等于推倒重来。先做「一眼就震」的部分，再做「用起来爽」的部分，每步都能单独上线、单独回滚。手办与启动封面沿用现有资产，这一轮不重画。</p>
+    </div>
+
+    <table>
+      <tr><th style="width:120px">阶段</th><th>内容</th><th style="width:90px">工期</th><th style="width:80px">编号</th></tr>
+      <tr><td><b>① 金身</b></td><td>令牌升级（镀金渐变、发光、扫光、材质）+ DayNight 打通，全局立刻变贵</td><td>1 天</td><td>PR 1</td></tr>
+      <tr><td><b>② 门面</b></td><td>首页黑卡重构：46px 镀金余额、皇冠铭牌、24K 标、金币徽章、扫光、金框图标座、金条浮岛底栏</td><td>1.5 天</td><td>PR 2</td></tr>
+      <tr><td><b>③ 图标</b></td><td>12 枚鎏金图标重铸 + 三档切图 + 交互封装（按下/选中/长按），接入现有命名位</td><td>1.5 天</td><td>PR 3</td></tr>
+      <tr><td><b>④ 仪式</b></td><td>记一笔重排 + 保存金币爆开 + 数字滚动 + 共享元素转场</td><td>1.5 天</td><td>PR 4</td></tr>
+      <tr><td><b>⑤ 收尾</b></td><td>统计发光金环、开屏金库门 + 金冠貂哥、空态、启动图标加冕、真机回归</td><td>1 天</td><td>PR 5</td></tr>
+    </table>
+
+    <div class="risk">
+      <div class="rcard"><h4>发光会不会掉帧</h4><p>drop-shadow 在低端机是负担。做法：静态发光用预渲染的 drawable 图层，只有扫光是动画；检测到低端机自动关闭扫光与粒子。</p></div>
+      <div class="rcard"><h4>会不会太娘/太土</h4><p>克制点在于：金色只出现在「钱」和「关键动作」上，正文一律米白。金色一多就俗，这条写进代码评审清单。</p></div>
+      <div class="rcard"><h4>包体会不会爆</h4><p>零纹理位图，全部渐变。预计增量 &lt; 120KB（主要是开屏门的两三个矢量）。目标整包 ≤ 5.6MB。</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- 06 -->
+<section id="accept">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="idx">07 / 验收</div>
+      <h2>什么叫做成了</h2>
+    </div>
+    <div class="check">
+      <div>每屏金色面积 ≥25%，截图一眼是「贵」不是「清爽」</div>
+      <div>12 枚分类图标全部换成鎏金版，按下有缩放 + 金光反馈</div>
+      <div>第一次打开有金库门开屏 + 金冠貂哥，1.2s 内结束且可跳过</div>
+      <div>启动图标已加冕：皇冠 + 双层金环 + 24K 刻字</div>
+      <div>首页余额为镀金渐变 + 外发光，冷启动有数字滚动</div>
+      <div>黑卡每 6.5s 有一次扫光，不闪烁、不掉帧</div>
+      <div>保存一笔有金币爆开动效，60fps 不掉</div>
+      <div>切换分类时图标上浮 + 金框呼吸，反馈明确</div>
+      <div>深色/浅色两套都成立，浅色不土、深色不脏</div>
+      <div>低端机自动降级：无扫光、无粒子，仍可用</div>
+      <div>整包 ≤ 5.9MB，冷启动不慢于 1.6</div>
+      <div>旧图标保留回滚开关，可一键退回 1.6 视觉</div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="mark">VAULT 3.0 · 帝王版</div>
+  UI 史诗级升级方案 · 基于 1.6 真机版
+</footer>
+</div>
+
+<script>
+/* 金尘粒子 */
+(function(){
+  const c = document.getElementById('dust');
+  if(!c) return;
+  const ctx = c.getContext('2d');
+  let w, h, parts = [];
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function size(){ w = c.width = innerWidth; h = c.height = innerHeight; }
+  function init(){
+    size();
+    parts = Array.from({length: reduce ? 0 : 46}, () => ({
+      x: Math.random()*w, y: Math.random()*h,
+      r: Math.random()*1.7 + .5,
+      vy: Math.random()*.22 + .06,
+      vx: (Math.random()-.5)*.08,
+      a: Math.random()*.5 + .12
+    }));
+  }
+  function tick(){
+    ctx.clearRect(0,0,w,h);
+    parts.forEach(p => {
+      p.y -= p.vy; p.x += p.vx;
+      if(p.y < -6){ p.y = h + 6; p.x = Math.random()*w; }
+      const g = ctx.createRadialGradient(p.x,p.y,0,p.x,p.y,p.r*3.2);
+      g.addColorStop(0, 'rgba(246,231,176,'+(p.a)+')');
+      g.addColorStop(1, 'rgba(201,162,39,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(p.x,p.y,p.r*3.2,0,Math.PI*2); ctx.fill();
+    });
+    requestAnimationFrame(tick);
+  }
+  init(); tick();
+  addEventListener('resize', init);
+})();
+
+/* 金币炸开 */
+document.getElementById('trybtn').addEventListener('click', function(e){
+  const r = this.getBoundingClientRect();
+  const cx = r.left + r.width/2, cy = r.top + r.height/2;
+  const n = 26;
+  for(let i=0;i<n;i++){
+    const c = document.createElement('div');
+    c.className = 'coin-fly';
+    const ang = (Math.PI*2/n)*i + Math.random()*.4;
+    const dist = 90 + Math.random()*180;
+    c.style.left = (cx-8)+'px';
+    c.style.top  = (cy-8)+'px';
+    c.style.setProperty('--dx', Math.cos(ang)*dist + 'px');
+    c.style.setProperty('--dy', Math.sin(ang)*dist + 'px');
+    c.style.animationDelay = (Math.random()*.12)+'s';
+    c.style.transform = 'scale('+(0.7+Math.random()*0.8)+')';
+    document.body.appendChild(c);
+    setTimeout(()=>c.remove(), 1400);
+  }
+});
+</script>
+</body>
+</html>
