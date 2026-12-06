@@ -16,3 +16,9 @@ local.properties
 
 .idea/
 *.bak
+
+# 发布签名：密钥和密码只留在本机，绝不提交
+keystore.properties
+*.jks
+*.keystore
+/keystores/
