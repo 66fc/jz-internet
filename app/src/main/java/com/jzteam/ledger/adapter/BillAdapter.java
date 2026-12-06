@@ -78,7 +78,12 @@ public class BillAdapter extends BaseAdapter {
                 List<Bill> dayBills = entry.getValue();
                 long daySum = 0L;
                 for (Bill b : dayBills) {
-                    daySum += b.amount;
+                    // 日合计必须和月合计同一口径：待确认/已忽略/转账红包不计，退款按负数抵消。
+                    // 直接累加 amount 会得到「日合计 556.50、月合计 323.50」这种对不上的数。
+                    if (!b.countsInStats()) {
+                        continue;
+                    }
+                    daySum += b.kind == Bill.KIND_REFUND ? -b.amount : b.amount;
                 }
                 rows.add(RowItem.header(DateFormat.day(context, entry.getKey()), daySum, billType));
                 for (int i = 0; i < dayBills.size(); i++) {
@@ -212,16 +217,27 @@ public class BillAdapter extends BaseAdapter {
 
         holder.category.setText(bill.category);
         String note = bill.note == null ? "" : bill.note.trim();
+        // 自动入账 / 导入产生的账单要能一眼认出来源，否则用户会怀疑「我没记过这笔」
+        String srcTag = null;
+        if (bill.source == Bill.SOURCE_NOTIFY) {
+            srcTag = ctx.getString(R.string.auto_source_notify);
+        } else if (bill.source == Bill.SOURCE_IMPORT) {
+            srcTag = ctx.getString(R.string.auto_source_import);
+        } else if (bill.status == Bill.STATUS_PENDING) {
+            srcTag = ctx.getString(R.string.auto_pending_title);
+        }
         if (item.showDate) {
             // 平铺排序时没有日期头，副标题补上日期，否则看不出这笔是哪天的
             String day = DateFormat.day(ctx, bill.date);
-            holder.note.setText(note.isEmpty() ? day : day + " · " + note);
+            String tail = srcTag == null ? note
+                    : (note.isEmpty() ? srcTag : note + " · " + srcTag);
+            holder.note.setText(tail.isEmpty() ? day : day + " · " + tail);
             holder.note.setVisibility(View.VISIBLE);
-        } else if (note.isEmpty()) {
+        } else if (note.isEmpty() && srcTag == null) {
             holder.note.setVisibility(View.GONE);
         } else {
             holder.note.setVisibility(View.VISIBLE);
-            holder.note.setText(note);
+            holder.note.setText(note.isEmpty() ? srcTag : note + " · " + srcTag);
         }
 
         holder.amount.setText(MoneyUtil.formatWithSign(bill.amount, bill.type));

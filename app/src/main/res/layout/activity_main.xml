@@ -83,7 +83,7 @@
                         android:background="?attr/selectableItemBackgroundBorderless"
                         android:contentDescription="@string/label_expense_month"
                         android:src="@drawable/ic_chevron_left"
-                        android:tint="@color/hero_on" />
+                        app:tint="@color/hero_on" />
 
                     <TextView
                         android:id="@+id/tv_month"
@@ -112,7 +112,7 @@
                         android:background="?attr/selectableItemBackgroundBorderless"
                         android:contentDescription="@string/label_expense_month"
                         android:src="@drawable/ic_chevron_right"
-                        android:tint="@color/hero_on" />
+                        app:tint="@color/hero_on" />
                 </LinearLayout>
             </LinearLayout>
 
@@ -262,17 +262,50 @@
         android:layout_height="1dp"
         android:background="@color/divider" />
 
-    <com.google.android.material.tabs.TabLayout
-        android:id="@+id/tab_layout"
-        android:layout_width="match_parent"
-        android:layout_height="46dp"
-        android:background="@color/bg_page"
-        app:tabIndicatorColor="@color/brand_primary"
-        app:tabIndicatorFullWidth="false"
-        app:tabIndicatorHeight="2dp"
-        app:tabRippleColor="@android:color/transparent"
-        app:tabSelectedTextColor="@color/brand_primary"
-        app:tabTextColor="@color/text_sub" />
+    <!--
+      支出 / 收入 是「列表看哪一侧」的筛选，不是页面导航。
+      原来这里是 TabLayout（带下划线指示器 + 可以左右滑），和底部导航抢同一层语义：
+      用户在同一个首页要学会两套「切换」。改成胶囊分段，与统计页的支出/收入开关同一套样式，
+      整个应用只剩一层导航（底部三项）+ 一种分段（胶囊）。
+    -->
+    <LinearLayout
+        android:id="@+id/home_segment"
+        android:layout_width="wrap_content"
+        android:layout_height="32dp"
+        android:layout_gravity="center_horizontal"
+        android:layout_marginTop="7dp"
+        android:layout_marginBottom="7dp"
+        android:background="@drawable/bg_pill_soft"
+        android:orientation="horizontal"
+        android:padding="2dp">
+
+        <TextView
+            android:id="@+id/btn_feed_expense"
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
+            android:background="@drawable/bg_pill_selected"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
+            android:minWidth="72dp"
+            android:paddingStart="14dp"
+            android:paddingEnd="14dp"
+            android:text="@string/tab_expense"
+            android:textColor="@color/brand_primary"
+            android:textSize="12.5sp" />
+
+        <TextView
+            android:id="@+id/btn_feed_income"
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
+            android:minWidth="72dp"
+            android:paddingStart="14dp"
+            android:paddingEnd="14dp"
+            android:text="@string/tab_income"
+            android:textColor="@color/text_sub"
+            android:textSize="12.5sp" />
+    </LinearLayout>
 
     <FrameLayout
         android:id="@+id/page_container"
@@ -299,19 +332,6 @@
             android:layout_height="match_parent"
             android:visibility="gone" />
 
-        <com.google.android.material.floatingactionbutton.FloatingActionButton
-            android:id="@+id/fab_add"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="bottom|end"
-            android:layout_marginStart="@dimen/space_5"
-            android:layout_marginEnd="@dimen/space_5"
-            android:layout_marginBottom="@dimen/space_6"
-            android:contentDescription="@string/fab_add"
-            android:src="@android:drawable/ic_input_add"
-            app:backgroundTint="@color/brand_primary"
-            app:elevation="4dp"
-            app:tint="@color/white" />
     </FrameLayout>
 
     <View
@@ -332,10 +352,17 @@
 
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="64dp"
-            android:background="@drawable/bg_nav_shell"
-            android:orientation="horizontal"
-            android:padding="6dp">
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="64dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_nav_shell"
+                android:orientation="horizontal"
+                android:padding="6dp">
 
             <FrameLayout
                 android:layout_width="0dp"
@@ -453,5 +480,19 @@
                         android:visibility="gone" />
                 </LinearLayout>
             </FrameLayout>
+            </LinearLayout>
+
+            <!-- 主操作停靠在底栏右侧：不再悬浮在列表上方，避免压住任何一笔金额 -->
+            <com.google.android.material.floatingactionbutton.FloatingActionButton
+                android:id="@+id/fab_add"
+                android:layout_width="56dp"
+                android:layout_height="56dp"
+                android:layout_gravity="center_vertical"
+                android:layout_marginStart="10dp"
+                android:contentDescription="@string/fab_add"
+                android:src="@android:drawable/ic_input_add"
+                app:backgroundTint="@color/brand_primary"
+                app:elevation="2dp"
+                app:tint="@color/white" />
         </LinearLayout>
     </LinearLayout></LinearLayout>

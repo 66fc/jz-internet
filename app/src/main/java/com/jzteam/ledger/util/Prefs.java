@@ -352,6 +352,9 @@ public class Prefs {
 
     private static final String KEY_NOTIFY_CONNECTED = "notify_listener_connected";
 
+    /** 通知样本采集开关：仅 debug 包可见，默认关闭（见 NotifySampleLog 的隐私说明） */
+    private static final String KEY_NOTIFY_SAMPLE = "notify_sample_capture";
+
     // ---------------- 账单列表排序 ----------------
 
     private static final String KEY_BILL_ORDER = "bill_order";
@@ -379,6 +382,14 @@ public class Prefs {
 
     public boolean isNotifyListenerConnected() {
         return sp.getBoolean(KEY_NOTIFY_CONNECTED, false);
+    }
+
+    public boolean isNotifySampleCapture() {
+        return sp.getBoolean(KEY_NOTIFY_SAMPLE, false);
+    }
+
+    public void setNotifySampleCapture(boolean on) {
+        sp.edit().putBoolean(KEY_NOTIFY_SAMPLE, on).apply();
     }
 
     // ---------------- 云同步 ----------------

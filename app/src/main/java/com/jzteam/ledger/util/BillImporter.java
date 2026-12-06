@@ -41,6 +41,9 @@ public final class BillImporter {
     public static class Result {
         public String source = "未识别";
         public final List<Bill> bills = new ArrayList<>();
+        /** 文件覆盖的日期区间（含被判为重复的行）：对账要按这个区间找「通知有、账单无」 */
+        public String dateFrom;
+        public String dateTo;
         public int duplicates;
         public int skipped;
         public int expenseCount;
@@ -139,6 +142,12 @@ public final class BillImporter {
             if (extId.isEmpty()) {
                 extId = null;
             }
+            if (result.dateFrom == null || date.compareTo(result.dateFrom) < 0) {
+                result.dateFrom = date;
+            }
+            if (result.dateTo == null || date.compareTo(result.dateTo) > 0) {
+                result.dateTo = date;
+            }
             if (extId != null && seen.contains(extId)) {
                 result.duplicates++;
                 continue;
@@ -153,8 +162,13 @@ public final class BillImporter {
             bill.amount = fen;
             bill.date = date;
             bill.note = buildNote(party, goods);
+            // 交易对方单独存一份商户：对账要靠它区分「同额同日的两笔不同消费」，
+            // 备注里掺了商品名，拿来比对会把两笔不同的账认成同一笔
+            bill.merchant = party == null || party.trim().isEmpty() ? null : party.trim();
             bill.createdAt = System.currentTimeMillis();
             bill.extId = extId;
+            // 来源标记为导入：对账时靠它区分「通知记的」和「账单补的」
+            bill.source = Bill.SOURCE_IMPORT;
             result.bills.add(bill);
 
             if (expense) {
@@ -354,12 +368,26 @@ public final class BillImporter {
         // 扫到 60 行足够覆盖支付宝/微信的正常头部，又不会被超长明细拖慢。
         for (int i = 0; i < Math.min(rows.size(), 60); i++) {
             String joined = joinRow(rows.get(i));
-            if (joined.contains("交易单号") || joined.contains("收/支")) {
+            // 两家账单都有「收/支」列，只凭它会把支付宝认成微信。
+            // 区分只能靠「表头独有的列」：微信有「交易单号/商户单号」，支付宝有「商家订单号/交易分类」。
+            // 切忌用「微信支付账单」「支付宝」这类标题词——文件第一行就是标题，
+            // 把标题当表头会让整份文件解析出 0 行（金额列根本不存在）。
+            if (!joined.contains("金额")) {
+                continue;
+            }
+            boolean wechat = joined.contains("交易单号") || joined.contains("商户单号");
+            boolean alipay = joined.contains("商家订单号") || joined.contains("交易分类");
+            if (wechat && !alipay) {
                 result.source = "微信支付";
                 return i;
             }
-            if (joined.contains("交易分类") && joined.contains("金额")) {
+            if (alipay && !wechat) {
                 result.source = "支付宝";
+                return i;
+            }
+            if (joined.contains("收/支")) {
+                // 兜底：两家之外的同类表格，至少还能当账单解析
+                result.source = "账单文件";
                 return i;
             }
             if (joined.contains("日期") && joined.contains("分类") && joined.contains("金额")) {

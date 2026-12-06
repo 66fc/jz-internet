@@ -18,15 +18,17 @@ import androidx.annotation.Nullable;
  * v5 删掉被复合索引覆盖的冗余 idx_bill_date（!21）；
  * v6 加云同步三列 sync_uuid / updated_at / dirty（客户端同步）；
  * v7 给 v6 已有的空 UUID 账单回填（v6 只加了列，存量行没 UUID 导致同步被服务端丢弃）；
- * v8 补建删除墓碑表（v7 那一版漏建，已升到 v7 的设备必须在这里补上）。
+ * v8 补建删除墓碑表（v7 那一版漏建，已升到 v7 的设备必须在这里补上）；
+ * v9 自动记账：bill 加来源/性质/商户/交易时间/状态/对账/退款关联 8 列，
+ *    新增 notify_event（通知事件）与 merchant_rule（商户分类规则）两张表。
  * <p>
  * 注意：!17 与 !21 都动了 DB_VERSION，合入顺序上 !17 先合（v4）、!21 后合（v5）。
- * 本合流分支已把各段迁移逻辑都保留，v1→v8 一次升级到位。
+ * 本合流分支已把各段迁移逻辑都保留，v1→v9 一次升级到位。
  */
 public class DbHelper extends SQLiteOpenHelper {
 
     private static final String DB_NAME = "xiaozhangben.db";
-    private static final int DB_VERSION = 8;
+    private static final int DB_VERSION = 9;
 
     public static final String TABLE_BILL = "bill";
     public static final String COL_ID = "id";
@@ -45,6 +47,24 @@ public class DbHelper extends SQLiteOpenHelper {
     /** 脏标记：1=本地改过尚未推到云端，同步成功后清 0 */
     public static final String COL_DIRTY = "dirty";
 
+    // ---------------- v9：自动记账相关列 ----------------
+    /** 来源：0 手工 / 1 通知 / 2 导入，见 Bill.SOURCE_* */
+    public static final String COL_SOURCE = "source";
+    /** 交易性质：0 普通 / 1 退款 / 2 转账 / 3 红包 / 4 收款，见 Bill.KIND_* */
+    public static final String COL_KIND = "kind";
+    /** 商户（对方）名称 */
+    public static final String COL_MERCHANT = "merchant";
+    /** 真实交易时间（毫秒）；0 表示未知，统计与对账按 date + createdAt 回落 */
+    public static final String COL_TXN_TIME = "txn_time";
+    /** 交易状态：0 待确认 / 1 已确认 / 2 已忽略，见 Bill.STATUS_* */
+    public static final String COL_STATUS = "status";
+    /** 对账状态：0 未对账 / 1 已对账 / 2 仅通知 / 3 仅账单，见 Bill.RECON_* */
+    public static final String COL_RECON = "recon";
+    /** 退款的原始交易 sync_uuid */
+    public static final String COL_REFUND_OF = "refund_of";
+    /** 原交易已累计退回金额（分） */
+    public static final String COL_REFUNDED_SUM = "refunded_sum";
+
     private static final String SQL_CREATE_BILL =
             "CREATE TABLE " + TABLE_BILL + " (" +
                     COL_ID + " INTEGER PRIMARY KEY AUTOINCREMENT, " +
@@ -57,7 +77,15 @@ public class DbHelper extends SQLiteOpenHelper {
                     COL_EXT_ID + " TEXT, " +
                     COL_SYNC_UUID + " TEXT, " +
                     COL_UPDATED_AT + " INTEGER NOT NULL DEFAULT 0, " +
-                    COL_DIRTY + " INTEGER NOT NULL DEFAULT 0)";
+                    COL_DIRTY + " INTEGER NOT NULL DEFAULT 0, " +
+                    COL_SOURCE + " INTEGER NOT NULL DEFAULT 0, " +
+                    COL_KIND + " INTEGER NOT NULL DEFAULT 0, " +
+                    COL_MERCHANT + " TEXT, " +
+                    COL_TXN_TIME + " INTEGER NOT NULL DEFAULT 0, " +
+                    COL_STATUS + " INTEGER NOT NULL DEFAULT 1, " +
+                    COL_RECON + " INTEGER NOT NULL DEFAULT 0, " +
+                    COL_REFUND_OF + " TEXT, " +
+                    COL_REFUNDED_SUM + " INTEGER NOT NULL DEFAULT 0)";
 
     /**
      * v1 的单列 date 索引。
@@ -101,6 +129,96 @@ public class DbHelper extends SQLiteOpenHelper {
                     COL_TOMB_UUID + " TEXT PRIMARY KEY, " +
                     COL_TOMB_DELETED_AT + " INTEGER NOT NULL)";
 
+    // ---------------- 通知事件表（v9） ----------------
+    /**
+     * 通知事件：每一条收到的支付通知都留痕，与「财务交易」严格分离。
+     * <p>
+     * 为什么必须有这张表：通知是「事件」，账单是「交易」。同一条通知可能被系统重发多次、
+     * 一笔交易可能收到多条通知、一个通知也可能解析失败。没有事件表就无法回答
+     * 「这笔账是哪条通知生成的」「这条通知为什么没生成账」，去重和对账都无从下手。
+     * <p>
+     * 唯一约束 (notif_key, finger)：同一通知 key + 同样内容只落一次，
+     * 系统重发同一条通知会被 DB 直接挡掉，不依赖进程内变量（重启也不会漏）。
+     */
+    public static final String TABLE_NOTIFY_EVENT = "notify_event";
+    public static final String COL_NE_ID = "id";
+    public static final String COL_NE_PKG = "pkg";
+    public static final String COL_NE_KEY = "notif_key";
+    /** 内容指纹：标题 + 正文 + 金额 的摘要，用于区分「同 key 但内容变了」 */
+    public static final String COL_NE_FINGER = "finger";
+    public static final String COL_NE_TITLE = "title";
+    public static final String COL_NE_TEXT = "text";
+    public static final String COL_NE_AMOUNT = "amount_fen";
+    public static final String COL_NE_KIND = "kind";
+    public static final String COL_NE_CONFIDENCE = "confidence";
+    public static final String COL_NE_RECEIVED_AT = "received_at";
+    public static final String COL_NE_TXN_TIME = "txn_time";
+    public static final String COL_NE_STATE = "state";
+    public static final String COL_NE_REASON = "fail_reason";
+    /** 该事件生成的账单 sync_uuid；未生成/待确认为 null */
+    public static final String COL_NE_BILL_UUID = "bill_uuid";
+
+    /** 事件状态：已解析并成功入账 */
+    public static final int NE_STATE_POSTED = 1;
+    /** 事件状态：解析成功但置信度不足，进待确认 */
+    public static final int NE_STATE_PENDING = 2;
+    /** 事件状态：重复通知 / 非支付，已丢弃 */
+    public static final int NE_STATE_DROPPED = 3;
+    /** 事件状态：解析失败（无金额 / 结构不认识） */
+    public static final int NE_STATE_FAILED = 4;
+
+    private static final String SQL_CREATE_NOTIFY_EVENT =
+            "CREATE TABLE IF NOT EXISTS " + TABLE_NOTIFY_EVENT + " (" +
+                    COL_NE_ID + " INTEGER PRIMARY KEY AUTOINCREMENT, " +
+                    COL_NE_PKG + " TEXT NOT NULL, " +
+                    COL_NE_KEY + " TEXT NOT NULL, " +
+                    COL_NE_FINGER + " TEXT NOT NULL, " +
+                    COL_NE_TITLE + " TEXT, " +
+                    COL_NE_TEXT + " TEXT, " +
+                    COL_NE_AMOUNT + " INTEGER NOT NULL DEFAULT 0, " +
+                    COL_NE_KIND + " INTEGER NOT NULL DEFAULT 0, " +
+                    COL_NE_CONFIDENCE + " INTEGER NOT NULL DEFAULT 0, " +
+                    COL_NE_RECEIVED_AT + " INTEGER NOT NULL, " +
+                    COL_NE_TXN_TIME + " INTEGER NOT NULL DEFAULT 0, " +
+                    COL_NE_STATE + " INTEGER NOT NULL, " +
+                    COL_NE_REASON + " TEXT, " +
+                    COL_NE_BILL_UUID + " TEXT)";
+
+    private static final String SQL_CREATE_INDEX_NE_UNIQUE =
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_ne_key_finger ON " + TABLE_NOTIFY_EVENT
+                    + "(" + COL_NE_KEY + ", " + COL_NE_FINGER + ")";
+
+    private static final String SQL_CREATE_INDEX_NE_TIME =
+            "CREATE INDEX IF NOT EXISTS idx_ne_received ON " + TABLE_NOTIFY_EVENT
+                    + "(" + COL_NE_RECEIVED_AT + ")";
+
+    // ---------------- 商户分类规则表（v9） ----------------
+    /**
+     * 商户 → 分类的长期规则。命中次数用于「用户改了分类是否另存规则」的判断，
+     * 也方便以后按使用频率排序。
+     */
+    public static final String TABLE_MERCHANT_RULE = "merchant_rule";
+    public static final String COL_MR_MERCHANT = "merchant";
+    public static final String COL_MR_CATEGORY = "category";
+    public static final String COL_MR_TYPE = "type";
+    public static final String COL_MR_HITS = "hits";
+    public static final String COL_MR_UPDATED_AT = "updated_at";
+
+    private static final String SQL_CREATE_MERCHANT_RULE =
+            "CREATE TABLE IF NOT EXISTS " + TABLE_MERCHANT_RULE + " (" +
+                    COL_MR_MERCHANT + " TEXT PRIMARY KEY, " +
+                    COL_MR_CATEGORY + " TEXT NOT NULL, " +
+                    COL_MR_TYPE + " INTEGER NOT NULL, " +
+                    COL_MR_HITS + " INTEGER NOT NULL DEFAULT 1, " +
+                    COL_MR_UPDATED_AT + " INTEGER NOT NULL)";
+
+    /** 待确认 / 未对账列表按状态过滤，数据量大时也需要索引 */
+    private static final String SQL_CREATE_INDEX_BILL_STATUS =
+            "CREATE INDEX IF NOT EXISTS idx_bill_status ON " + TABLE_BILL + "(" + COL_STATUS + ")";
+
+    private static final String SQL_CREATE_INDEX_BILL_TXN_TIME =
+            "CREATE INDEX IF NOT EXISTS idx_bill_txn_time ON " + TABLE_BILL + "(" + COL_TXN_TIME + ")";
+
     private static DbHelper instance;
 
     public static synchronized DbHelper get(Context context) {
@@ -136,6 +254,12 @@ public class DbHelper extends SQLiteOpenHelper {
         db.execSQL(SQL_CREATE_INDEX_EXT_ID);
         db.execSQL(SQL_CREATE_INDEX_SYNC_UUID);
         db.execSQL(SQL_CREATE_TOMBSTONE);
+        db.execSQL(SQL_CREATE_NOTIFY_EVENT);
+        db.execSQL(SQL_CREATE_INDEX_NE_UNIQUE);
+        db.execSQL(SQL_CREATE_INDEX_NE_TIME);
+        db.execSQL(SQL_CREATE_MERCHANT_RULE);
+        db.execSQL(SQL_CREATE_INDEX_BILL_STATUS);
+        db.execSQL(SQL_CREATE_INDEX_BILL_TXN_TIME);
     }
 
     @Override
@@ -217,6 +341,31 @@ public class DbHelper extends SQLiteOpenHelper {
             // v7 已发过一版但那版没建墓碑表（表是后来补上的），这里补建。
             // 用 IF NOT EXISTS，v8 全新安装走 onCreate 也不会重复建
             db.execSQL(SQL_CREATE_TOMBSTONE);
+        }
+        if (oldVersion < 9) {
+            // 自动记账升级：bill 全部用加列，存量账单默认「手工来源 / 普通性质 / 已确认」，
+            // 语义与升级前完全一致，不需要回填，也不会让老数据在统计里变样。
+            addColumnIfMissing(db, COL_SOURCE, " INTEGER NOT NULL DEFAULT 0");
+            addColumnIfMissing(db, COL_KIND, " INTEGER NOT NULL DEFAULT 0");
+            addColumnIfMissing(db, COL_MERCHANT, " TEXT");
+            addColumnIfMissing(db, COL_TXN_TIME, " INTEGER NOT NULL DEFAULT 0");
+            addColumnIfMissing(db, COL_STATUS, " INTEGER NOT NULL DEFAULT 1");
+            addColumnIfMissing(db, COL_RECON, " INTEGER NOT NULL DEFAULT 0");
+            addColumnIfMissing(db, COL_REFUND_OF, " TEXT");
+            addColumnIfMissing(db, COL_REFUNDED_SUM, " INTEGER NOT NULL DEFAULT 0");
+            db.execSQL(SQL_CREATE_NOTIFY_EVENT);
+            db.execSQL(SQL_CREATE_INDEX_NE_UNIQUE);
+            db.execSQL(SQL_CREATE_INDEX_NE_TIME);
+            db.execSQL(SQL_CREATE_MERCHANT_RULE);
+            db.execSQL(SQL_CREATE_INDEX_BILL_STATUS);
+            db.execSQL(SQL_CREATE_INDEX_BILL_TXN_TIME);
+        }
+    }
+
+    /** 加列前先查 PRAGMA，避免两条升级路径（v8→v9 / 全新安装）重复 ALTER 抛异常 */
+    private void addColumnIfMissing(SQLiteDatabase db, String column, String definition) {
+        if (!hasColumn(db, TABLE_BILL, column)) {
+            db.execSQL("ALTER TABLE " + TABLE_BILL + " ADD COLUMN " + column + definition);
         }
     }
 

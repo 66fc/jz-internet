@@ -51,6 +51,18 @@
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
 
+        <!-- 自动记账状态页：待确认处理、监听状态，从「我的 → 自动记账」进入 -->
+        <activity
+            android:name=".AutoAccountingActivity"
+            android:exported="false"
+            android:label="@string/auto_accounting_title" />
+
+        <!-- 未对账清单：状态页上那个数字点进来的地方，只读列表 + 标记已核对 -->
+        <activity
+            android:name=".UnreconciledActivity"
+            android:exported="false"
+            android:label="@string/auto_unrecon_title" />
+
         <!-- 通知监听：只读微信/支付宝支付通知，用户不授权则完全不工作 -->
         <service
             android:name=".service.PayNotificationService"
