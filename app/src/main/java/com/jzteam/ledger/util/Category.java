@@ -22,10 +22,14 @@ public class Category {
             "💼", "🧧", "🏆", "📈", "📦"
     };
 
-    /** 与 colors.xml 中的 cat_1 ~ cat_8 保持一致 */
+    /**
+     * 金库调性色板：低饱和土色系（铜金 / 驼棕 / 陶红 / 橄榄 / 赭石 / 紫褐 / 青灰 / 铁灰）。
+     * 旧的 8 色是高明度彩虹（蓝、紫、青），放在黑金与羊皮纸上像「贴纸」，与整体割裂。
+     * 这里保持 8 色仍可两两区分，但全部压进同一条暖土色带，金色做领色而非唯一色。
+     */
     public static final int[] COLORS = {
-            0xFFC97C6A, 0xFF6E93B8, 0xFFD9A55B, 0xFF6FA07A,
-            0xFF9C8BB5, 0xFFC27070, 0xFF5E9C97, 0xFF9AA09A
+            0xFFB8863B, 0xFF8E6B4A, 0xFF9A4B3F, 0xFF5C6E5A,
+            0xFFA2623A, 0xFF6B4A5A, 0xFF4F6D68, 0xFF6E6A60
     };
 
     /** 支出 8 类对应的矢量图标，与 EXPENSE_NAMES 顺序一致 */
@@ -39,6 +43,25 @@ public class Category {
     public static final int[] INCOME_ICONS = {
             R.drawable.ic_cat_work, R.drawable.ic_cat_gift, R.drawable.ic_cat_award,
             R.drawable.ic_cat_invest, R.drawable.ic_cat_other
+    };
+
+    /**
+     * 「记一笔」专用的写实手办图标，与 EXPENSE_NAMES / INCOME_NAMES 顺序一致。
+     * <p>
+     * 手办是彩色位图，不能跟着线稿一起 tint，所以单独一套；
+     * 分类管理页、账单列表仍走上面的矢量金线轨，两轨不会互相污染。
+     */
+    public static final int[] EXPENSE_3D_ICONS = {
+            R.drawable.ic_vault_cat3d_food, R.drawable.ic_vault_cat3d_transport,
+            R.drawable.ic_vault_cat3d_shopping, R.drawable.ic_vault_cat3d_study,
+            R.drawable.ic_vault_cat3d_fun, R.drawable.ic_vault_cat3d_medical,
+            R.drawable.ic_vault_cat3d_home, R.drawable.ic_vault_cat3d_other
+    };
+
+    public static final int[] INCOME_3D_ICONS = {
+            R.drawable.ic_vault_cat3d_work, R.drawable.ic_vault_cat3d_gift,
+            R.drawable.ic_vault_cat3d_award, R.drawable.ic_vault_cat3d_invest,
+            R.drawable.ic_vault_cat3d_other
     };
 
     /** 「其他」展开的细分分类：名字与图标一一对应，顺序不能乱 */
@@ -163,6 +186,18 @@ public class Category {
             }
         }
         return R.drawable.ic_cat_other;
+    }
+
+    /** 手办图标；自定义分类没有手办，返回 0 表示回落矢量图标 */
+    public static int icon3dOf(int type, String category) {
+        String[] names = type == Bill.TYPE_EXPENSE ? EXPENSE_NAMES : INCOME_NAMES;
+        int[] icons = type == Bill.TYPE_EXPENSE ? EXPENSE_3D_ICONS : INCOME_3D_ICONS;
+        for (int i = 0; i < names.length && i < icons.length; i++) {
+            if (names[i].equals(category)) {
+                return icons[i];
+            }
+        }
+        return 0;
     }
 
     public static int colorOf(int type, String category) {

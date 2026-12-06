@@ -300,7 +300,14 @@ public class MainActivity extends AppCompatActivity {
 
         for (int i = 0; i < NAV_ITEMS.length; i++) {
             final int section = NAV_ITEMS[i];
-            findViewById(section).setOnClickListener(v -> selectSection(section));
+            View nav = findViewById(section);
+            nav.setOnClickListener(v -> selectSection(section));
+            // 未选中项只剩 22dp 图标 + 内边距，整条底栏里会留下两段点不动的空白。
+            // 把同一个点击也挂到外层占位列上：视觉仍是「选中才展开的胶囊」，
+            // 热区却是三等分的整列，符合图标台「热区 ≥48dp、热区间距 ≥8dp」。
+            if (nav.getParent() instanceof View) {
+                ((View) nav.getParent()).setOnClickListener(v -> selectSection(section));
+            }
         }
         int startSection = savedInstanceState != null
                 ? savedInstanceState.getInt("section", R.id.nav_home) : R.id.nav_home;
@@ -314,12 +321,13 @@ public class MainActivity extends AppCompatActivity {
     }
 
     /**
-     * 切换底部导航：选中项展开成墨绿胶囊（图标 + 文字），未选中只留灰色图标。
-     * 图标和文字颜色都在这里统一刷，不依赖 selected 状态层层传递。
+     * 切换底部导航：选中项展开成金箔胶囊（墨色图标 + 墨色文字），未选中只留灰金图标。
+     * 托盘是金库黑，所以「未选中」不能用浅灰（text_sub 在深底上发闷），
+     * 「选中」也不能用金高光（金上金看不清），统一换成墨色压在金箔上。
      */
     private void selectSection(int itemId) {
-        int on = ContextCompat.getColor(this, R.color.hero_on);
-        int off = ContextCompat.getColor(this, R.color.text_sub);
+        int on = ContextCompat.getColor(this, R.color.vault);
+        int off = ContextCompat.getColor(this, R.color.nav_off);
         for (int i = 0; i < NAV_ITEMS.length; i++) {
             boolean active = NAV_ITEMS[i] == itemId;
             findViewById(NAV_ITEMS[i]).setSelected(active);

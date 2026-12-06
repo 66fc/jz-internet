@@ -1,5 +1,6 @@
 package com.jzteam.ledger;
 
+import android.content.res.ColorStateList;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -166,7 +167,8 @@ public class UnreconciledActivity extends AppCompatActivity {
         public void onBindViewHolder(@NonNull Holder h, int position) {
             final Bill bill = data.get(position);
             h.icon.setImageResource(Category.iconOf(bill.type, bill.category));
-            h.icon.setColorFilter(Category.colorOf(bill.type, bill.category));
+            h.icon.setImageTintList(ColorStateList.valueOf(
+                    ContextCompat.getColor(h.icon.getContext(), R.color.row_glyph)));
 
             String name = bill.merchant != null && !bill.merchant.isEmpty()
                     ? bill.merchant

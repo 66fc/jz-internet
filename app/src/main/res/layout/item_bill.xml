@@ -15,20 +15,16 @@
         android:paddingTop="10dp"
         android:paddingBottom="10dp">
 
-        <!-- 底色与图标色由 BillAdapter 按分类色设置 -->
-        <FrameLayout
-            android:id="@+id/icon_box"
-            android:layout_width="40dp"
-            android:layout_height="40dp">
-
-            <ImageView
-                android:id="@+id/iv_cat"
-                android:layout_width="20dp"
-                android:layout_height="20dp"
-                android:layout_gravity="center"
-                android:contentDescription="@null"
-                tools:src="@drawable/ic_cat_food" />
-        </FrameLayout>
+        <!-- 图标台 §06：列表行走金线轨，36dp 纸槽徽章 + 22dp 金线稿。
+             底色不再跟着分类变，整列都一样，眼睛才会先落到右边的金额。 -->
+        <ImageView
+            android:id="@+id/iv_cat"
+            android:layout_width="@dimen/row_badge_size"
+            android:layout_height="@dimen/row_badge_size"
+            android:background="@drawable/bg_row_badge"
+            android:contentDescription="@null"
+            android:padding="7dp"
+            tools:src="@drawable/ic_cat_food" />
 
         <LinearLayout
             android:layout_width="0dp"

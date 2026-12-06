@@ -1,12 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 选中项的墨绿胶囊，未选中透明，只留图标 -->
+<!-- 选中项的胶囊：金箔渐变（金高光→主金→金暗部）。
+     文字与图标由 MainActivity 在选中时切成金库黑，靠对比压住亮金 -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:state_selected="true">
         <shape android:shape="rectangle">
             <gradient
                 android:angle="315"
-                android:endColor="@color/hero_end"
-                android:startColor="@color/hero_start" />
+                android:centerColor="@color/gold"
+                android:endColor="@color/gold_dk"
+                android:startColor="@color/gold_hi"
+                android:type="linear" />
             <corners android:radius="26dp" />
         </shape>
     </item>

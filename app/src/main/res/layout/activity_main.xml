@@ -129,7 +129,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
-                android:fontFamily="sans-serif-medium"
+                android:fontFamily="serif"
                 android:fontFeatureSettings="tnum"
                 android:includeFontPadding="false"
                 android:letterSpacing="-0.02"
@@ -367,7 +367,8 @@
             <FrameLayout
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_weight="1">
+                android:layout_weight="1"
+                android:foreground="?attr/selectableItemBackground">
 
                 <LinearLayout
                     android:id="@+id/nav_home"
@@ -406,7 +407,8 @@
             <FrameLayout
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_weight="1">
+                android:layout_weight="1"
+                android:foreground="?attr/selectableItemBackground">
 
                 <LinearLayout
                     android:id="@+id/nav_stats"
@@ -445,7 +447,8 @@
             <FrameLayout
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_weight="1">
+                android:layout_weight="1"
+                android:foreground="?attr/selectableItemBackground">
 
                 <LinearLayout
                     android:id="@+id/nav_profile"
@@ -491,8 +494,8 @@
                 android:layout_marginStart="10dp"
                 android:contentDescription="@string/fab_add"
                 android:src="@android:drawable/ic_input_add"
-                app:backgroundTint="@color/brand_primary"
+                app:backgroundTint="@color/gold"
                 app:elevation="2dp"
-                app:tint="@color/white" />
+                app:tint="@color/vault" />
         </LinearLayout>
     </LinearLayout></LinearLayout>

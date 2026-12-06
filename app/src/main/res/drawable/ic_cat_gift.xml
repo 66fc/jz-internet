@@ -1,10 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 金库版图标集 · 单色线稿（红包：信封 + 折口）
+     24×24 视口，stroke 统一 1.6dp，round cap；颜色由调用方 tint，不写死。 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
     <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M 20 6 h -2.18 c 0.11 -0.31 0.18 -0.65 0.18 -1 0 -1.66 -1.34 -3 -3 -3 -1.05 0 -1.96 0.54 -2.5 1.35 -0.54 -0.81 -1.45 -1.35 -2.5 -1.35 -1.66 0 -3 1.34 -3 3 0 0.35 0.07 0.69 0.18 1 H 4 c -1.11 0 -1.99 0.89 -1.99 2 L 2 19 c 0 1.11 0.89 2 2 2 h 16 c 1.11 0 2 -0.89 2 -2 V 8 c 0 -1.11 -0.89 -2 -2 -2 z m -5 -2 c 0.55 0 1 0.45 1 1 s -0.45 1 -1 1 -1 -0.45 -1 -1 0.45 -1 1 -1 z M 9 4 c 0.55 0 1 0.45 1 1 s -0.45 1 -1 1 -1 -0.45 -1 -1 0.45 -1 1 -1 z m 11 15 H 4 v -2 h 16 v 2 z m 0 -5 H 4 V 8 h 5.08 L 7 10.83 8.62 12 11 8.76 l 1 -1.36 1 1.36 L 15.38 12 17 10.83 14.92 8 H 20 v 6 z" />
-
+        android:fillColor="@android:color/transparent"
+        android:pathData="M3.6 7h16.8v10.6H3.6z"
+        android:strokeColor="@android:color/white"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="1.6" />
+    <path
+        android:fillColor="@android:color/transparent"
+        android:pathData="M3.6 7l8.4 5.7L20.4 7"
+        android:strokeColor="@android:color/white"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="1.6" />
 </vector>

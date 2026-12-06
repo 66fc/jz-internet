@@ -31,7 +31,15 @@
     <dimen name="text_aux">13sp</dimen>
     <dimen name="text_tag">11sp</dimen>
 
-    <!-- 记一笔：分类格子圆角 -->
-    <dimen name="cat_chip_radius">14dp</dimen>
+    <!-- 记一笔：分类格子圆角。56dp 的金箔块配 16dp 圆角，
+         比值与图标台 64px/14px 一致；再圆就成胶囊，再方就压不住金边。 -->
+    <dimen name="cat_chip_radius">16dp</dimen>
     <dimen name="cat_cell_radius">12dp</dimen>
+    <dimen name="cat_plate_size">56dp</dimen>
+    <dimen name="cat_plate_icon">34dp</dimen>
+    <!-- 记一笔的写实手办：位图细节多，34dp 会糊成一团，实测 44dp 是清晰下限 -->
+    <dimen name="cat_plate_icon_3d">44dp</dimen>
+    <dimen name="row_badge_size">36dp</dimen>
+    <dimen name="row_badge_radius">12dp</dimen>
+    <dimen name="row_badge_icon">22dp</dimen>
 </resources>
