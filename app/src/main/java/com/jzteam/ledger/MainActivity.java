@@ -10,6 +10,7 @@ import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
+import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.net.Uri;
 import android.provider.Settings;
@@ -39,7 +40,6 @@ import androidx.viewpager2.widget.ViewPager2;
 
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.button.MaterialButton;
-import com.google.android.material.floatingactionbutton.FloatingActionButton;
 import com.google.android.material.switchmaterial.SwitchMaterial;
 import com.google.android.material.textfield.TextInputLayout;
 import com.jzteam.ledger.db.Bill;
@@ -115,7 +115,7 @@ public class MainActivity extends AppCompatActivity {
     private ViewPager2 viewPager;
     private View statsContainer;
     private View profilePage;
-    private FloatingActionButton fab;
+    private ImageButton fab;
     /** 底部导航三个分组：容器、图标、文字 id 一一对应 */
     private static final int[] NAV_ITEMS = {R.id.nav_home, R.id.nav_stats, R.id.nav_profile};
     private static final int[] NAV_ICONS = {R.id.nav_home_icon, R.id.nav_stats_icon, R.id.nav_profile_icon};
