@@ -402,12 +402,14 @@ public class BillDao {
         }
     }
 
-    /** 通知来源但尚未与官方账单核对的条数 */
+    /** 通知/截图来源但尚未与官方账单核对的条数；已忽略的不算 */
     public int countUnreconciled() {
         SQLiteDatabase db = helper.getReadableDatabase();
         try (Cursor c = db.rawQuery("SELECT COUNT(*) FROM " + DbHelper.TABLE_BILL
                         + " WHERE " + DbHelper.COL_RECON + "=" + Bill.RECON_NONE
-                        + " AND " + DbHelper.COL_SOURCE + "=" + Bill.SOURCE_NOTIFY,
+                        + " AND " + DbHelper.COL_SOURCE + " IN ("
+                        + Bill.SOURCE_NOTIFY + "," + Bill.SOURCE_SCREENSHOT + ")"
+                        + " AND " + DbHelper.COL_STATUS + "<>" + Bill.STATUS_IGNORED,
                 null)) {
             return c.moveToFirst() ? c.getInt(0) : 0;
         }
@@ -426,7 +428,8 @@ public class BillDao {
         String order = DbHelper.COL_TXN_TIME + " DESC, " + DbHelper.COL_ID + " DESC";
         try (Cursor c = db.query(DbHelper.TABLE_BILL, null,
                 DbHelper.COL_RECON + "=" + Bill.RECON_NONE
-                        + " AND " + DbHelper.COL_SOURCE + "=" + Bill.SOURCE_NOTIFY
+                        + " AND " + DbHelper.COL_SOURCE + " IN ("
+                        + Bill.SOURCE_NOTIFY + "," + Bill.SOURCE_SCREENSHOT + ")"
                         + " AND " + DbHelper.COL_STATUS + "<>" + Bill.STATUS_IGNORED,
                 null, null, null, order, String.valueOf(limit))) {
             while (c.moveToNext()) {
@@ -477,13 +480,28 @@ public class BillDao {
      * @param windowMs  时间窗（毫秒）
      */
     public List<Bill> findCandidates(long amountFen, String merchant, long txnTime, long windowMs) {
+        return findCandidates(amountFen, merchant, txnTime, windowMs, false);
+    }
+
+    /**
+     * @param allowNullMerchant 为 true 时，商户为空的账单也算候选。
+     *                          只用于截图与通知互相找同一笔：截图没识别到商户时，
+     *                          仍要能和带商户的通知对上，否则会重复记两笔。
+     */
+    public List<Bill> findCandidates(long amountFen, String merchant, long txnTime, long windowMs,
+                                     boolean allowNullMerchant) {
         SQLiteDatabase db = helper.getReadableDatabase();
         StringBuilder where = new StringBuilder(DbHelper.COL_AMOUNT + "=? AND "
                 + DbHelper.COL_STATUS + "<>" + Bill.STATUS_IGNORED);
         List<String> args = new ArrayList<>();
         args.add(String.valueOf(amountFen));
         if (merchant != null && !merchant.isEmpty()) {
-            where.append(" AND ").append(DbHelper.COL_MERCHANT).append("=?");
+            if (allowNullMerchant) {
+                where.append(" AND (").append(DbHelper.COL_MERCHANT).append("=? OR ")
+                        .append(DbHelper.COL_MERCHANT).append(" IS NULL)");
+            } else {
+                where.append(" AND ").append(DbHelper.COL_MERCHANT).append("=?");
+            }
             args.add(merchant);
         }
         if (txnTime > 0) {
@@ -637,7 +655,8 @@ public class BillDao {
         SQLiteDatabase db = helper.getReadableDatabase();
         List<Bill> list = new ArrayList<>();
         try (Cursor c = db.query(DbHelper.TABLE_BILL, null,
-                DbHelper.COL_SOURCE + "=" + Bill.SOURCE_NOTIFY
+                DbHelper.COL_SOURCE + " IN ("
+                        + Bill.SOURCE_NOTIFY + "," + Bill.SOURCE_SCREENSHOT + ")"
                         + " AND " + DbHelper.COL_RECON + "=" + Bill.RECON_NONE
                         + " AND " + DbHelper.COL_STATUS + "<>" + Bill.STATUS_IGNORED
                         + " AND " + DbHelper.COL_DATE + ">=? AND " + DbHelper.COL_DATE + "<=?",
@@ -707,7 +726,8 @@ public class BillDao {
         SQLiteDatabase db = helper.getReadableDatabase();
         try (Cursor c = db.rawQuery("SELECT MAX(COALESCE(NULLIF(" + DbHelper.COL_TXN_TIME + ",0),"
                         + DbHelper.COL_CREATED_AT + ")) FROM " + DbHelper.TABLE_BILL
-                        + " WHERE " + DbHelper.COL_SOURCE + "=" + Bill.SOURCE_NOTIFY,
+                        + " WHERE " + DbHelper.COL_SOURCE + " IN ("
+                        + Bill.SOURCE_NOTIFY + "," + Bill.SOURCE_SCREENSHOT + ")",
                 null)) {
             return c.moveToFirst() ? c.getLong(0) : 0L;
         }

@@ -27,8 +27,12 @@ public class AutoPoster {
 
     /** 自动入账的置信度门槛 */
     public static final int AUTO_THRESHOLD = 70;
+    /** 截图识别门槛更高：截图里没有订单号时，宁可让用户确认一次 */
+    public static final int SCREENSHOT_AUTO_THRESHOLD = 85;
     /** 候选匹配窗口：只用来找「可能是同一笔」的账单，不是合并依据 */
     public static final long MATCH_WINDOW_MS = 90_000L;
+    /** 通知与截图互相找候选时放宽到 2 分钟：用户截屏通常会比支付晚几秒到几十秒 */
+    public static final long CROSS_SOURCE_WINDOW_MS = 120_000L;
     /** 退款可以关联多久以内的原交易 */
     public static final long REFUND_MAX_AGE_MS = 30L * 24 * 3600 * 1000;
 
@@ -73,7 +77,24 @@ public class AutoPoster {
             }
         }
 
-        List<Bill> candidates = normalCandidates(txn);
+        List<Bill> candidates = normalCandidates(txn, MATCH_WINDOW_MS, false);
+        Bill crossSource = singleCrossSourceCandidate(txn, candidates);
+        if (crossSource != null) {
+            confirmIfPending(crossSource);
+            return Result.of(DbHelper.NE_STATE_POSTED, crossSource.syncUuid,
+                    "与已有" + sourceLabel(crossSource.source) + "账单为同一笔，复用");
+        }
+        // 90 秒内没有候选时，再放宽到 2 分钟只找「另一种自动来源」：
+        // 截图常常比支付通知晚几十秒，不能因此重复记一笔。
+        if (candidates.isEmpty() && Bill.isAutoSource(txn.billSource)) {
+            List<Bill> wider = normalCandidates(txn, CROSS_SOURCE_WINDOW_MS, true);
+            crossSource = singleCrossSourceCandidate(txn, wider);
+            if (crossSource != null) {
+                confirmIfPending(crossSource);
+                return Result.of(DbHelper.NE_STATE_POSTED, crossSource.syncUuid,
+                        "与已有" + sourceLabel(crossSource.source) + "账单为同一笔，复用");
+            }
+        }
         // 有候选也不能直接合并：可能是同一笔的重发，也可能是同一分钟内的第二笔真实消费。
         // 两者在数据上无法区分（金额、商户、时间全都一样），按需求「歧义进待确认」处理。
         if (!candidates.isEmpty()) {
@@ -86,7 +107,9 @@ public class AutoPoster {
         // 普通消费缺商户 = 不知道钱花给谁，必须人工确认；
         // 转账/红包/收款本来就没有商户，不该因为这点卡住自动入账。
         boolean needsMerchant = txn.kind == Bill.KIND_NORMAL || txn.kind == Bill.KIND_REFUND;
-        if (txn.confidence < AUTO_THRESHOLD || (needsMerchant && txn.merchant == null)) {
+        int threshold = txn.billSource == Bill.SOURCE_SCREENSHOT
+                ? SCREENSHOT_AUTO_THRESHOLD : AUTO_THRESHOLD;
+        if (txn.confidence < threshold || (needsMerchant && txn.merchant == null)) {
             Bill pending = save(txn, resolveCategory(txn), Bill.STATUS_PENDING);
             return Result.of(DbHelper.NE_STATE_PENDING, pending == null ? null : pending.syncUuid,
                     txn.merchant == null ? "未识别到商户" : "置信度不足（" + txn.confidence + "）");
@@ -156,8 +179,9 @@ public class AutoPoster {
      * 但它们绝不可能是同一笔，不先按方向过滤就会凭空造出「歧义」把自动入账卡住。
      * 转账/红包/收款这类特殊性质同理，性质不同就不能互为候选。
      */
-    private List<Bill> normalCandidates(ParsedTxn txn) {
-        List<Bill> all = dao.findCandidates(txn.amountFen, txn.merchant, txn.txnTime, MATCH_WINDOW_MS);
+    private List<Bill> normalCandidates(ParsedTxn txn, long windowMs, boolean allowNullMerchant) {
+        List<Bill> all = dao.findCandidates(txn.amountFen, txn.merchant, txn.txnTime, windowMs,
+                allowNullMerchant);
         List<Bill> list = new ArrayList<>();
         for (Bill b : all) {
             if (b.kind == Bill.KIND_REFUND || b.type != txn.type) {
@@ -169,6 +193,34 @@ public class AutoPoster {
             list.add(b);
         }
         return list;
+    }
+
+    /**
+     * 候选里是否只有一条「另一种自动来源」的账单，可以安全复用。
+     * <p>
+     * 只在通知/截图两种来源之间合并：同一来源的重复推送仍然按歧义处理，
+     * 手工账和导入账也不自动合并，避免把用户自己记的那笔吞掉。
+     */
+    private Bill singleCrossSourceCandidate(ParsedTxn txn, List<Bill> candidates) {
+        if (candidates == null || candidates.size() != 1
+                || !Bill.isAutoSource(txn.billSource)) {
+            return null;
+        }
+        Bill b = candidates.get(0);
+        if (!Bill.isAutoSource(b.source) || b.source == txn.billSource
+                || b.kind != txn.kind) {
+            return null;
+        }
+        long billTime = b.txnTime > 0 ? b.txnTime : b.createdAt;
+        if (txn.txnTime > 0 && billTime > 0
+                && Math.abs(billTime - txn.txnTime) > CROSS_SOURCE_WINDOW_MS) {
+            return null;
+        }
+        return b;
+    }
+
+    private static String sourceLabel(int source) {
+        return source == Bill.SOURCE_SCREENSHOT ? "截图" : "通知";
     }
 
     /** 候选是待确认的，说明用户还没处理；这次匹配成功就顺手确认掉 */
@@ -207,7 +259,7 @@ public class AutoPoster {
         bill.date = dayOf(bill.txnTime);
         bill.note = noteOf(txn);
         bill.createdAt = System.currentTimeMillis();
-        bill.source = Bill.SOURCE_NOTIFY;
+        bill.source = txn.billSource;
         bill.merchant = txn.merchant;
         bill.status = status;
         bill.recon = Bill.RECON_NONE;
@@ -230,6 +282,9 @@ public class AutoPoster {
 
     private String noteOf(ParsedTxn txn) {
         String base = txn.merchant;
+        if ((base == null || base.isEmpty()) && txn.billSource == Bill.SOURCE_SCREENSHOT) {
+            base = "截图记账";
+        }
         if (base == null || base.isEmpty()) {
             base = txn.text == null ? "" : txn.text;
         }

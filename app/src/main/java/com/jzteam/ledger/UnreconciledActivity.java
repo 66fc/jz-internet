@@ -46,6 +46,7 @@ public class UnreconciledActivity extends AppCompatActivity {
     private RecyclerView rv;
     private View empty;
     private TextView tvTotal;
+    private TextView tvClear;
     private com.google.android.material.button.MaterialButton btnMarkAll;
     private final List<Bill> data = new ArrayList<>();
     private Adapter adapter;
@@ -60,6 +61,7 @@ public class UnreconciledActivity extends AppCompatActivity {
         rv = findViewById(R.id.rv_unrecon);
         empty = findViewById(R.id.ll_empty);
         tvTotal = findViewById(R.id.tv_unrecon_total);
+        tvClear = findViewById(R.id.tv_unrecon_clear);
         btnMarkAll = findViewById(R.id.btn_mark_all);
 
         adapter = new Adapter();
@@ -67,6 +69,7 @@ public class UnreconciledActivity extends AppCompatActivity {
         rv.setAdapter(adapter);
 
         btnMarkAll.setOnClickListener(v -> confirmMarkAll());
+        tvClear.setOnClickListener(v -> confirmMarkAll());
         load();
     }
 
@@ -98,6 +101,7 @@ public class UnreconciledActivity extends AppCompatActivity {
         // 空的时候别再解释「这些交易为什么只有通知」——那是在给不存在的行做注解
         findViewById(R.id.tv_unrecon_desc).setVisibility(isEmpty ? View.GONE : View.VISIBLE);
         tvTotal.setText(isEmpty ? "" : getString(R.string.auto_status_count, data.size()));
+        tvClear.setVisibility(isEmpty ? View.GONE : View.VISIBLE);
         btnMarkAll.setVisibility(isEmpty ? View.GONE : View.VISIBLE);
         btnMarkAll.setText(getString(R.string.auto_unrecon_mark_all, data.size()));
     }

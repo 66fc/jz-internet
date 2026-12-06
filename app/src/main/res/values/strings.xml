@@ -123,7 +123,7 @@
     <string name="profile_card_footer">JZ · PRIVATE LEDGER</string>
     <string name="profile_title">我的金库</string>
     <string name="profile_about">关于小账本</string>
-    <string name="profile_version">v1.8</string>
+    <string name="profile_version">v1.8.1</string>
     <string name="profile_section_settings">设置</string>
     <string name="profile_section_other">其他</string>
     <string name="profile_export">导出账单 CSV</string>
@@ -377,6 +377,35 @@
     <string name="pay_capture_posted_title">已自动记账 %1$s</string>
     <string name="pay_capture_posted_text">%1$s · 可在「自动记账」里修改</string>
 
+    <!-- 截图记账 -->
+    <string name="screenshot_auto_title">截图自动记账</string>
+    <string name="screenshot_auto_subtitle">支付后按截屏键，自动识别金额和商户</string>
+    <string name="screenshot_permission">相册权限</string>
+    <string name="screenshot_permission_allowed">已允许</string>
+    <string name="screenshot_permission_denied">未允许</string>
+    <string name="screenshot_permission_partial">仅部分照片</string>
+    <string name="screenshot_last_recognized">最近识别</string>
+    <string name="screenshot_privacy">只在本机识别，不上传</string>
+    <string name="screenshot_manual">识别最近一张截图 ›</string>
+    <string name="screenshot_recognizing">正在识别截图…</string>
+    <string name="screenshot_none">暂无</string>
+    <string name="screenshot_permission_required">需要相册权限才能识别截图</string>
+    <string name="screenshot_permission_denied_toast">没有相册权限，无法读取截图</string>
+    <string name="screenshot_no_recent">没有找到可识别的截图</string>
+    <string name="screenshot_pick_failed">没有选中图片</string>
+    <string name="screenshot_recognized_posted">已自动入账 %1$s</string>
+    <string name="screenshot_recognized_pending">已识别 %1$s，待确认</string>
+    <string name="screenshot_recognized_failed">没有识别到可入账的支付信息</string>
+    <string name="screenshot_watch_channel_name">截图记账</string>
+    <string name="screenshot_watch_channel_desc">监听新截图并在本机识别支付信息</string>
+    <string name="screenshot_watch_title">截图记账已开启</string>
+    <string name="screenshot_watch_text">支付后截屏，自动识别金额和商户</string>
+    <string name="screenshot_posted_title">已自动入账 %1$s</string>
+    <string name="screenshot_posted_text">%1$s · 来自截图</string>
+    <string name="screenshot_pending_title">已识别 %1$s，待你确认</string>
+    <string name="screenshot_pending_text">%1$s · 来自截图，点一下核对</string>
+
+
     <!-- 自动记账状态页 -->
     <string name="auto_accounting_title">自动记账</string>
     <string name="auto_status_wechat">微信通知监听</string>
@@ -404,6 +433,7 @@
     <string name="auto_source_manual">手工</string>
     <string name="auto_source_notify">通知</string>
     <string name="auto_source_import">导入</string>
+    <string name="auto_source_screenshot">截图</string>
 
     <!-- 未对账清单页 -->
     <string name="auto_unrecon_title">未对账</string>
@@ -413,6 +443,7 @@
     <string name="auto_unrecon_tag">仅通知</string>
     <string name="auto_unrecon_mark">标记已核对</string>
     <string name="auto_unrecon_mark_all">全部标记为已核对（%1$d 笔）</string>
+    <string name="auto_unrecon_clear">清空</string>
     <string name="auto_unrecon_mark_title">全部标记为已核对？</string>
     <string name="auto_unrecon_mark_msg">这 %1$d 笔会从未对账清单里移除，账单与统计都不变。之后导入包含这些交易的官方账单时，仍会按单号去重，不会重复记账。</string>
     <string name="auto_unrecon_mark_done">已标记 %1$d 笔</string>

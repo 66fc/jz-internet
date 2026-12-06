@@ -199,12 +199,15 @@ public class BillAdapter extends BaseAdapter {
         String note = bill.note == null ? "" : bill.note.trim();
         // 自动入账 / 导入产生的账单要能一眼认出来源，否则用户会怀疑「我没记过这笔」
         String srcTag = null;
-        if (bill.source == Bill.SOURCE_NOTIFY) {
+        // 待确认优先级最高：不管来源是什么，用户先要知道这笔还需要自己确认
+        if (bill.status == Bill.STATUS_PENDING) {
+            srcTag = ctx.getString(R.string.auto_pending_title);
+        } else if (bill.source == Bill.SOURCE_NOTIFY) {
             srcTag = ctx.getString(R.string.auto_source_notify);
         } else if (bill.source == Bill.SOURCE_IMPORT) {
             srcTag = ctx.getString(R.string.auto_source_import);
-        } else if (bill.status == Bill.STATUS_PENDING) {
-            srcTag = ctx.getString(R.string.auto_pending_title);
+        } else if (bill.source == Bill.SOURCE_SCREENSHOT) {
+            srcTag = ctx.getString(R.string.auto_source_screenshot);
         }
         if (item.showDate) {
             // 平铺排序时没有日期头，副标题补上日期，否则看不出这笔是哪天的

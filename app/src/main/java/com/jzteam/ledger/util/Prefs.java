@@ -392,6 +392,19 @@ public class Prefs {
         sp.edit().putBoolean(KEY_NOTIFY_SAMPLE, on).apply();
     }
 
+    // ---------------- 截图记账 ----------------
+
+    private static final String KEY_SCREENSHOT_ENABLED = "screenshot_enabled";
+
+    /** 截图自动记账开关，默认关闭：必须先由用户授予相册权限并明确打开 */
+    public boolean isScreenshotEnabled() {
+        return sp.getBoolean(KEY_SCREENSHOT_ENABLED, false);
+    }
+
+    public void setScreenshotEnabled(boolean enabled) {
+        sp.edit().putBoolean(KEY_SCREENSHOT_ENABLED, enabled).apply();
+    }
+
     // ---------------- 云同步 ----------------
 
     /** 上次同步拿到的 serverTime，下次作为 since 回传；换账号时必须清掉 */

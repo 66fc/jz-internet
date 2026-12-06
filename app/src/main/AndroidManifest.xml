@@ -9,8 +9,12 @@
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <!-- Android 13（API 33）起，发通知需要运行时权限；targetSdk 32 下系统会自动授予 -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <!-- 前台服务 + 常驻通知（Android 9 起 startForeground 需要该权限） -->
+    <!-- 前台服务：月度统计任务使用 -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <!-- 截图记账：读取相册里的截图（Android 13+ 用细分权限，旧版本用存储权限） -->
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
     <!-- 外币记账：拉取汇率（HttpURLConnection 走 https） -->
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- 联网前先判断网络状态：离线时不必白等 6 秒超时（普通权限，不弹授权框） -->

@@ -71,6 +71,14 @@ public class PayNotificationService extends NotificationListenerService {
     public void onCreate() {
         super.onCreate();
         router(this);
+        // 截图监听搭在系统已绑定的通知监听服务上，不再额外起前台服务，也就没有常驻通知
+        ScreenshotWatcher.sync(this);
+    }
+
+    @Override
+    public void onDestroy() {
+        ScreenshotWatcher.stop(this);
+        super.onDestroy();
     }
 
     /** 懒初始化：服务可能没被创建就先来了注入调用，两者共用同一个实例 */
@@ -87,6 +95,8 @@ public class PayNotificationService extends NotificationListenerService {
         // 排查「通知使用权给了但没反应」时，先看这一行
         Log.i(TAG, "通知监听已连接");
         new Prefs(this).setNotifyListenerConnected(true);
+        // 系统重连后补注册截图监听；重复调用是幂等的
+        ScreenshotWatcher.sync(this);
     }
 
     @Override
@@ -295,8 +305,8 @@ public class PayNotificationService extends NotificationListenerService {
         return result.reason == null ? "" : result.reason;
     }
 
-    private static void showNotification(Context ctx, String title, String text, int icon,
-                                         boolean alert) {
+    static void showNotification(Context ctx, String title, String text, int icon,
+                                 boolean alert) {
         NotificationManager manager = (NotificationManager) ctx.getSystemService(NOTIFICATION_SERVICE);
         if (manager == null) {
             return;

@@ -15,8 +15,10 @@ public class ParsedTxn {
 
     /** 来源包名 */
     public String pkg;
-    /** 来源名称（微信支付 / 支付宝），落库时写进备注便于追溯 */
+    /** 来源名称（微信支付 / 支付宝 / 截图），落库时写进备注便于追溯 */
     public String sourceName;
+    /** 账单来源，见 Bill.SOURCE_*；默认通知来源 */
+    public int billSource = Bill.SOURCE_NOTIFY;
     /** 系统给这条通知的唯一 key（StatusBarNotification.getKey()） */
     public String notifKey;
     public String title = "";

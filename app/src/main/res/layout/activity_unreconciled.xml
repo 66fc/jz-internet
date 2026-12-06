@@ -40,6 +40,20 @@
             android:textColor="@color/text_sub"
             android:textSize="13sp"
             tools:text="12 笔" />
+
+        <TextView
+            android:id="@+id/tv_unrecon_clear"
+            android:layout_width="wrap_content"
+            android:layout_height="40dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:gravity="center"
+            android:paddingStart="12dp"
+            android:paddingEnd="4dp"
+            android:text="@string/auto_unrecon_clear"
+            android:textColor="@color/brand_primary"
+            android:textSize="13sp"
+            android:visibility="gone"
+            tools:visibility="visible" />
     </LinearLayout>
 
     <View

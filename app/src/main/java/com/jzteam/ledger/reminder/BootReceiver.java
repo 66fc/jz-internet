@@ -56,6 +56,16 @@ public class BootReceiver extends BroadcastReceiver {
             com.jzteam.ledger.service.SyncJobScheduler.schedule(app);
         }
 
+        // 4）截图记账：不开前台服务，直接同步一次观察者；
+        //    真正的常驻宿主是系统绑定的通知监听服务，开机后它会再次 sync。
+        if (prefs.isScreenshotEnabled()) {
+            try {
+                com.jzteam.ledger.service.ScreenshotWatcher.sync(app);
+            } catch (RuntimeException e) {
+                Log.w(TAG, "恢复截图监听失败", e);
+            }
+        }
+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             // 渠道要在任何通知之前建好，开机时补建一次，保证系统重启后渠道没被清
             com.jzteam.ledger.util.Notifications.ensureChannels(app);

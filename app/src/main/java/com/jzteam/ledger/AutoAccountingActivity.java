@@ -1,11 +1,13 @@
 package com.jzteam.ledger;
 
+import android.Manifest;
 import android.content.Intent;
 import android.content.res.ColorStateList;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.provider.MediaStore;
 import android.provider.Settings;
 import android.view.View;
 import android.widget.ImageButton;
@@ -27,7 +29,11 @@ import com.jzteam.ledger.auto.AlipayParser;
 import com.jzteam.ledger.db.Bill;
 import com.jzteam.ledger.db.BillDao;
 import com.jzteam.ledger.db.DbHelper;
+import com.jzteam.ledger.screenshot.ScreenshotPayParser;
+import com.jzteam.ledger.screenshot.ScreenshotProcessor;
+import com.jzteam.ledger.screenshot.ScreenshotRouter;
 import com.jzteam.ledger.service.PayNotificationService;
+import com.jzteam.ledger.service.ScreenshotWatcher;
 import com.jzteam.ledger.util.Category;
 import com.jzteam.ledger.util.DbExecutor;
 import com.jzteam.ledger.util.MoneyUtil;
@@ -47,6 +53,9 @@ import java.util.Set;
  */
 public class AutoAccountingActivity extends AppCompatActivity {
 
+    private static final int REQ_SCREENSHOT_PERMISSION = 4101;
+    private static final int REQ_PICK_SCREENSHOT = 4102;
+
     private Prefs prefs;
     private BillDao dao;
     private NotifyEventStore events;
@@ -60,6 +69,11 @@ public class AutoAccountingActivity extends AppCompatActivity {
     private TextView tvLastFailed;
     private TextView tvPendingEmpty;
     private LinearLayout llPending;
+
+    private SwitchMaterial swScreenshot;
+    private TextView tvScreenshotPermission;
+    private TextView tvScreenshotLast;
+    private boolean bindingScreenshotSwitch;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -84,8 +98,172 @@ public class AutoAccountingActivity extends AppCompatActivity {
         tvPendingEmpty = findViewById(R.id.tv_pending_empty);
         llPending = findViewById(R.id.ll_pending);
 
+        bindScreenshotCard();
         findViewById(R.id.btn_open_settings).setOnClickListener(v -> openListenerSettings());
         bindSampleBox();
+    }
+
+    private void bindScreenshotCard() {
+        swScreenshot = findViewById(R.id.sw_screenshot);
+        tvScreenshotPermission = findViewById(R.id.tv_screenshot_permission);
+        tvScreenshotLast = findViewById(R.id.tv_screenshot_last);
+        swScreenshot.setOnCheckedChangeListener((button, checked) -> {
+            if (bindingScreenshotSwitch) {
+                return;
+            }
+            if (!checked) {
+                prefs.setScreenshotEnabled(false);
+                ScreenshotWatcher.stop(this);
+                refreshScreenshotCard();
+                return;
+            }
+            if (hasScreenshotPermission()) {
+                prefs.setScreenshotEnabled(true);
+                ScreenshotWatcher.start(this);
+                refreshScreenshotCard();
+            } else {
+                requestScreenshotPermission();
+            }
+        });
+        findViewById(R.id.tv_screenshot_manual).setOnClickListener(v -> pickScreenshot());
+    }
+
+    private void refreshScreenshotCard() {
+        boolean enabled = prefs.isScreenshotEnabled();
+        bindingScreenshotSwitch = true;
+        swScreenshot.setChecked(enabled);
+        bindingScreenshotSwitch = false;
+
+        if (hasScreenshotPermission()) {
+            tvScreenshotPermission.setText(R.string.screenshot_permission_allowed);
+            tvScreenshotPermission.setTextColor(getColorCompat(R.color.brand_primary));
+        } else if (hasPartialPhotoPermission()) {
+            tvScreenshotPermission.setText(R.string.screenshot_permission_partial);
+            tvScreenshotPermission.setTextColor(getColorCompat(R.color.brand_accent));
+        } else {
+            tvScreenshotPermission.setText(R.string.screenshot_permission_denied);
+            tvScreenshotPermission.setTextColor(getColorCompat(R.color.expense_red));
+        }
+
+        long last = events.lastReceivedAt(ScreenshotPayParser.PKG);
+        tvScreenshotLast.setText(last <= 0 ? getString(R.string.screenshot_none)
+                : formatTime(last));
+
+        // 权限被系统回收后，开关不能继续显示为「开」
+        if (enabled && !hasScreenshotPermission() && !hasPartialPhotoPermission()) {
+            prefs.setScreenshotEnabled(false);
+            ScreenshotWatcher.stop(this);
+            bindingScreenshotSwitch = true;
+            swScreenshot.setChecked(false);
+            bindingScreenshotSwitch = false;
+        }
+    }
+
+    private void requestScreenshotPermission() {
+        String[] permissions;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            permissions = new String[]{
+                    Manifest.permission.READ_MEDIA_IMAGES,
+                    Manifest.permission.READ_EXTERNAL_STORAGE
+            };
+        } else {
+            permissions = new String[]{Manifest.permission.READ_EXTERNAL_STORAGE};
+        }
+        requestPermissions(permissions, REQ_SCREENSHOT_PERMISSION);
+    }
+
+    private boolean hasScreenshotPermission() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_MEDIA_IMAGES)
+                    == PackageManager.PERMISSION_GRANTED) {
+                return true;
+            }
+        }
+        // targetSdk 32 在 Android 13+ 仍可能走旧存储权限；两条都检查，避免误判
+        return ContextCompat.checkSelfPermission(this, Manifest.permission.READ_EXTERNAL_STORAGE)
+                == PackageManager.PERMISSION_GRANTED;
+    }
+
+    /** Android 14 的「仅选择部分照片」：开关可以开，但服务只能看到用户选中的截图 */
+    private boolean hasPartialPhotoPermission() {
+        if (Build.VERSION.SDK_INT < 34) {
+            return false;
+        }
+        return ContextCompat.checkSelfPermission(this,
+                "android.permission.READ_MEDIA_VISUAL_USER_SELECTED")
+                == PackageManager.PERMISSION_GRANTED;
+    }
+
+    private void pickScreenshot() {
+        Intent intent = new Intent(Intent.ACTION_PICK,
+                MediaStore.Images.Media.EXTERNAL_CONTENT_URI);
+        intent.setType("image/*");
+        try {
+            startActivityForResult(intent, REQ_PICK_SCREENSHOT);
+        } catch (RuntimeException e) {
+            Toast.makeText(this, R.string.screenshot_no_recent, Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions,
+                                           int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode != REQ_SCREENSHOT_PERMISSION) {
+            return;
+        }
+        boolean granted = hasScreenshotPermission() || hasPartialPhotoPermission();
+        prefs.setScreenshotEnabled(granted);
+        bindingScreenshotSwitch = true;
+        swScreenshot.setChecked(granted);
+        bindingScreenshotSwitch = false;
+        if (granted) {
+            ScreenshotWatcher.start(this);
+        } else {
+            Toast.makeText(this, R.string.screenshot_permission_required, Toast.LENGTH_SHORT).show();
+        }
+        refreshScreenshotCard();
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != REQ_PICK_SCREENSHOT) {
+            return;
+        }
+        if (resultCode != RESULT_OK || data == null || data.getData() == null) {
+            return;
+        }
+        final Uri uri = data.getData();
+        Toast.makeText(this, R.string.screenshot_recognizing, Toast.LENGTH_SHORT).show();
+        DbExecutor.io(() -> {
+            final ScreenshotRouter.Result result = ScreenshotProcessor.processBlocking(
+                    getApplicationContext(), uri, System.currentTimeMillis());
+            DbExecutor.main(() -> {
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
+                showManualResult(result);
+                refresh();
+            });
+        });
+    }
+
+    private void showManualResult(ScreenshotRouter.Result result) {
+        if (result == null) {
+            Toast.makeText(this, R.string.screenshot_recognized_failed, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String amount = result.txn == null ? "" : MoneyUtil.format(result.txn.amountFen);
+        if (result.state == DbHelper.NE_STATE_POSTED) {
+            Toast.makeText(this, getString(R.string.screenshot_recognized_posted, amount),
+                    Toast.LENGTH_SHORT).show();
+        } else if (result.state == DbHelper.NE_STATE_PENDING) {
+            Toast.makeText(this, getString(R.string.screenshot_recognized_pending, amount),
+                    Toast.LENGTH_SHORT).show();
+        } else {
+            Toast.makeText(this, R.string.screenshot_recognized_failed, Toast.LENGTH_SHORT).show();
+        }
     }
 
     /**
@@ -131,10 +309,16 @@ public class AutoAccountingActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        // 从系统设置授权回来时，服务可能还没启动；这里补一次（已运行则只是重复 start）
+        if (prefs.isScreenshotEnabled()
+                && (hasScreenshotPermission() || hasPartialPhotoPermission())) {
+            ScreenshotWatcher.sync(this);
+        }
         refresh();
     }
 
     private void refresh() {
+        refreshScreenshotCard();
         boolean enabled = listenerEnabled();
         int onRes = enabled ? R.string.auto_status_on : R.string.auto_status_off;
         tvStateWechat.setText(onRes);
@@ -166,7 +350,17 @@ public class AutoAccountingActivity extends AppCompatActivity {
         tvUnreconCount.setText(getString(R.string.auto_status_count, dao.countUnreconciled()));
 
         NotifyEventStore.Event failed = events.latestFailed();
-        if (failed == null) {
+        NotifyEventStore.Event posted = events.latestPosted();
+        // 后来已经成功入账时，旧的失败记录不再占着「最近解析失败」——否则用户会以为
+        // 新版本仍然没修好，实际只是历史失败还挂在页面上。
+        boolean staleFailure = failed != null && posted != null
+                && posted.receivedAt >= failed.receivedAt;
+        // 通知中心/本应用设置页的截图会被当成「失败」，但它根本不是支付凭证；
+        // 这种历史记录不再挂在「最近解析失败」上误导用户。
+        if (failed != null && ScreenshotPayParser.isSystemOrAppScreen(failed.text)) {
+            staleFailure = true;
+        }
+        if (failed == null || staleFailure) {
             tvLastFailed.setText(R.string.auto_status_none);
             tvLastFailed.setTextColor(getColorCompat(R.color.text_sub));
         } else {
@@ -319,3 +513,4 @@ public class AutoAccountingActivity extends AppCompatActivity {
         return one.length() <= 60 ? one : one.substring(0, 60) + "…";
     }
 }
+
