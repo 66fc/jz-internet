@@ -148,7 +148,7 @@
     <string name="category_builtin_only">内置分类</string>
     <string name="category_custom_count">%1$d 个自定义</string>
     <string name="more_category_title">更多分类</string>
-    <string name="more_category_desc">点一个分类加入你的分类列表，下次直接可选</string>
+    <string name="more_category_desc">点一个分类，这一笔就记在它名下</string>
 
     <!-- 导入 / 通知监听 / 隐私 -->
     <string name="profile_import">导入账单 CSV</string>

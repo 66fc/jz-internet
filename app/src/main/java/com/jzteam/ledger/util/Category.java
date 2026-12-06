@@ -102,13 +102,70 @@ public class Category {
     private static volatile String[] mergedExpense = EXPENSE_NAMES.clone();
     private static volatile String[] mergedIncome = INCOME_NAMES.clone();
 
+    /** 是否是「其他」弹层里的细分分类：这些名字只用于记账，不占主分类格 */
+    public static boolean isMore(String name) {
+        if (name == null) {
+            return false;
+        }
+        for (String s : MORE_NAMES) {
+            if (s.equals(name)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * 清洗自定义分类：内置名、细分名、重名一律剔掉。
+     * <p>
+     * 早期版本把「其他」里点过的细分（外卖、停车…）也写进了自定义列表，
+     * 结果主分类格末尾长出一排和弹层重复的格子。这里在读入时顺手抹掉，
+     * 只有真的被改过才回写，避免每次启动都做一次无意义的写入。
+     */
+    private static java.util.List<String> sanitize(int type, java.util.List<String> raw) {
+        String[] base = type == Bill.TYPE_EXPENSE ? EXPENSE_NAMES : INCOME_NAMES;
+        java.util.List<String> clean = new java.util.ArrayList<>(raw.size());
+        for (String name : raw) {
+            if (name == null || name.isEmpty() || isMore(name)) {
+                continue;
+            }
+            boolean dup = false;
+            for (String b : base) {
+                if (b.equals(name)) {
+                    dup = true;
+                    break;
+                }
+            }
+            if (!dup) {
+                for (String c : clean) {
+                    if (c.equals(name)) {
+                        dup = true;
+                        break;
+                    }
+                }
+            }
+            if (!dup) {
+                clean.add(name);
+            }
+        }
+        return clean;
+    }
+
     /** 从本地设置读取自定义分类，界面层在 onCreate / 分类有改动时调用 */
     public static synchronized void refresh(android.content.Context context) {
         Prefs prefs = new Prefs(context);
+        java.util.List<String> rawExpense = prefs.getCustomCategories(Bill.TYPE_EXPENSE);
+        java.util.List<String> rawIncome = prefs.getCustomCategories(Bill.TYPE_INCOME);
         java.util.List<String> expense = java.util.Collections.unmodifiableList(
-                new java.util.ArrayList<>(prefs.getCustomCategories(Bill.TYPE_EXPENSE)));
+                sanitize(Bill.TYPE_EXPENSE, rawExpense));
         java.util.List<String> income = java.util.Collections.unmodifiableList(
-                new java.util.ArrayList<>(prefs.getCustomCategories(Bill.TYPE_INCOME)));
+                sanitize(Bill.TYPE_INCOME, rawIncome));
+        if (expense.size() != rawExpense.size()) {
+            prefs.setCustomCategories(Bill.TYPE_EXPENSE, expense);
+        }
+        if (income.size() != rawIncome.size()) {
+            prefs.setCustomCategories(Bill.TYPE_INCOME, income);
+        }
         // 先备好合并结果再换引用，避免「快照换了但合并数组还没重建」的窗口
         String[] mergedExp = merge(EXPENSE_NAMES, expense);
         String[] mergedInc = merge(INCOME_NAMES, income);

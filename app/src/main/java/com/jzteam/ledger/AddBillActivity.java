@@ -350,7 +350,10 @@ public class AddBillActivity extends AppCompatActivity {
             TextView tvName = cell.findViewById(R.id.tv_cat_name);
             View dot = cell.findViewById(R.id.cat_sel_dot);
 
-            boolean selected = catName.equals(selectedCategory);
+            // 选中「其他」弹层里的细分时，把选中态留在「其他」格上，
+            // 金额标题会显示具体细分名（记一笔 · 外卖）。
+            boolean selected = catName.equals(selectedCategory)
+                    || ("其他".equals(catName) && Category.isMore(selectedCategory));
 
             // 图标台 §01：只有两种底——未选中纸槽、选中金箔。
             // 不用分类色做底，否则 8 个分类各带一种底色，选中态反而看不出来。
@@ -436,10 +439,14 @@ public class AddBillActivity extends AppCompatActivity {
     }
 
     private void addCustomCategory(String name) {
-        List<String> custom = prefs.getCustomCategories(type);
-        if (!custom.contains(name)) {
-            custom.add(name);
-            prefs.setCustomCategories(type, custom);
+        // 细分（外卖/停车…）只借用名字记账，不再往自定义列表里塞一份：
+        // 一塞就会在主分类格末尾多出一个和弹层重复的格子。
+        if (!Category.isMore(name)) {
+            List<String> custom = prefs.getCustomCategories(type);
+            if (!custom.contains(name)) {
+                custom.add(name);
+                prefs.setCustomCategories(type, custom);
+            }
         }
         Category.refresh(this);
         categories = Category.namesOf(type);
