@@ -279,8 +279,10 @@ public class MainActivity extends AppCompatActivity {
                 int navTopInHost = navPos[1] - hostPos[1];
                 android.view.ViewGroup.LayoutParams lp = fabWrap.getLayoutParams();
                 if (lp instanceof android.widget.FrameLayout.LayoutParams) {
+                // 96dp 容器里硬币本体占 64dp，居中后底部还留 16dp 透明光晕；
+                // 减去这 16dp，硬币本体正好落在底栏上沿外侧 4dp 处
                     ((android.widget.FrameLayout.LayoutParams) lp).bottomMargin =
-                            host.getHeight() - navTopInHost + dp(16);
+                            host.getHeight() - navTopInHost - dp(12);
                     fabWrap.setLayoutParams(lp);
                 }
             };

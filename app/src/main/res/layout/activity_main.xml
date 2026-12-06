@@ -575,29 +575,29 @@
         android:clickable="false"
         android:focusable="false" />
 
-    <!-- 记一笔：铜币本体悬浮在底栏上方之外，不压导航栏、也不带任何底衬
-         bottomMargin 由 MainActivity 按底栏实测高度重算，换机型也不会叠上去 -->
+    <!-- 记一笔：一枚铜币，自带一圈暖金柔光（光晕烘进图片的 alpha 里，
+         不靠容器/图层叠加，所以无论底色如何都不会出现方框或描边）。
+         96dp 的点击区里硬币本体占 64dp，位置由 MainActivity 按底栏实测位置重算 -->
     <FrameLayout
         android:id="@+id/fab_wrap"
-        android:layout_width="64dp"
-        android:layout_height="64dp"
+        android:layout_width="96dp"
+        android:layout_height="96dp"
         android:layout_gravity="bottom|end"
-        android:layout_marginEnd="16dp"
-        android:layout_marginBottom="104dp"
+        android:layout_marginEnd="0dp"
+        android:layout_marginBottom="112dp"
         android:clipChildren="false"
         android:clipToPadding="false">
 
-        <!-- 只有这枚铜币：背景、涟漪、投影、按压态底衬全部撤掉 -->
         <ImageButton
             android:id="@+id/fab_add"
-            android:layout_width="64dp"
-            android:layout_height="64dp"
+            android:layout_width="96dp"
+            android:layout_height="96dp"
             android:layout_gravity="center"
             android:background="@null"
             android:contentDescription="@string/fab_add"
             android:elevation="0dp"
             android:scaleType="fitCenter"
-            android:src="@drawable/ic_coin_add"
+            android:src="@drawable/ic_coin_add_halo"
             android:stateListAnimator="@null" />
     </FrameLayout>
 </FrameLayout>
