@@ -74,7 +74,7 @@ public class ScreenshotPayParser {
             "支付方式", "付款方式", "收款方", "商户全称", "商户名称", "当前状态", "账单分类",
             "收单机构", "收单", "订单详情", "账单服务",
             "原价", "优惠", "实付", "应付", "金额", "合计", "小计", "抵扣", "折扣", "立减",
-            "零钱", "零钱通", "余额", "银行卡", "信用卡", "储蓄卡", "花呗", "借呗",
+            "零钱", "零钱通", "零线", "余额", "银行卡", "信用卡", "储蓄卡", "花呗", "借呗",
             "中国移动", "中国联通", "中国电信", "WLAN", "Wi-Fi", "蓝牙", "个人热点",
             "上午", "下午", "晚上", "昨天", "今天", "详情", "完成", "成功", "返回", "关闭"
     };
@@ -393,16 +393,18 @@ public class ScreenshotPayParser {
         return 0;
     }
 
-    /** 常见 OCR 错字修正：抖音的「音」很容易被识别成「者/单」 */
+    /** 常见 OCR 错字修正：抖音的「音」很容易被识别成「者/单/首」 */
     private static String normalizeMerchant(String merchant) {
         if (merchant == null) {
             return null;
         }
-        if (merchant.length() > 2 && merchant.charAt(0) == '抖'
-                && merchant.contains("电商商家") && !merchant.startsWith("抖音")) {
-            return "抖音" + merchant.substring(2);
+        // OCR 有时会在汉字之间插空格，先压掉再判断抖音错字；其他商户保留原样
+        String compact = merchant.replaceAll("[\\s\\u00A0\\u3000]+", "");
+        if (compact.length() > 2 && compact.charAt(0) == '抖'
+                && compact.contains("电商商家") && !compact.startsWith("抖音")) {
+            return "抖音" + compact.substring(2);
         }
-        return merchant;
+        return merchant.trim();
     }
 
     /**
@@ -415,12 +417,21 @@ public class ScreenshotPayParser {
         }
         Matcher m = MERCHANT_LINE.matcher(text);
         while (m.find()) {
-            String line = stripTrailingAmount(m.group(1).trim());
+            String line = stripMerchantLabel(stripTrailingAmount(m.group(1).trim()));
             if (!containsAny(line, MERCHANT_NOISE) && MerchantExtractor.isUsable(line)) {
                 return line;
             }
         }
         return null;
+    }
+
+    /** 「商户全称 抖音电商商家」→「抖音电商商家」 */
+    private static String stripMerchantLabel(String line) {
+        if (line == null) {
+            return null;
+        }
+        return line.replaceFirst(
+                "^(?:商户全称|商户名称|商家名称|收款方|收款人)\\s*[:：]?\\s*", "").trim();
     }
 
     /** OCR 有时把金额和商户粘在同一行：「抖音电商商家 -13.80」 */
@@ -447,6 +458,11 @@ public class ScreenshotPayParser {
                 continue;
             }
             if (containsAny(line, MERCHANT_NOISE)) {
+                continue;
+            }
+            // 字段名不是商户：OCR 常见「商户单号」「商户全称」「商家名称」
+            if (line.contains("单号") || line.contains("编号")
+                    || line.contains("全称") || line.contains("名称")) {
                 continue;
             }
             // 时间 / 日期 / 金额 / 订单号 / 状态栏数字

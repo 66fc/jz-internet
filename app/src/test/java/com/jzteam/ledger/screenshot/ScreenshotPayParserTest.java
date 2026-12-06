@@ -141,6 +141,53 @@ public class ScreenshotPayParserTest {
     }
 
     @Test
+    public void douyinDetail_variousOcrErrors_normalized() {
+        for (String merchant : new String[]{"抖者电商商家", "抖单电商商家", "抖首电商商家"}) {
+            String text = "当前状态 支付成功\n支付时间 2026-12-07 01:37:36\n"
+                    + merchant + "\n-13.80\n交易单号 450000388202612075782404378";
+            ParsedTxn txn = parser.parse(text, 1_796_580_000_000L);
+            assertEquals("raw=" + merchant, "抖音电商商家", txn.merchant);
+        }
+    }
+
+    @Test
+    public void billDetail_merchantOrderNoIsNotMerchant() {
+        // 「商户单号」不是商户。之前 EXPLICIT 会把「商户」后面的「单号」当成商户，
+        // 导致真正的「美团」反而被丢掉。
+        String text = "当前状态 支付成功\n支付时间 2026-12-07 01:37:36\n"
+                + "商户单号 450000388202612075782404378\n"
+                + "美团\n-13.80";
+        ParsedTxn txn = parser.parse(text, 1_796_580_000_000L);
+        assertEquals("amount=" + txn.amountFen + " evidence=" + txn.evidenceText(),
+                1380, txn.amountFen);
+        assertEquals("美团", txn.merchant);
+    }
+
+    @Test
+    public void billDetail_merchantOrderNoOnly_noMerchant() {
+        String text = "当前状态 支付成功\n支付时间 2026-12-07 01:37:36\n"
+                + "商户单号 450000388202612075782404378\n-13.80";
+        ParsedTxn txn = parser.parse(text, 1_796_580_000_000L);
+        assertEquals(null, txn.merchant);
+    }
+
+    @Test
+    public void billDetail_fullMerchantLabel_extractsValue() {
+        String text = "当前状态 支付成功\n支付时间 2026-12-07 01:37:36\n"
+                + "商户全称 抖音电商商家\n-13.80\n交易单号 450000388202612075782404378";
+        ParsedTxn txn = parser.parse(text, 1_796_580_000_000L);
+        assertEquals("抖音电商商家", txn.merchant);
+    }
+
+    @Test
+    public void billDetail_merchantNameLabel_extractsValue() {
+        String text = "当前状态 支付成功\n支付时间 2026-12-07 01:37:36\n"
+                + "商家名称：星巴克\n-13.80\n交易单号 450000388202612075782404378";
+        ParsedTxn txn = parser.parse(text, 1_796_580_000_000L);
+        assertEquals("星巴克", txn.merchant);
+    }
+
+    @Test
     public void notificationCenterScreenshot_notPayment() {
         // 用户截了通知中心，里面正好有「截图记账开启 / 支付后截屏」；
         // 这不是支付凭证，不能记成一条「未提取到金额」的失败。
