@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 金库版图标色板（深色主题：黑金） -->
+    <color name="vault_gold">#C9A227</color>
+    <color name="vault_gold_hi">#F6E7B0</color>
+    <color name="vault_gold_line">#E8C56A</color>
+    <color name="vault_paper">#0B0B0C</color>
+    <color name="vault_chip_bg">#1B1710</color>
+    <color name="vault_chip_bg_sel">#241C0C</color>
+    <color name="vault_chip_stroke">#C9A227</color>
+    <color name="vault_launcher_bg">#0B0B0C</color>
+</resources>
