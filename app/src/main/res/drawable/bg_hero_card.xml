@@ -1,6 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 首页金库门：黑金渐变（左上偏亮）+ 1px 细金边。
-     金边透明度 0.18，按设计规范不要满屏实金边，否则发脏 -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item>
         <shape android:shape="rectangle">
@@ -14,11 +12,61 @@
     </item>
     <item>
         <shape android:shape="rectangle">
-            <solid android:color="@android:color/transparent" />
-            <stroke
-                android:width="1dp"
-                android:color="@color/hero_line" />
+            <gradient
+                android:centerX="0.86"
+                android:centerY="0.04"
+                android:gradientRadius="240dp"
+                android:startColor="#66F6E7B0"
+                android:endColor="#00F6E7B0"
+                android:type="radial" />
             <corners android:radius="26dp" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="#00000000" />
+            <stroke android:width="1dp" android:color="@color/hero_line" />
+            <corners android:radius="26dp" />
+        </shape>
+    </item>
+    <item android:left="6dp" android:top="6dp" android:right="6dp" android:bottom="6dp">
+        <shape android:shape="rectangle">
+            <solid android:color="#00000000" />
+            <stroke android:width="1dp" android:color="#22FFF6D8" />
+            <corners android:radius="21dp" />
+        </shape>
+    </item>
+    <!-- 四角红宝石：黑珐琅托 + 红宝椭圆 -->
+    <item android:gravity="top|left" android:left="9dp" android:top="9dp" android:width="10dp" android:height="10dp">
+        <shape android:shape="oval">
+            <gradient android:type="radial" android:gradientRadius="6dp"
+                android:centerX="0.34" android:centerY="0.28"
+                android:startColor="#FFB3B8" android:centerColor="@color/ruby" android:endColor="@color/ruby_dk" />
+            <stroke android:width="1dp" android:color="#66FFD9DC" />
+        </shape>
+    </item>
+    <item android:gravity="top|right" android:right="9dp" android:top="9dp" android:width="10dp" android:height="10dp">
+        <shape android:shape="oval">
+            <gradient android:type="radial" android:gradientRadius="6dp"
+                android:centerX="0.34" android:centerY="0.28"
+                android:startColor="#FFB3B8" android:centerColor="@color/ruby" android:endColor="@color/ruby_dk" />
+            <stroke android:width="1dp" android:color="#66FFD9DC" />
+        </shape>
+    </item>
+    <item android:gravity="bottom|left" android:left="9dp" android:bottom="9dp" android:width="10dp" android:height="10dp">
+        <shape android:shape="oval">
+            <gradient android:type="radial" android:gradientRadius="6dp"
+                android:centerX="0.34" android:centerY="0.28"
+                android:startColor="#FFB3B8" android:centerColor="@color/ruby" android:endColor="@color/ruby_dk" />
+            <stroke android:width="1dp" android:color="#66FFD9DC" />
+        </shape>
+    </item>
+    <item android:gravity="bottom|right" android:right="9dp" android:bottom="9dp" android:width="10dp" android:height="10dp">
+        <shape android:shape="oval">
+            <gradient android:type="radial" android:gradientRadius="6dp"
+                android:centerX="0.34" android:centerY="0.28"
+                android:startColor="#FFB3B8" android:centerColor="@color/ruby" android:endColor="@color/ruby_dk" />
+            <stroke android:width="1dp" android:color="#66FFD9DC" />
         </shape>
     </item>
 </layer-list>

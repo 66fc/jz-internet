@@ -62,6 +62,11 @@ public class StatsFragment extends Fragment {
     private TextView btnDimIncome;
     private TextView tvBudgetInfo;
     private TextView tvBudgetPctBadge;
+    /** 6.0 金环：一条金色阶梯，从金高光到深铜，不再用 12 色分类盘。 */
+    private static final int[] GOLD_RAMP = {
+            0xFFF2D98F, 0xFFD2AC45, 0xFFA9862F, 0xFF7A5A18, 0xFF4A3A14
+    };
+
     private PieChart pieChart;
     private BarChart barChart;
     private LinearLayout legendContainer;
@@ -198,7 +203,7 @@ public class StatsFragment extends Fragment {
         btnDimExpense.setBackgroundResource(isExp ? R.drawable.bg_pill_selected : 0);
         btnDimIncome.setBackgroundResource(isExp ? 0 : R.drawable.bg_pill_selected);
         btnDimExpense.setTextColor(ContextCompat.getColor(requireContext(), 
-                isExp ? R.color.brand_primary : R.color.text_sub));
+                isExp ? R.color.glyph_on : R.color.text_sub));
         btnDimIncome.setTextColor(ContextCompat.getColor(requireContext(), 
                 isExp ? R.color.text_sub : R.color.income_green));
     }
@@ -226,7 +231,7 @@ public class StatsFragment extends Fragment {
         if (budget <= 0) {
             tvBudgetInfo.setText(R.string.stats_budget_empty);
             tvBudgetPctBadge.setText(R.string.profile_section_settings);
-            tvBudgetPctBadge.setTextColor(ContextCompat.getColor(requireContext(), R.color.brand_primary));
+            tvBudgetPctBadge.setTextColor(ContextCompat.getColor(requireContext(), R.color.glyph_on));
             return;
         }
 
@@ -238,7 +243,7 @@ public class StatsFragment extends Fragment {
                 MoneyUtil.format(budget)));
         tvBudgetPctBadge.setText(getString(R.string.percent_value, pct));
         tvBudgetPctBadge.setTextColor(ContextCompat.getColor(requireContext(), 
-                over ? R.color.expense_red : R.color.brand_primary));
+                over ? R.color.expense_red : R.color.glyph_on));
     }
 
     private void setupPieAndLegend(String ym) {
@@ -264,9 +269,11 @@ public class StatsFragment extends Fragment {
         List<PieEntry> entries = new ArrayList<>();
         List<Integer> colors = new ArrayList<>();
         long total = 0;
+        int idx = 0;
         for (BillDao.CategorySum sum : sums) {
             entries.add(new PieEntry(sum.amount / 100f, sum.category));
-            colors.add(Category.colorOf(statsType, sum.category));
+            colors.add(GOLD_RAMP[idx % GOLD_RAMP.length]);
+            idx++;
             total += sum.amount;
         }
 
@@ -279,12 +286,12 @@ public class StatsFragment extends Fragment {
         pieChart.getDescription().setEnabled(false);
         pieChart.getLegend().setEnabled(false);
         pieChart.setDrawEntryLabels(false);
-        pieChart.setHoleRadius(68f);
+        pieChart.setHoleRadius(72f);
         pieChart.setTransparentCircleRadius(0f);
         pieChart.setHoleColor(ContextCompat.getColor(requireContext(), R.color.card_white));
         pieChart.setCenterText((statsType == Bill.TYPE_EXPENSE ? "总支出\n" : "总收入\n")
                 + MoneyUtil.format(total));
-        pieChart.setCenterTextSize(12f);
+        pieChart.setCenterTextSize(17f);
         pieChart.setCenterTextColor(ContextCompat.getColor(requireContext(), R.color.text_main));
         pieChart.animateY(500);
         pieChart.invalidate();
@@ -300,7 +307,7 @@ public class StatsFragment extends Fragment {
 
             GradientDrawable circle = new GradientDrawable();
             circle.setShape(GradientDrawable.OVAL);
-            circle.setColor(Category.colorOf(statsType, sum.category));
+            circle.setColor(GOLD_RAMP[i % GOLD_RAMP.length]);
             dot.setBackground(circle);
 
             int percent = total == 0 ? 0 : (int) Math.round(sum.amount * 100.0 / total);
@@ -336,7 +343,7 @@ public class StatsFragment extends Fragment {
             TextView tvValue = row.findViewById(R.id.tv_rank_value);
             ProgressBar pb = row.findViewById(R.id.pb_rank);
 
-            int catColor = Category.colorOf(statsType, sum.category);
+            int catColor = GOLD_RAMP[sums.indexOf(sum) % GOLD_RAMP.length];
             int percent = total == 0 ? 0 : (int) Math.round(sum.amount * 100.0 / total);
 
             ivIcon.setImageResource(Category.iconOf(statsType, sum.category));

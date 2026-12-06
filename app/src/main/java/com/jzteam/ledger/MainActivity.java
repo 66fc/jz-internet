@@ -352,7 +352,7 @@ public class MainActivity extends AppCompatActivity {
     private void setSegment(TextView v, boolean selected) {
         v.setBackgroundResource(selected ? R.drawable.bg_pill_selected : 0);
         v.setTextColor(ContextCompat.getColor(this,
-                selected ? R.color.brand_primary : R.color.text_sub));
+                selected ? R.color.glyph_on : R.color.text_sub));
     }
 
     /** 底部导航：首页（汇总 + 支出/收入） / 统计 / 我的 */
@@ -1614,7 +1614,7 @@ public class MainActivity extends AppCompatActivity {
             chip.setTextSize(13f);
             chip.setBackgroundResource(selected ? R.drawable.bg_chip_brand : R.drawable.bg_chip_soft);
             chip.setTextColor(ContextCompat.getColor(this,
-                    selected ? R.color.white
+                    selected ? R.color.glyph_on
                             : isCurrentMonth ? R.color.brand_primary : R.color.text_main));
 
             GridLayout.LayoutParams lp = new GridLayout.LayoutParams();
@@ -1844,7 +1844,7 @@ public class MainActivity extends AppCompatActivity {
             chip.setPadding(dp(12), dp(7), dp(12), dp(7));
             chip.setTextSize(12.5f);
             chip.setBackgroundResource(match ? R.drawable.bg_chip_brand : R.drawable.bg_chip_soft);
-            chip.setTextColor(ContextCompat.getColor(this, match ? R.color.white : R.color.text_main));
+            chip.setTextColor(ContextCompat.getColor(this, match ? R.color.glyph_on : R.color.text_main));
 
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);

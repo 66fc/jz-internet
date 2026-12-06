@@ -1,102 +1,93 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- ============================================================
-         小账本 · 私人金库（黑金）
-         设计来源：docs/ui/金库版/设计方案.md §三 色彩
-         原则：金是质感不是底色——金只出现在边框/图标/进度/大数字，
-              正文永远是墨，否则一小时就晃眼。
+         小账本 · 金库 6.0「殿堂级」
+         设计来源：docs/ui/金库版-v5/殿堂级.html
+         原则：整页是墨，金是材质——金出现在卡面/边框/大数字/图标，
+              正文用暖白，避免长时间阅读刺眼。
          ============================================================ -->
 
-    <!-- 金库原生 token（新代码直接用这些名字） -->
-    <color name="vault">#0B0B0C</color>        <!-- 金库黑：头部、底栏、键盘 -->
-    <color name="vault_2">#141417</color>      <!-- 深色区次级面 -->
-    <color name="gold">#C9A227</color>         <!-- 主金：边框、图标、进度 -->
-    <color name="gold_hi">#F6E7B0</color>      <!-- 金高光：渐变端点、强调 -->
-    <color name="gold_dk">#8A6A1F</color>      <!-- 金暗部：按压态、浅底上的金 -->
-    <color name="paper">#F7F3E8</color>        <!-- 羊皮纸：列表底，不用纯白 -->
-    <color name="paper_2">#EFE9DB</color>      <!-- 凹陷槽：分段控件、进度槽 -->
-    <color name="surface">#FFFDF8</color>      <!-- 卡片、弹层 -->
-    <color name="ink">#191510</color>          <!-- 正文、金额 -->
-    <color name="ink_2">#5C5446</color>        <!-- 次级文字 6.4:1 -->
-    <color name="wine">#5A1220</color>         <!-- 酒红丝绒：点缀、超支 -->
-    <color name="emerald">#0E5A46</color>      <!-- 翡翠：与金对位的贵气绿 -->
+    <!-- 金库原生 token -->
+    <color name="vault">#070505</color>        <!-- 金库黑：页面底 -->
+    <color name="vault_2">#12100C</color>      <!-- 深色次级面 -->
+    <color name="gold">#C9A227</color>         <!-- 主金 -->
+    <color name="gold_hi">#F6E7B0</color>      <!-- 金高光 -->
+    <color name="gold_dk">#8A6A1F</color>      <!-- 金暗部 -->
+    <color name="paper">#12100C</color>        <!-- 卡片底（深色） -->
+    <color name="paper_2">#1A1510</color>      <!-- 凹陷槽 -->
+    <color name="surface">#17120C</color>      <!-- 卡片、弹层 -->
+    <color name="ink">#F2E9D2</color>          <!-- 正文（暖白） -->
+    <color name="ink_2">#A2967F</color>        <!-- 次级文字 -->
+    <color name="wine">#7C1A24</color>
+    <color name="emerald">#1E6B52</color>
+    <color name="ruby">#E24A52</color>
+    <color name="ruby_dk">#8E141B</color>
 
-    <!-- 语义名保持不变，只换值：33 个布局无需逐个改 -->
-    <!-- 浅底上金色对比只有约 2.6:1，主色/强调用金的暗部，才扛得住正文与按钮 -->
-    <color name="brand_primary">#8A6A1F</color>
-    <color name="brand_primary_dark">#5C4614</color>
-    <color name="brand_accent">#C9A227</color>
-    <color name="bg_page">@color/paper</color>
+    <!-- 语义名保持不变，只换值 -->
+    <color name="brand_primary">#E8C56A</color>
+    <color name="brand_primary_dark">#C9A227</color>
+    <color name="brand_accent">#FFF6D8</color>
+    <color name="bg_page">@color/vault</color>
     <color name="card_white">@color/surface</color>
 
     <!-- 金额语义色（锁定，不参与装饰） -->
-    <color name="expense_red">#A8402F</color>
-    <color name="income_green">#1E6B4F</color>
+    <color name="expense_red">#E2705F</color>
+    <color name="income_green">#7FD3A8</color>
     <color name="text_main">@color/ink</color>
     <color name="text_sub">@color/ink_2</color>
-    <color name="divider">#E3DCCB</color>
+    <color name="divider">#2B2416</color>
 
-    <color name="track">@color/paper_2</color>
-    <color name="chip_border">#DCD3BF</color>
-    <color name="surface_soft">@color/paper_2</color>
-    <color name="brand_soft">#1AC9A227</color>
+    <color name="track">#241E14</color>
+    <color name="chip_border">#3A3120</color>
+    <color name="surface_soft">#1C1710</color>
+    <color name="brand_soft">#22C9A227</color>
 
-    <!-- 记一笔：分类格子（未选中纸槽 + 墨色图标，选中金条压印） -->
-    <color name="chip_bg">@color/paper_2</color>
-    <color name="chip_icon">@color/ink_2</color>
+    <!-- 记一笔：分类格子 -->
+    <color name="chip_bg">#1B1710</color>
+    <color name="chip_icon">@color/gold</color>
     <color name="chip_selected_bg">#F3E6C4</color>
 
-    <!-- 首页金库门：黑金渐变 + 金箔字。文字在深底上，用金高光才够亮 -->
-    <color name="hero_start">#1A1A1D</color>
-    <color name="hero_end">@color/vault</color>
+    <!-- 首页金库门 -->
+    <color name="hero_start">#181008</color>
+    <color name="hero_end">#080605</color>
     <color name="hero_on">@color/gold_hi</color>
-    <color name="hero_on_sub">#A89670</color>
+    <color name="hero_on_sub">#B4A17A</color>
     <color name="hero_on_income">#7FD3A8</color>
-    <color name="hero_pill">#1FC9A227</color>
-    <color name="hero_pill_stroke">#4DC9A227</color>
-    <color name="hero_line">#2EC9A227</color>
-    <!-- 底部导航在黑色托盘上：未选中图标/文字要够灰又不至于看不清（金库黑底约 4.6:1） -->
-    <color name="nav_off">#8C8272</color>
+    <color name="hero_pill">#26C9A227</color>
+    <color name="hero_pill_stroke">#66C9A227</color>
+    <color name="hero_line">#55E8C56A</color>
+    <color name="nav_off">#9A8F79</color>
 
-    <!-- 我的页功能图标：统一成一块金箔纸槽 + 金暗部线稿。
-         原来是绿/酒/红/橄榄各来一个，一屏 9 个色块，跟底栏金托盘打架；
-         图标台只承认金与墨两种颜色，这里照做，语义交给右侧文字。 -->
-    <color name="badge_budget">#F0E9D9</color>
-    <color name="badge_budget_fg">@color/gold_dk</color>
-    <color name="badge_category">#F0E9D9</color>
-    <color name="badge_category_fg">@color/gold_dk</color>
-    <color name="badge_sync">#F0E9D9</color>
-    <color name="badge_sync_fg">@color/gold_dk</color>
-    <color name="badge_lock">#F0E9D9</color>
-    <color name="badge_lock_fg">@color/gold_dk</color>
-    <color name="badge_io">#F0E9D9</color>
-    <color name="badge_io_fg">@color/gold_dk</color>
-    <color name="badge_notify">#F0E9D9</color>
-    <color name="badge_notify_fg">@color/gold_dk</color>
-    <color name="badge_theme">#F0E9D9</color>
-    <color name="badge_theme_fg">@color/gold_dk</color>
+    <!-- 我的页功能图标 -->
+    <color name="badge_budget">#1C1710</color>
+    <color name="badge_budget_fg">@color/gold_hi</color>
+    <color name="badge_category">#1C1710</color>
+    <color name="badge_category_fg">@color/gold_hi</color>
+    <color name="badge_sync">#1C1710</color>
+    <color name="badge_sync_fg">@color/gold_hi</color>
+    <color name="badge_lock">#1C1710</color>
+    <color name="badge_lock_fg">@color/gold_hi</color>
+    <color name="badge_io">#1C1710</color>
+    <color name="badge_io_fg">@color/gold_hi</color>
+    <color name="badge_notify">#1C1710</color>
+    <color name="badge_notify_fg">@color/gold_hi</color>
+    <color name="badge_theme">#1C1710</color>
+    <color name="badge_theme_fg">@color/gold_hi</color>
 
-    <!-- ============================================================
-         图标台 token（docs/ui/金库版/图标交互台.html）
-         只有两种底：手办轨的金箔底、金线轨的纸槽底。
-         分类靠图形与名字区分，不再靠 8 种色块——那正是「贴纸感」的来源。
-         ============================================================ -->
-    <color name="plate_off">@color/paper_2</color>        <!-- 未选中：纸槽 -->
-    <color name="plate_off_stroke">@color/chip_border</color>
-    <color name="plate_on_start">#FBF1D9</color>         <!-- 选中：金箔 160deg 渐变 -->
+    <!-- 图标台 token -->
+    <color name="plate_off">#17130E</color>
+    <color name="plate_off_stroke">#332B1A</color>
+    <color name="plate_on_start">#FBF1D9</color>
     <color name="plate_on_end">#EEDFB6</color>
-    <color name="plate_on_stroke">@color/gold</color>     <!-- 选中 1.5dp 金边 -->
-    <color name="plate_ripple">#33C9A227</color>          <!-- 金色涟漪 20% -->
-    <color name="glyph_on">@color/ink</color>             <!-- 金底上：墨 -->
-    <color name="glyph_off">@color/ink_2</color>          <!-- 纸槽上：次级墨 -->
-    <color name="row_badge">@color/paper_2</color>        <!-- 列表行 36dp 徽章 -->
-    <color name="row_badge_stroke">#E0D7C2</color>
-    <color name="row_glyph">@color/gold_dk</color>        <!-- 列表行金线 -->
-    <color name="cat_dot">@color/gold</color>             <!-- 右上已选小金点 -->
+    <color name="plate_on_stroke">@color/gold</color>
+    <color name="plate_ripple">#33C9A227</color>
+    <color name="glyph_on">#1A1206</color>
+    <color name="glyph_off">#E8C56A</color>
+    <color name="row_badge">#17130E</color>
+    <color name="row_badge_stroke">#332B1A</color>
+    <color name="row_glyph">#E8C56A</color>
+    <color name="cat_dot">@color/gold</color>
 
-    <!-- 模板遗留色，被 themes.xml 引用 -->
     <color name="white">#FFFFFFFF</color>
-
-    <!-- 启动图标底色：与金库版图标一致 -->
     <color name="ic_launcher_background">#0B0B0C</color>
 </resources>

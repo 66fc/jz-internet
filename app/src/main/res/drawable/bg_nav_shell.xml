@@ -1,12 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 底部导航托盘：金库黑 + 1px 金边。
-     浅色下与羊皮纸页形成"金库门压纸页"的分层；深色下不能用阴影（看不见），
-     靠金边把托盘从页底里拔出来 -->
-<shape xmlns:android="http://schemas.android.com/apk/res/android"
-    android:shape="rectangle">
-    <solid android:color="@color/vault" />
-    <stroke
-        android:width="1dp"
-        android:color="@color/hero_line" />
-    <corners android:radius="32dp" />
-</shape>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <gradient android:angle="90" android:startColor="#1A1510" android:endColor="#0A0806" />
+            <stroke android:width="1dp" android:color="@color/hero_line" />
+            <corners android:radius="32dp" />
+        </shape>
+    </item>
+    <item android:left="4dp" android:top="4dp" android:right="4dp" android:bottom="4dp">
+        <shape android:shape="rectangle">
+            <solid android:color="#00000000" />
+            <stroke android:width="1dp" android:color="#1AFFF6D8" />
+            <corners android:radius="29dp" />
+        </shape>
+    </item>
+</layer-list>

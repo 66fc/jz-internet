@@ -103,7 +103,7 @@
         android:layout_height="46dp"
         android:layout_marginTop="16dp"
         android:text="@string/budget_confirm"
-        android:textColor="@color/white"
+        android:textColor="#1A1206"
         android:textSize="14sp"
         app:backgroundTint="@color/brand_primary"
         app:cornerRadius="12dp"

@@ -33,7 +33,7 @@
             android:backgroundTint="@color/brand_primary"
             android:fontFamily="sans-serif-medium"
             android:gravity="center"
-            android:textColor="@color/white"
+            android:textColor="#1A1206"
             android:textSize="17sp"
             tools:text="L" />
 

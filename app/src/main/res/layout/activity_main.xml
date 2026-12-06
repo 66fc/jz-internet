@@ -48,6 +48,14 @@
                     android:paddingBottom="2dp">
 
                     <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:letterSpacing="0.3"
+                        android:text="私 人 金 库"
+                        android:textColor="@color/gold"
+                        android:textSize="9sp" />
+
+                    <TextView
                         android:id="@+id/tv_hello"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
@@ -121,8 +129,9 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="18dp"
                 android:text="@string/label_expense_month"
+                android:letterSpacing="0.24"
                 android:textColor="@color/hero_on_sub"
-                android:textSize="@dimen/text_aux" />
+                android:textSize="11sp" />
 
             <TextView
                 android:id="@+id/tv_total_expense"
@@ -136,6 +145,12 @@
                 android:text="@string/amount_zero"
                 android:textColor="@color/hero_on"
                 android:textSize="@dimen/text_hero" />
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_marginTop="14dp"
+                android:background="@drawable/bg_gold_line" />
 
             <LinearLayout
                 android:layout_width="match_parent"
