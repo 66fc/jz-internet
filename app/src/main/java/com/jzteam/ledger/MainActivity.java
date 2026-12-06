@@ -110,9 +110,12 @@ public class MainActivity extends AppCompatActivity {
     private TextView tvMonth;
     private TextView tvBudgetLeft;
     private TextView tvBudgetTotal;
+    private TextView tvBudgetUsed;
+    private TextView tvBudgetRemain;
     private ProgressBar pbBudget;
 
     private View homeHeader;
+    private View fabWrap;
     private View headerDivider;
     private View homeSegment;
     private TextView btnFeedExpense;
@@ -202,6 +205,8 @@ public class MainActivity extends AppCompatActivity {
         tvMonth = findViewById(R.id.tv_month);
         tvBudgetLeft = findViewById(R.id.tv_budget_left);
         tvBudgetTotal = findViewById(R.id.tv_budget_total);
+        tvBudgetUsed = findViewById(R.id.tv_budget_used);
+        tvBudgetRemain = findViewById(R.id.tv_budget_remain);
         pbBudget = findViewById(R.id.pb_budget);
 
         tvMonth.setText(DateFormat.month(this, currentMonth));
@@ -265,7 +270,7 @@ public class MainActivity extends AppCompatActivity {
         // 铜币的落点按底栏实测位置算，不写死 dp：不同屏幕 / 手势条 / 系统栏下
         // 都保证整枚硬币落在底栏上沿之外，一颗像素都不压到导航栏。
         final View bottomNav = findViewById(R.id.bottom_nav);
-        final View fabWrap = findViewById(R.id.fab_wrap);
+        fabWrap = findViewById(R.id.fab_wrap);
         if (bottomNav != null && fabWrap != null) {
             final Runnable sitAboveNav = () -> {
                 if (bottomNav.getHeight() <= 0 || fabWrap.getParent() == null) {
@@ -279,10 +284,10 @@ public class MainActivity extends AppCompatActivity {
                 int navTopInHost = navPos[1] - hostPos[1];
                 android.view.ViewGroup.LayoutParams lp = fabWrap.getLayoutParams();
                 if (lp instanceof android.widget.FrameLayout.LayoutParams) {
-                // 96dp 容器里硬币本体占 64dp，居中后底部还留 16dp 透明光晕；
-                // 减去这 16dp，硬币本体正好落在底栏上沿外侧 4dp 处
+                    // 72dp 容器就是币体本身（没有光晕留白），容器底 = 底栏上沿 - 6dp，
+                    // 整枚硬币完整悬浮在导航栏外面，向上浮动 4dp 也不会碰到栏体
                     ((android.widget.FrameLayout.LayoutParams) lp).bottomMargin =
-                            host.getHeight() - navTopInHost - dp(12);
+                            host.getHeight() - navTopInHost + dp(6);
                     fabWrap.setLayoutParams(lp);
                 }
             };
@@ -437,6 +442,10 @@ public class MainActivity extends AppCompatActivity {
         homeHeader.setVisibility(home ? View.VISIBLE : View.GONE);
         headerDivider.setVisibility(home ? View.VISIBLE : View.GONE);
         homeSegment.setVisibility(home ? View.VISIBLE : View.GONE);
+        // 记一笔只在首页出现：统计页/我的页里它没有归属，而且会压住排行金额
+        if (fabWrap != null) {
+            fabWrap.setVisibility(home ? View.VISIBLE : View.GONE);
+        }
         viewPager.setVisibility(home ? View.VISIBLE : View.GONE);
         statsContainer.setVisibility(stats ? View.VISIBLE : View.GONE);
         profilePage.setVisibility(itemId == R.id.nav_profile ? View.VISIBLE : View.GONE);
@@ -1601,26 +1610,41 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
-    /** 方案 B 预算微卡：未设时提示点击设置，设过则展示剩余/超支与占比 */
+    /**
+     * 预算卡：总额 / 已用 / 已用比例 / 剩余，四者与进度条同一份数值。
+     * 之前的写法只把「剩余」和「49% / ¥1000」拼在一行里，用户看不出百分比是谁的比例；
+     * 现在顶部说总额，中部一条进度条，底部左右分别是已用（带比例）与剩余。
+     */
     private void bindBudget(long expense) {
         long budget = prefs.getBudget(currentMonth);
         if (budget <= 0) {
             tvBudgetLeft.setText(R.string.budget_set_prompt);
             tvBudgetLeft.setTextColor(ContextCompat.getColor(this, R.color.text_sub));
-            tvBudgetTotal.setText(R.string.budget_edit_icon);
+            tvBudgetTotal.setText(R.string.budget_card_edit);
+            tvBudgetUsed.setText("");
+            tvBudgetRemain.setText("");
             pbBudget.setProgress(0);
             pbBudget.setProgressTintList(ColorStateList.valueOf(ContextCompat.getColor(this, R.color.brand_primary)));
             return;
         }
         long remain = budget - expense;
         boolean over = remain < 0;
-        tvBudgetLeft.setText(over
-                ? getString(R.string.budget_over_home, MoneyUtil.format(-remain))
-                : getString(R.string.budget_left_home, MoneyUtil.format(remain)));
-        tvBudgetLeft.setTextColor(ContextCompat.getColor(this, over ? R.color.expense_red : R.color.text_main));
 
-        int pct = (int) Math.min(999L, expense * 100L / budget);
-        tvBudgetTotal.setText(getString(R.string.budget_total_format, pct, MoneyUtil.format(budget)));
+        tvBudgetLeft.setText(getString(R.string.budget_card_title, MoneyUtil.format(budget)));
+        tvBudgetLeft.setTextColor(ContextCompat.getColor(this, R.color.text_main));
+        tvBudgetTotal.setText(R.string.budget_card_edit);
+
+        // 千分位百分比，保留一位小数：493/1000 读作 49.3%，和进度条的 49.3% 完全一致
+        long tenth = Math.min(99999L, expense * 1000L / budget);
+        String pctText = (tenth / 10) + "." + (tenth % 10);
+        tvBudgetUsed.setText(getString(R.string.budget_used_format, MoneyUtil.format(expense), pctText));
+        tvBudgetUsed.setTextColor(ContextCompat.getColor(this, over ? R.color.expense_red : R.color.text_sub));
+
+        tvBudgetRemain.setText(over
+                ? getString(R.string.budget_over_format, MoneyUtil.format(-remain))
+                : getString(R.string.budget_remain_format, MoneyUtil.format(remain)));
+        tvBudgetRemain.setTextColor(ContextCompat.getColor(this, over ? R.color.expense_red : R.color.text_main));
+
         int progress = (int) Math.min(1000L, expense * 1000L / budget);
         pbBudget.setProgress(progress);
         // 超支时用 40% 透明度的红，避免一条满格大红条抢走整页注意力

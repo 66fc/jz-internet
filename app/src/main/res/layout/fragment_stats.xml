@@ -9,7 +9,7 @@
     android:paddingTop="@dimen/space_4"
     android:paddingEnd="@dimen/page_gutter"
     android:clipToPadding="false"
-    android:paddingBottom="24dp"
+    android:paddingBottom="96dp"
     android:scrollbars="none">
 
     <LinearLayout

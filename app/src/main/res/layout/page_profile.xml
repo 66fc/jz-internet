@@ -16,7 +16,7 @@
         android:paddingTop="@dimen/space_4"
         android:paddingEnd="@dimen/page_gutter"
         android:clipToPadding="false"
-    android:paddingBottom="24dp">
+    android:paddingBottom="96dp">
 
         <!-- 页头：PRIVATE VAULT + 衬线大标题 -->
         <LinearLayout

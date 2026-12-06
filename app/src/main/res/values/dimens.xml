@@ -18,8 +18,9 @@
     <dimen name="touch_min">48dp</dimen>
     <dimen name="button_height">52dp</dimen>
 
-    <!-- 6.0 字阶：主数字再大两档，尺度就是贵 -->
-    <dimen name="text_hero">40sp</dimen>
+    <!-- 6.0 字阶：主数字再大两档，尺度就是贵。首页主金额 34sp：
+         40sp 时主卡占掉近三分之一屏，压到 34 后仍是一眼可见的重心 -->
+    <dimen name="text_hero">34sp</dimen>
     <dimen name="text_amount_xl">52sp</dimen>
     <dimen name="text_title_lg">30sp</dimen>
 
