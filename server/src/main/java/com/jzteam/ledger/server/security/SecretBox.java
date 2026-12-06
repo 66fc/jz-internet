@@ -1,0 +1,98 @@
+package com.jzteam.ledger.server.security;
+
+import javax.crypto.Cipher;
+import javax.crypto.spec.GCMParameterSpec;
+import javax.crypto.spec.SecretKeySpec;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.SecureRandom;
+import java.util.Base64;
+
+/**
+ * 手机号的落库加密。
+ *
+ * <p>手机号是「知道就能重置密码」的凭据，等价于半个密码，不能像用户名那样明文躺在库里。
+ * 用 AES/GCM 加密，密钥从环境变量 {@code LEDGER_SECRET} 派生（SHA-256 拉成 128 位）。
+ *
+ * <p>没设环境变量时退回一个写死的开发密钥并打警告：本地跑测试不该被密钥拦住，
+ * 但线上必须设，否则拖库的人拿源码就能解。
+ *
+ * <p>存储格式 {@code Base64(iv || ciphertext || tag)}，每次加密随机 IV，同一号码两次入库也不同。
+ */
+public final class SecretBox {
+
+    private static final String ENV_KEY = "LEDGER_SECRET";
+    private static final String FALLBACK = "jz-ledger-dev-secret-2026";
+    private static final SecureRandom RANDOM = new SecureRandom();
+
+    private static final SecretKeySpec KEY = deriveKey();
+    /** 只在第一次派生时警告一次，避免每条日志都刷 */
+    private static final boolean USING_FALLBACK = isBlank(System.getenv(ENV_KEY));
+
+    private SecretBox() {
+    }
+
+    /** 加密，null / 空串原样返回 */
+    public static String seal(String plain) {
+        if (isBlank(plain)) {
+            return null;
+        }
+        try {
+            byte[] iv = new byte[12];
+            RANDOM.nextBytes(iv);
+            Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+            cipher.init(Cipher.ENCRYPT_MODE, KEY, new GCMParameterSpec(128, iv));
+            byte[] ct = cipher.doFinal(plain.getBytes(StandardCharsets.UTF_8));
+            byte[] out = new byte[iv.length + ct.length];
+            System.arraycopy(iv, 0, out, 0, iv.length);
+            System.arraycopy(ct, 0, out, iv.length, ct.length);
+            return Base64.getEncoder().encodeToString(out);
+        } catch (Exception e) {
+            // 加密失败不该把明文写进库，直接失败让调用方回 500
+            throw new IllegalStateException("手机号加密失败", e);
+        }
+    }
+
+    /** 解密，失败返回 null（密钥换过、数据被改过都算失败，按「没绑」处理） */
+    public static String open(String sealed) {
+        if (isBlank(sealed)) {
+            return null;
+        }
+        try {
+            byte[] all = Base64.getDecoder().decode(sealed);
+            if (all.length <= 12) {
+                return null;
+            }
+            byte[] iv = new byte[12];
+            System.arraycopy(all, 0, iv, 0, 12);
+            Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+            cipher.init(Cipher.DECRYPT_MODE, KEY, new GCMParameterSpec(128, iv));
+            byte[] plain = cipher.doFinal(all, 12, all.length - 12);
+            return new String(plain, StandardCharsets.UTF_8);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    public static boolean usingFallbackKey() {
+        return USING_FALLBACK;
+    }
+
+    private static SecretKeySpec deriveKey() {
+        String raw = System.getenv(ENV_KEY);
+        if (isBlank(raw)) {
+            raw = FALLBACK;
+        }
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256")
+                    .digest(raw.getBytes(StandardCharsets.UTF_8));
+            return new SecretKeySpec(digest, "AES");
+        } catch (Exception e) {
+            throw new IllegalStateException("无法初始化加密密钥", e);
+        }
+    }
+
+    private static boolean isBlank(String s) {
+        return s == null || s.trim().isEmpty();
+    }
+}

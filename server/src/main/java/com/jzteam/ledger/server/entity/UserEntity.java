@@ -28,6 +28,13 @@ public class UserEntity {
     @Column(name = "token_expires")
     private Long tokenExpires;
 
+    /**
+     * 找回手机号，AES/GCM 加密后存这里，库里看不到明文。
+     * 只有「忘记密码」校验时会解密比对，任何接口都不往外返回。
+     */
+    @Column(name = "phone_enc", length = 255)
+    private String phoneEnc;
+
     public Long getId() {
         return id;
     }
@@ -66,5 +73,13 @@ public class UserEntity {
 
     public void setTokenExpires(Long tokenExpires) {
         this.tokenExpires = tokenExpires;
+    }
+
+    public String getPhoneEnc() {
+        return phoneEnc;
+    }
+
+    public void setPhoneEnc(String phoneEnc) {
+        this.phoneEnc = phoneEnc;
     }
 }

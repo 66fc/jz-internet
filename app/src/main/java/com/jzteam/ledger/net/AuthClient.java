@@ -70,11 +70,69 @@ public final class AuthClient {
     }
 
     public AuthResult register(String username, String password, String deviceId) throws AuthException {
-        return post("/api/auth/register", username, password, deviceId);
+        return post("/api/auth/register", username, password, null, deviceId);
+    }
+
+    /**
+     * 注册并留下找回手机号。
+     *
+     * <p>手机号只是「忘记密码时的核对凭据」，服务端加密入库，
+     * 任何接口都不会把它返回给客户端。
+     */
+    public AuthResult register(String username, String password, String phone, String deviceId)
+            throws AuthException {
+        return post("/api/auth/register", username, password, phone, deviceId);
     }
 
     public AuthResult login(String username, String password, String deviceId) throws AuthException {
-        return post("/api/auth/login", username, password, deviceId);
+        return post("/api/auth/login", username, password, null, deviceId);
+    }
+
+    /** 未登录找回：用户名 + 注册手机号 + 新密码。失败统一是「用户名或手机号不对」 */
+    public void resetByPhone(String username, String phone, String newPassword) throws AuthException {
+        JSONObject body = new JSONObject();
+        try {
+            body.put("username", username);
+            body.put("phone", phone);
+            body.put("newPassword", newPassword);
+        } catch (Exception e) {
+            throw new AuthException(0, "请求参数有误");
+        }
+        request("POST", "/api/auth/reset-by-phone", body.toString(), null);
+    }
+
+    /** 已登录但忘了旧密码：手机号 + 新密码，用户名从令牌取 */
+    public void resetWithToken(String token, String phone, String newPassword) throws AuthException {
+        JSONObject body = new JSONObject();
+        try {
+            body.put("phone", phone);
+            body.put("newPassword", newPassword);
+        } catch (Exception e) {
+            throw new AuthException(0, "请求参数有误");
+        }
+        request("POST", "/api/auth/reset-password", body.toString(), token);
+    }
+
+    /** 绑定 / 换绑找回手机号，用登录密码确认本人 */
+    public void bindPhone(String token, String phone, String password) throws AuthException {
+        JSONObject body = new JSONObject();
+        try {
+            body.put("phone", phone);
+            body.put("password", password);
+        } catch (Exception e) {
+            throw new AuthException(0, "请求参数有误");
+        }
+        request("POST", "/api/auth/bind-phone", body.toString(), token);
+    }
+
+    /** 只问「有没有绑手机号」，服务端不会回号码本身 */
+    public boolean isPhoneBound(String token) throws AuthException {
+        String response = request("GET", "/api/auth/me", null, token);
+        try {
+            return new JSONObject(response).optBoolean("phoneBound", false);
+        } catch (Exception e) {
+            throw new AuthException(0, "服务端返回格式不对");
+        }
     }
 
     /**
@@ -92,7 +150,7 @@ public final class AuthClient {
         } catch (Exception e) {
             throw new AuthException(0, "请求参数有误");
         }
-        String response = request("/api/auth/change-password", body.toString(), token);
+        String response = request("POST", "/api/auth/change-password", body.toString(), token);
         try {
             JSONObject o = new JSONObject(response);
             AuthResult r = new AuthResult();
@@ -123,25 +181,28 @@ public final class AuthClient {
         }
         JSONObject body = new JSONObject();
         try {
-            request("/api/auth/logout", body.toString(), token);
+            request("POST", "/api/auth/logout", body.toString(), token);
         } catch (AuthException e) {
             Log.w(TAG, "退出登录上报失败: status=" + e.status);
         }
     }
 
-    private AuthResult post(String path, String username, String password, String deviceId)
-            throws AuthException {
+    private AuthResult post(String path, String username, String password, String phone,
+                            String deviceId) throws AuthException {
         JSONObject body = new JSONObject();
         try {
             body.put("username", username);
             body.put("password", password);
+            if (phone != null && !phone.isEmpty()) {
+                body.put("phone", phone);
+            }
             if (deviceId != null && !deviceId.isEmpty()) {
                 body.put("deviceId", deviceId);
             }
         } catch (Exception e) {
             throw new AuthException(0, "请求参数有误");
         }
-        String response = request(path, body.toString(), null);
+        String response = request("POST", path, body.toString(), null);
         try {
             JSONObject o = new JSONObject(response);
             AuthResult r = new AuthResult();
@@ -160,24 +221,26 @@ public final class AuthClient {
         }
     }
 
-    private String request(String path, String body, String token) throws AuthException {
+    private String request(String method, String path, String body, String token) throws AuthException {
         HttpURLConnection conn = null;
         try {
             URL url = new URL(baseUrl + path);
             conn = (HttpURLConnection) url.openConnection();
             conn.setConnectTimeout(TIMEOUT_MS);
             conn.setReadTimeout(TIMEOUT_MS);
-            conn.setRequestMethod("POST");
+            conn.setRequestMethod(method);
             conn.setRequestProperty("Content-Type", "application/json; charset=utf-8");
             conn.setRequestProperty("Accept", "application/json");
             if (token != null && !token.isEmpty()) {
                 conn.setRequestProperty("Authorization", "Bearer " + token);
             }
-            conn.setDoOutput(true);
 
-            byte[] data = body.getBytes(StandardCharsets.UTF_8);
-            try (OutputStream out = conn.getOutputStream()) {
-                out.write(data);
+            if (body != null) {
+                conn.setDoOutput(true);
+                byte[] data = body.getBytes(StandardCharsets.UTF_8);
+                try (OutputStream out = conn.getOutputStream()) {
+                    out.write(data);
+                }
             }
 
             int status = conn.getResponseCode();

@@ -27,6 +27,32 @@
     <color name="chip_icon">#5F6662</color>
     <color name="chip_selected_bg">#EEF4F1</color>
 
+    <!-- 首页主卡：墨绿渐变 + 卡上白字层级 -->
+    <color name="hero_start">#2F8B73</color>
+    <color name="hero_end">#14523F</color>
+    <color name="hero_on">#FFFFFF</color>
+    <color name="hero_on_sub">#C2DDD4</color>
+    <color name="hero_on_income">#8BE8BC</color>
+    <color name="hero_pill">#26FFFFFF</color>
+    <color name="hero_pill_stroke">#4DFFFFFF</color>
+    <color name="hero_line">#33FFFFFF</color>
+
+    <!-- 我的页功能图标：淡色底 + 同色系深色图标 -->
+    <color name="badge_budget">#F7E7C8</color>
+    <color name="badge_budget_fg">#A9721B</color>
+    <color name="badge_category">#DDE7F5</color>
+    <color name="badge_category_fg">#3A6B9E</color>
+    <color name="badge_sync">#D6EAE4</color>
+    <color name="badge_sync_fg">#1F6F5C</color>
+    <color name="badge_lock">#E6E1F3</color>
+    <color name="badge_lock_fg">#5B4E8C</color>
+    <color name="badge_io">#DCEBDC</color>
+    <color name="badge_io_fg">#2E7D4F</color>
+    <color name="badge_notify">#F7DFDA</color>
+    <color name="badge_notify_fg">#B4523F</color>
+    <color name="badge_theme">#E3E8EC</color>
+    <color name="badge_theme_fg">#4A5560</color>
+
     <!-- 分类色板：低饱和，和墨绿主色同一调性，图表与图标共用 -->
 
     <!-- 模板遗留色，被 themes.xml 引用 -->

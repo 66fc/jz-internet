@@ -3,9 +3,11 @@ package com.jzteam.ledger.server.auth;
 import com.jzteam.ledger.server.dto.AuthRequest;
 import com.jzteam.ledger.server.dto.AuthResponse;
 import com.jzteam.ledger.server.dto.ChangePasswordRequest;
+import com.jzteam.ledger.server.dto.PhoneRequest;
 import com.jzteam.ledger.server.entity.UserEntity;
 import com.jzteam.ledger.server.web.ClientIp;
 import com.jzteam.ledger.server.web.RateLimiter;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
@@ -77,6 +79,53 @@ public class AuthController {
         rateLimiter.check("chpwd:user:" + user.getId(), RateLimiter.AUTH_MAX_PER_MINUTE);
         rateLimiter.check("chpwd:ip:" + ClientIp.of(http), RateLimiter.AUTH_MAX_PER_MINUTE * 3);
         return authService.changePassword(authHeader, req);
+    }
+
+    /**
+     * 未登录重置：用户名 + 注册手机号 + 新密码。
+     * <p>
+     * 这是整个账号体系里唯一一个「不带令牌也能改密码」的入口，
+     * 所以限流按「用户名 + IP」双维度都卡死，防止拿它当密码爆破或骚扰入口。
+     * 失败统一回「用户名或手机号不对」，不区分账号不存在与号码不符。
+     */
+    @PostMapping("/reset-by-phone")
+    public Map<String, Object> resetByPhone(@RequestBody PhoneRequest req, HttpServletRequest http) {
+        String user = req == null || req.username == null ? "" : req.username.trim().toLowerCase();
+        rateLimiter.check("reset:user:" + user, RateLimiter.AUTH_MAX_PER_MINUTE);
+        rateLimiter.check("reset:ip:" + ClientIp.of(http), RateLimiter.AUTH_MAX_PER_MINUTE * 3);
+        return authService.resetByPhone(req);
+    }
+
+    /**
+     * 已登录但忘了旧密码：手机号 + 新密码，用户名从令牌取。
+     * <p>
+     * 成功后该账号所有令牌作废，客户端要退回登录页重新登录。
+     */
+    @PostMapping("/reset-password")
+    public Map<String, Object> resetPassword(@RequestHeader(value = "Authorization", required = false) String authHeader,
+                                             @RequestBody PhoneRequest req,
+                                             HttpServletRequest http) {
+        UserEntity user = authService.requireUser(authHeader);
+        rateLimiter.check("reset:user:" + user.getId(), RateLimiter.AUTH_MAX_PER_MINUTE);
+        rateLimiter.check("reset:ip:" + ClientIp.of(http), RateLimiter.AUTH_MAX_PER_MINUTE * 3);
+        return authService.resetWithToken(authHeader, req);
+    }
+
+    /** 绑定 / 换绑找回手机号：要登录密码确认本人 */
+    @PostMapping("/bind-phone")
+    public Map<String, Object> bindPhone(@RequestHeader(value = "Authorization", required = false) String authHeader,
+                                         @RequestBody PhoneRequest req,
+                                         HttpServletRequest http) {
+        UserEntity user = authService.requireUser(authHeader);
+        rateLimiter.check("bind:user:" + user.getId(), RateLimiter.AUTH_MAX_PER_MINUTE);
+        rateLimiter.check("bind:ip:" + ClientIp.of(http), RateLimiter.AUTH_MAX_PER_MINUTE * 3);
+        return authService.bindPhone(authHeader, req);
+    }
+
+    /** 只回「有没有绑手机号」，不回号码，供「我的」页和改密弹窗判断入口文案 */
+    @GetMapping("/me")
+    public Map<String, Object> me(@RequestHeader(value = "Authorization", required = false) String authHeader) {
+        return authService.me(authHeader);
     }
 
     /**

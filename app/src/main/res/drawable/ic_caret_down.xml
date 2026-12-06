@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 月份胶囊里的下拉指示：实心小三角，暗示「点这里能选月份」 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="10dp"
+    android:height="7dp"
+    android:viewportWidth="10"
+    android:viewportHeight="7">
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M0,1.2L10,1.2L5,6.6Z" />
+</vector>

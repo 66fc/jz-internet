@@ -3,24 +3,34 @@ package com.jzteam.ledger.server.auth;
 import com.jzteam.ledger.server.dto.AuthRequest;
 import com.jzteam.ledger.server.dto.AuthResponse;
 import com.jzteam.ledger.server.dto.ChangePasswordRequest;
+import com.jzteam.ledger.server.dto.PhoneRequest;
 import com.jzteam.ledger.server.entity.UserEntity;
 import com.jzteam.ledger.server.entity.UserTokenEntity;
 import com.jzteam.ledger.server.repo.UserRepository;
 import com.jzteam.ledger.server.repo.UserTokenRepository;
+import com.jzteam.ledger.server.security.SecretBox;
 import com.jzteam.ledger.server.web.ApiException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 @Service
 public class AuthService {
 
     /** 令牌有效期 30 天，过期后重新登录换新令牌 */
     private static final long TOKEN_TTL_MS = 30L * 24 * 3600 * 1000;
+
+    /** 中国大陆手机号：1 开头、第二位 3~9、共 11 位。注册和绑定都按这个校验 */
+    private static final Pattern PHONE = Pattern.compile("^1[3-9]\\d{9}$");
 
     private final UserRepository users;
     private final UserTokenRepository tokens;
@@ -47,6 +57,11 @@ public class AuthService {
         UserEntity user = new UserEntity();
         user.setUsername(username);
         user.setPasswordHash(encoder.encode(password));
+        // 手机号选填：老客户端不传，账号照样能建，只是以后忘密码得找管理员
+        String phone = normalizePhone(req.phone, false);
+        if (phone != null) {
+            user.setPhoneEnc(SecretBox.seal(phone));
+        }
         users.save(user);
         return issueToken(user, req.deviceId);
     }
@@ -99,6 +114,124 @@ public class AuthService {
 
         tokens.deleteAllOfUser(user.getId());
         return issueToken(user, info.deviceId);
+    }
+
+    /**
+     * 未登录重置：用户名 + 注册时填的手机号。
+     *
+     * <p>没有短信通道，所以这里比的是「手机号本身」，不是验证码。
+     * 它比验证码弱一档（手机号可能被熟人知道），但对课程项目够用，
+     * 且失败原因统一成一句「用户名或手机号不对」，不告诉对方是账号不存在还是号码错。
+     *
+     * <p>成功后作废该账号全部令牌：密码都重置了，旧设备的登录态没有再留着的道理。
+     */
+    @Transactional
+    public Map<String, Object> resetByPhone(PhoneRequest req) {
+        String username = normalize(req == null ? null : req.username);
+        String phone = normalizePhone(req == null ? null : req.phone, true);
+        String newPassword = req == null ? null : req.newPassword;
+
+        UserEntity user = users.findByUsername(username)
+                .orElseThrow(() -> new ApiException(401, "用户名或手机号不对"));
+        if (!phoneMatches(user, phone)) {
+            throw new ApiException(401, "用户名或手机号不对");
+        }
+        applyNewPassword(user, newPassword);
+        return ok();
+    }
+
+    /**
+     * 已登录重置：手机号 + 新密码，用户名从令牌取。
+     *
+     * <p>走这条说明用户还记得登录状态，只是忘了旧密码；仍然要验手机号，
+     * 否则捡到一台没锁屏的手机就能直接改密码。
+     */
+    @Transactional
+    public Map<String, Object> resetWithToken(String authHeader, PhoneRequest req) {
+        UserEntity user = require(authHeader).user;
+        if (user.getPhoneEnc() == null) {
+            throw new ApiException(400, "这个账号还没绑定手机号");
+        }
+        String phone = normalizePhone(req == null ? null : req.phone, true);
+        if (!phoneMatches(user, phone)) {
+            throw new ApiException(401, "手机号不对");
+        }
+        applyNewPassword(user, req == null ? null : req.newPassword);
+        return ok();
+    }
+
+    /**
+     * 绑定 / 换绑手机号：登录态 + 登录密码确认本人。
+     *
+     * <p>老账号（这个功能上线前注册的）没有手机号，只能从这里补；
+     * 换绑也走同一条路径直接覆盖，不需要先解绑。
+     */
+    @Transactional
+    public Map<String, Object> bindPhone(String authHeader, PhoneRequest req) {
+        UserEntity user = require(authHeader).user;
+        String password = req == null || req.password == null ? "" : req.password;
+        if (!encoder.matches(password, user.getPasswordHash())) {
+            throw new ApiException(401, "登录密码不对");
+        }
+        String phone = normalizePhone(req.phone, true);
+        user.setPhoneEnc(SecretBox.seal(phone));
+        users.save(user);
+        return ok();
+    }
+
+    /** 账号概况：只回「有没有绑手机号」，绝不回号码本身 */
+    public Map<String, Object> me(String authHeader) {
+        UserEntity user = require(authHeader).user;
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("userId", user.getId());
+        body.put("username", user.getUsername());
+        body.put("phoneBound", user.getPhoneEnc() != null);
+        return body;
+    }
+
+    /** 重置密码的公共收尾：换哈希、清老令牌、作废所有设备登录 */
+    private void applyNewPassword(UserEntity user, String newPassword) {
+        if (newPassword != null && encoder.matches(newPassword, user.getPasswordHash())) {
+            throw new ApiException(400, "新密码不能和旧密码一样");
+        }
+        PasswordPolicy.requireStrong(newPassword, user.getUsername());
+        user.setPasswordHash(encoder.encode(newPassword));
+        user.setToken(null);
+        user.setTokenExpires(null);
+        users.save(user);
+        tokens.deleteAllOfUser(user.getId());
+    }
+
+    private Map<String, Object> ok() {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("ok", true);
+        return body;
+    }
+
+    /** 手机号格式校验；required=false 时空值放行（注册选填） */
+    private String normalizePhone(String raw, boolean required) {
+        String v = raw == null ? "" : raw.trim().replace(" ", "").replace("-", "");
+        if (v.isEmpty()) {
+            if (required) {
+                throw new ApiException(400, "请输入手机号");
+            }
+            return null;
+        }
+        if (!PHONE.matcher(v).matches()) {
+            throw new ApiException(400, "手机号格式不对");
+        }
+        return v;
+    }
+
+    /** 解密比对，用定长比较，别让响应时间透露「前几位对了」 */
+    private boolean phoneMatches(UserEntity user, String input) {
+        String stored = SecretBox.open(user.getPhoneEnc());
+        if (stored == null || input == null) {
+            return false;
+        }
+        return MessageDigest.isEqual(
+                stored.getBytes(StandardCharsets.UTF_8),
+                input.getBytes(StandardCharsets.UTF_8));
     }
 
     /** 退出登录：只删当前这台设备的令牌，其他设备不受影响 */
