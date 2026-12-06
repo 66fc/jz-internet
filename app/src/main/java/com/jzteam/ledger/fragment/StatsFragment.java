@@ -74,6 +74,10 @@ public class StatsFragment extends Fragment {
 
     private TextView tvServiceMeta;
     private TextView tvServiceCompare;
+    private TextView tvServiceExpense;
+    private TextView tvServicePrevExpense;
+    private TextView tvServiceIncome;
+    private TextView tvServicePrevIncome;
     private com.google.android.material.button.MaterialButton btnRunStats;
 
     private BillDao dao;
@@ -115,6 +119,10 @@ public class StatsFragment extends Fragment {
 
         tvServiceMeta = root.findViewById(R.id.tv_service_meta);
         tvServiceCompare = root.findViewById(R.id.tv_service_compare);
+        tvServiceExpense = root.findViewById(R.id.tv_service_expense);
+        tvServicePrevExpense = root.findViewById(R.id.tv_service_prev_expense);
+        tvServiceIncome = root.findViewById(R.id.tv_service_income);
+        tvServicePrevIncome = root.findViewById(R.id.tv_service_prev_income);
         btnRunStats = root.findViewById(R.id.btn_run_stats);
         btnRunStats.setOnClickListener(v -> {
             com.jzteam.ledger.service.StatsService.start(requireContext(), currentYm());
@@ -171,14 +179,32 @@ public class StatsFragment extends Fragment {
         if (stats == null) {
             tvServiceMeta.setText(R.string.stats_service_meta_none);
             tvServiceCompare.setText(R.string.stats_service_empty);
+            tvServiceExpense.setText("—");
+            tvServicePrevExpense.setText("—");
+            tvServiceIncome.setText("—");
+            tvServicePrevIncome.setText("—");
             return;
         }
         String time = new SimpleDateFormat("MM-dd HH:mm", Locale.CHINA)
                 .format(new Date(stats.updatedAt));
         tvServiceMeta.setText(getString(R.string.stats_service_meta_time, time));
-        tvServiceCompare.setText(getString(R.string.stats_service_line,
-                MoneyUtil.format(stats.expense), MoneyUtil.format(stats.income),
-                MoneyUtil.format(stats.prevExpense), MoneyUtil.format(stats.prevIncome)));
+        tvServiceExpense.setText(MoneyUtil.format(stats.expense));
+        tvServicePrevExpense.setText(MoneyUtil.format(stats.prevExpense));
+        tvServiceIncome.setText(MoneyUtil.format(stats.income));
+        tvServicePrevIncome.setText(MoneyUtil.format(stats.prevIncome));
+        if (stats.prevExpense <= 0d) {
+            tvServiceCompare.setText(R.string.stats_service_no_prev);
+        } else {
+            double pct = (stats.expense - stats.prevExpense) / stats.prevExpense * 100d;
+            if (Math.abs(pct) < 0.05d) {
+                tvServiceCompare.setText(R.string.stats_service_delta_flat);
+            } else {
+                String val = String.format(Locale.CHINA, "%.1f%%", Math.abs(pct));
+                tvServiceCompare.setText(getString(pct > 0
+                        ? R.string.stats_service_delta_up
+                        : R.string.stats_service_delta_down, val));
+            }
+        }
     }
 
     private String currentYm() {

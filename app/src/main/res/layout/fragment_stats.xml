@@ -235,15 +235,18 @@
                 android:layout_marginTop="6dp" />
         </LinearLayout>
 
-        <!-- 后台统计：低频能力放最底部 -->
+        <!-- 月度对账：金库引擎（结构重做：账本四行 + 环比重算） -->
         <LinearLayout
             android:id="@+id/card_service_stats"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
-            android:background="@drawable/bg_card_outline"
+            android:background="@drawable/bg_stats_vault"
             android:orientation="vertical"
-            android:padding="16dp">
+            android:paddingStart="18dp"
+            android:paddingTop="18dp"
+            android:paddingEnd="18dp"
+            android:paddingBottom="16dp">
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -251,48 +254,204 @@
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
-                <TextView
+                <FrameLayout
+                    android:layout_width="38dp"
+                    android:layout_height="38dp"
+                    android:background="@drawable/bg_plate_gold">
+
+                    <ImageView
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:layout_gravity="center"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_nav_stats"
+                        app:tint="@color/gold_hi" />
+                </FrameLayout>
+
+                <LinearLayout
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp"
                     android:layout_weight="1"
-                    android:letterSpacing="0.26"
-                    android:text="@string/stats_service_title"
-                    android:textColor="@color/gold"
-                    android:textSize="9.5sp" />
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:letterSpacing="0.3"
+                        android:text="@string/stats_service_kicker"
+                        android:textColor="@color/gold"
+                        android:textSize="8.5sp" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="3dp"
+                        android:fontFamily="serif"
+                        android:text="@string/stats_service_name"
+                        android:textColor="@color/text_main"
+                        android:textSize="21sp" />
+                </LinearLayout>
 
                 <TextView
                     android:id="@+id/tv_service_meta"
                     android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
+                    android:layout_height="26dp"
+                    android:background="@drawable/bg_chip_soft"
+                    android:fontFeatureSettings="tnum"
+                    android:gravity="center"
+                    android:paddingStart="10dp"
+                    android:paddingEnd="10dp"
                     android:text="@string/stats_service_meta_none"
                     android:textColor="@color/text_sub"
-                    android:textSize="11sp" />
+                    android:textSize="10.5sp" />
+            </LinearLayout>
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_marginTop="14dp"
+                android:background="@drawable/bg_gold_line" />
+
+            <!-- 账本：本月支出为主角，其余三行做对照 -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:letterSpacing="0.2"
+                    android:text="@string/stats_service_expense"
+                    android:textColor="@color/gold"
+                    android:textSize="10sp" />
+
+                <TextView
+                    android:id="@+id/tv_service_expense"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif-medium"
+                    android:fontFeatureSettings="tnum"
+                    android:textColor="@color/gold_hi"
+                    android:textSize="24sp"
+                    tools:text="¥172.50" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/stats_service_prev_expense"
+                    android:textColor="@color/text_sub"
+                    android:textSize="11.5sp" />
+
+                <TextView
+                    android:id="@+id/tv_service_prev_expense"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFeatureSettings="tnum"
+                    android:textColor="@color/text_main"
+                    android:textSize="14sp"
+                    tools:text="¥164.00" />
+            </LinearLayout>
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_marginTop="10dp"
+                android:background="@color/divider" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/stats_service_income"
+                    android:textColor="@color/text_sub"
+                    android:textSize="11.5sp" />
+
+                <TextView
+                    android:id="@+id/tv_service_income"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFeatureSettings="tnum"
+                    android:textColor="@color/income_green"
+                    android:textSize="14sp"
+                    tools:text="¥200.00" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/stats_service_prev_income"
+                    android:textColor="@color/text_sub"
+                    android:textSize="11.5sp" />
+
+                <TextView
+                    android:id="@+id/tv_service_prev_income"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFeatureSettings="tnum"
+                    android:textColor="@color/text_sub"
+                    android:textSize="14sp"
+                    tools:text="¥0.00" />
             </LinearLayout>
 
             <TextView
                 android:id="@+id/tv_service_compare"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:lineSpacingExtra="4dp"
+                android:layout_marginTop="12dp"
+                android:background="@drawable/bg_chip_soft"
+                android:lineSpacingExtra="3dp"
+                android:paddingStart="12dp"
+                android:paddingTop="8dp"
+                android:paddingEnd="12dp"
+                android:paddingBottom="8dp"
                 android:text="@string/stats_service_empty"
                 android:textColor="@color/text_sub"
-                android:textSize="12sp" />
+                android:textSize="11.5sp" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btn_run_stats"
-                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                android:layout_width="wrap_content"
-                android:layout_height="36dp"
-                android:layout_marginTop="10dp"
-                android:minWidth="0dp"
-                android:paddingStart="14dp"
-                android:paddingEnd="14dp"
+                android:layout_width="match_parent"
+                android:layout_height="46dp"
+                android:layout_marginTop="12dp"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:letterSpacing="0.16"
+                android:stateListAnimator="@null"
                 android:text="@string/stats_service_run"
-                android:textColor="@color/brand_primary"
-                android:textSize="12sp"
-                app:cornerRadius="10dp"
-                app:strokeColor="@color/brand_primary" />
+                android:textColor="@color/glyph_on"
+                android:textSize="13sp"
+                app:backgroundTint="@color/gold_hi"
+                app:cornerRadius="12dp"
+                app:rippleColor="@color/gold_dk" />
         </LinearLayout>
     </LinearLayout>
 </ScrollView>
