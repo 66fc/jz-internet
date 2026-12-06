@@ -24,7 +24,7 @@
             android:layout_height="@dimen/cat_plate_icon"
             android:layout_gravity="center"
             android:contentDescription="@null"
-            tools:src="@drawable/ic_cat_food" />
+            tools:src="@drawable/lux_cat_food" />
 
         <!-- 已选小金点：图标台里唯一的「已选」标记，替代整格变色 -->
         <View

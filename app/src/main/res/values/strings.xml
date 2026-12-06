@@ -41,6 +41,12 @@
     <string name="budget_set_prompt">未设本月预算 · 点击设置</string>
     <string name="budget_over_home">超支 %1$s</string>
     <string name="budget_left_home">预算剩余 %1$s</string>
+    <!-- 首页预算卡：总额 / 已用 / 百分比 / 剩余，四者同源 -->
+    <string name="budget_card_title">本月预算 %1$s</string>
+    <string name="budget_card_edit">调整 ✎</string>
+    <string name="budget_used_format">已用 %1$s · %2$s%%</string>
+    <string name="budget_remain_format">剩余 %1$s</string>
+    <string name="budget_over_format">超支 %1$s</string>
     <string name="day_sum_expense">支出 %1$s</string>
     <string name="day_sum_income">收入 %1$s</string>
 
@@ -73,7 +79,7 @@
     <string name="add_note">备注（选填，最多 20 字）</string>
     <string name="add_note_label">备注</string>
     <string name="keypad_delete">删除一位</string>
-    <string name="search_hint">搜索分类或备注</string>
+    <string name="search_hint">搜索分类、商户或备注</string>
     <string name="search_empty_title">没有匹配的账单</string>
     <string name="search_empty_desc">换个关键词试试，比如商户名或分类</string>
     <string name="search_scope_all">全部月份</string>
@@ -148,7 +154,7 @@
     <string name="category_builtin_only">内置分类</string>
     <string name="category_custom_count">%1$d 个自定义</string>
     <string name="more_category_title">更多分类</string>
-    <string name="more_category_desc">点一个分类加入你的分类列表，下次直接可选</string>
+    <string name="more_category_desc">点一个分类，这一笔就记在它名下</string>
 
     <!-- 导入 / 通知监听 / 隐私 -->
     <string name="profile_import">导入账单 CSV</string>

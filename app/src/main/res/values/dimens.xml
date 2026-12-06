@@ -18,8 +18,9 @@
     <dimen name="touch_min">48dp</dimen>
     <dimen name="button_height">52dp</dimen>
 
-    <!-- 6.0 字阶：主数字再大两档，尺度就是贵 -->
-    <dimen name="text_hero">54sp</dimen>
+    <!-- 6.0 字阶：主数字再大两档，尺度就是贵。首页主金额 34sp：
+         40sp 时主卡占掉近三分之一屏，压到 34 后仍是一眼可见的重心 -->
+    <dimen name="text_hero">34sp</dimen>
     <dimen name="text_amount_xl">52sp</dimen>
     <dimen name="text_title_lg">30sp</dimen>
 
@@ -33,7 +34,7 @@
     <dimen name="cat_plate_icon">34dp</dimen>
     <!-- 记一笔写实手办：48dp 才看得清金箔纹理与宝石切面 -->
     <dimen name="cat_plate_icon_3d">48dp</dimen>
-    <dimen name="row_badge_size">38dp</dimen>
+    <dimen name="row_badge_size">34dp</dimen>
     <dimen name="row_badge_radius">12dp</dimen>
     <dimen name="row_badge_icon">23dp</dimen>
 </resources>

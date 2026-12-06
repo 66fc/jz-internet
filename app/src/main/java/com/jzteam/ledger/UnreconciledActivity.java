@@ -167,8 +167,7 @@ public class UnreconciledActivity extends AppCompatActivity {
         public void onBindViewHolder(@NonNull Holder h, int position) {
             final Bill bill = data.get(position);
             h.icon.setImageResource(Category.iconOf(bill.type, bill.category));
-            h.icon.setImageTintList(ColorStateList.valueOf(
-                    ContextCompat.getColor(h.icon.getContext(), R.color.row_glyph)));
+            h.icon.setImageTintList(null);
 
             String name = bill.merchant != null && !bill.merchant.isEmpty()
                     ? bill.merchant

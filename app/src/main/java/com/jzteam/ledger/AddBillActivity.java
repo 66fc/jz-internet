@@ -350,29 +350,26 @@ public class AddBillActivity extends AppCompatActivity {
             TextView tvName = cell.findViewById(R.id.tv_cat_name);
             View dot = cell.findViewById(R.id.cat_sel_dot);
 
-            boolean selected = catName.equals(selectedCategory);
+            // 选中「其他」弹层里的细分时，把选中态留在「其他」格上，
+            // 金额标题会显示具体细分名（记一笔 · 外卖）。
+            boolean selected = catName.equals(selectedCategory)
+                    || ("其他".equals(catName) && Category.isMore(selectedCategory));
 
             // 图标台 §01：只有两种底——未选中纸槽、选中金箔。
             // 不用分类色做底，否则 8 个分类各带一种底色，选中态反而看不出来。
             iconBox.setBackgroundResource(
                     selected ? R.drawable.bg_cat_plate_on : R.drawable.bg_cat_plate_off);
-            // 「记一笔」走写实手办轨：彩色位图不能跟随 glyph tint，尺寸也要放大到 44dp 才看得清脸。
-            // 自定义分类没有手办，回落成金线矢量 + tint。
+            // 全部走顶奢 3D 轨：自定义分类（如「外卖」「停车」）也带自己的 3D 图标，
+            // 不再回落成金线矢量，更不做 tint——染色会把手办压成一块金色剪影。
             int icon3d = Category.icon3dOf(type, catName);
-            if (icon3d != 0) {
-                ivIcon.setImageResource(icon3d);
-                ivIcon.setImageTintList(null);
-                int side = getResources().getDimensionPixelSize(R.dimen.cat_plate_icon_3d);
-                FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) ivIcon.getLayoutParams();
-                lp.width = side;
-                lp.height = side;
-                lp.gravity = Gravity.CENTER;
-                ivIcon.setLayoutParams(lp);
-            } else {
-                ivIcon.setImageResource(Category.iconOf(type, catName));
-                ivIcon.setImageTintList(ColorStateList.valueOf(ContextCompat.getColor(
-                        this, selected ? R.color.glyph_on : R.color.glyph_off)));
-            }
+            ivIcon.setImageResource(icon3d != 0 ? icon3d : Category.iconOf(type, catName));
+            ivIcon.setImageTintList(null);
+            int side = getResources().getDimensionPixelSize(R.dimen.cat_plate_icon_3d);
+            FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) ivIcon.getLayoutParams();
+            lp.width = side;
+            lp.height = side;
+            lp.gravity = Gravity.CENTER;
+            ivIcon.setLayoutParams(lp);
             dot.setVisibility(selected ? View.VISIBLE : View.GONE);
             tvName.setText(catName);
             tvName.setTextColor(ContextCompat.getColor(
@@ -420,8 +417,14 @@ public class AddBillActivity extends AppCompatActivity {
             // 所以统一用未选中底，避免用户在弹层里又看到一片彩色格子。
             iconBox.setBackgroundResource(R.drawable.bg_cat_plate_off);
             ivIcon.setImageResource(Category.MORE_ICONS[i]);
-            ivIcon.setImageTintList(ColorStateList.valueOf(
-                    ContextCompat.getColor(this, R.color.glyph_off)));
+            // 二级分类也换成顶奢 3D 图标：与主分类同规格，不染色
+            ivIcon.setImageTintList(null);
+            int side = getResources().getDimensionPixelSize(R.dimen.cat_plate_icon_3d);
+            FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) ivIcon.getLayoutParams();
+            lp.width = side;
+            lp.height = side;
+            lp.gravity = Gravity.CENTER;
+            ivIcon.setLayoutParams(lp);
             tvName.setText(name);
 
             pressFeedback(cell, iconBox);
@@ -436,10 +439,14 @@ public class AddBillActivity extends AppCompatActivity {
     }
 
     private void addCustomCategory(String name) {
-        List<String> custom = prefs.getCustomCategories(type);
-        if (!custom.contains(name)) {
-            custom.add(name);
-            prefs.setCustomCategories(type, custom);
+        // 细分（外卖/停车…）只借用名字记账，不再往自定义列表里塞一份：
+        // 一塞就会在主分类格末尾多出一个和弹层重复的格子。
+        if (!Category.isMore(name)) {
+            List<String> custom = prefs.getCustomCategories(type);
+            if (!custom.contains(name)) {
+                custom.add(name);
+                prefs.setCustomCategories(type, custom);
+            }
         }
         Category.refresh(this);
         categories = Category.namesOf(type);

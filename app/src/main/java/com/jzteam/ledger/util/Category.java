@@ -34,15 +34,15 @@ public class Category {
 
     /** 支出 8 类对应的矢量图标，与 EXPENSE_NAMES 顺序一致 */
     public static final int[] EXPENSE_ICONS = {
-            R.drawable.ic_cat_food, R.drawable.ic_cat_transport, R.drawable.ic_cat_shopping,
-            R.drawable.ic_cat_study, R.drawable.ic_cat_fun, R.drawable.ic_cat_medical,
-            R.drawable.ic_cat_home, R.drawable.ic_cat_other
+            R.drawable.lux_cat_food, R.drawable.lux_cat_transport, R.drawable.lux_cat_shopping,
+            R.drawable.lux_cat_study, R.drawable.lux_cat_fun, R.drawable.lux_cat_medical,
+            R.drawable.lux_cat_home, R.drawable.lux_cat_other
     };
 
     /** 收入 5 类对应的矢量图标，与 INCOME_NAMES 顺序一致 */
     public static final int[] INCOME_ICONS = {
-            R.drawable.ic_cat_work, R.drawable.ic_cat_gift, R.drawable.ic_cat_award,
-            R.drawable.ic_cat_invest, R.drawable.ic_cat_other
+            R.drawable.lux_cat_salary, R.drawable.lux_cat_gift, R.drawable.lux_cat_award,
+            R.drawable.lux_cat_invest, R.drawable.lux_cat_other
     };
 
     /**
@@ -52,16 +52,16 @@ public class Category {
      * 分类管理页、账单列表仍走上面的矢量金线轨，两轨不会互相污染。
      */
     public static final int[] EXPENSE_3D_ICONS = {
-            R.drawable.ic_vault_cat3d_food, R.drawable.ic_vault_cat3d_transport,
-            R.drawable.ic_vault_cat3d_shopping, R.drawable.ic_vault_cat3d_study,
-            R.drawable.ic_vault_cat3d_fun, R.drawable.ic_vault_cat3d_medical,
-            R.drawable.ic_vault_cat3d_home, R.drawable.ic_vault_cat3d_other
+            R.drawable.lux_cat_food, R.drawable.lux_cat_transport,
+            R.drawable.lux_cat_shopping, R.drawable.lux_cat_study,
+            R.drawable.lux_cat_fun, R.drawable.lux_cat_medical,
+            R.drawable.lux_cat_home, R.drawable.lux_cat_other
     };
 
     public static final int[] INCOME_3D_ICONS = {
-            R.drawable.ic_vault_cat3d_work, R.drawable.ic_vault_cat3d_gift,
-            R.drawable.ic_vault_cat3d_award, R.drawable.ic_vault_cat3d_invest,
-            R.drawable.ic_vault_cat3d_other
+            R.drawable.lux_cat_salary, R.drawable.lux_cat_gift,
+            R.drawable.lux_cat_award, R.drawable.lux_cat_invest,
+            R.drawable.lux_cat_other
     };
 
     /** 「其他」展开的细分分类：名字与图标一一对应，顺序不能乱 */
@@ -70,15 +70,16 @@ public class Category {
             "数码", "健身", "电影", "宠物", "快递", "礼物", "维修", "理发"
     };
 
+    /** 顶奢 3D 细分图标：18K 金 + 黑珐琅 + 碎钻，与主分类同一族 */
     public static final int[] MORE_ICONS = {
-            R.drawable.ic_more_coffee, R.drawable.ic_more_restaurant,
-            R.drawable.ic_more_local_taxi, R.drawable.ic_more_local_parking,
-            R.drawable.ic_more_smartphone, R.drawable.ic_more_wifi,
-            R.drawable.ic_more_bolt, R.drawable.ic_more_checkroom,
-            R.drawable.ic_more_laptop, R.drawable.ic_more_fitness_center,
-            R.drawable.ic_more_movie, R.drawable.ic_more_pets,
-            R.drawable.ic_more_inventory_2, R.drawable.ic_more_card_giftcard,
-            R.drawable.ic_more_handyman, R.drawable.ic_more_content_cut
+            R.drawable.lux_more_coffee, R.drawable.lux_more_restaurant,
+            R.drawable.lux_more_taxi, R.drawable.lux_more_parking,
+            R.drawable.lux_more_phone, R.drawable.lux_more_wifi,
+            R.drawable.lux_more_energy, R.drawable.lux_more_dress,
+            R.drawable.lux_more_laptop, R.drawable.lux_more_fitness,
+            R.drawable.lux_more_movie, R.drawable.lux_more_pet,
+            R.drawable.lux_more_parcel, R.drawable.lux_more_gift,
+            R.drawable.lux_more_repair, R.drawable.lux_more_scissors
     };
 
     private Category() {
@@ -101,13 +102,70 @@ public class Category {
     private static volatile String[] mergedExpense = EXPENSE_NAMES.clone();
     private static volatile String[] mergedIncome = INCOME_NAMES.clone();
 
+    /** 是否是「其他」弹层里的细分分类：这些名字只用于记账，不占主分类格 */
+    public static boolean isMore(String name) {
+        if (name == null) {
+            return false;
+        }
+        for (String s : MORE_NAMES) {
+            if (s.equals(name)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * 清洗自定义分类：内置名、细分名、重名一律剔掉。
+     * <p>
+     * 早期版本把「其他」里点过的细分（外卖、停车…）也写进了自定义列表，
+     * 结果主分类格末尾长出一排和弹层重复的格子。这里在读入时顺手抹掉，
+     * 只有真的被改过才回写，避免每次启动都做一次无意义的写入。
+     */
+    private static java.util.List<String> sanitize(int type, java.util.List<String> raw) {
+        String[] base = type == Bill.TYPE_EXPENSE ? EXPENSE_NAMES : INCOME_NAMES;
+        java.util.List<String> clean = new java.util.ArrayList<>(raw.size());
+        for (String name : raw) {
+            if (name == null || name.isEmpty() || isMore(name)) {
+                continue;
+            }
+            boolean dup = false;
+            for (String b : base) {
+                if (b.equals(name)) {
+                    dup = true;
+                    break;
+                }
+            }
+            if (!dup) {
+                for (String c : clean) {
+                    if (c.equals(name)) {
+                        dup = true;
+                        break;
+                    }
+                }
+            }
+            if (!dup) {
+                clean.add(name);
+            }
+        }
+        return clean;
+    }
+
     /** 从本地设置读取自定义分类，界面层在 onCreate / 分类有改动时调用 */
     public static synchronized void refresh(android.content.Context context) {
         Prefs prefs = new Prefs(context);
+        java.util.List<String> rawExpense = prefs.getCustomCategories(Bill.TYPE_EXPENSE);
+        java.util.List<String> rawIncome = prefs.getCustomCategories(Bill.TYPE_INCOME);
         java.util.List<String> expense = java.util.Collections.unmodifiableList(
-                new java.util.ArrayList<>(prefs.getCustomCategories(Bill.TYPE_EXPENSE)));
+                sanitize(Bill.TYPE_EXPENSE, rawExpense));
         java.util.List<String> income = java.util.Collections.unmodifiableList(
-                new java.util.ArrayList<>(prefs.getCustomCategories(Bill.TYPE_INCOME)));
+                sanitize(Bill.TYPE_INCOME, rawIncome));
+        if (expense.size() != rawExpense.size()) {
+            prefs.setCustomCategories(Bill.TYPE_EXPENSE, expense);
+        }
+        if (income.size() != rawIncome.size()) {
+            prefs.setCustomCategories(Bill.TYPE_INCOME, income);
+        }
         // 先备好合并结果再换引用，避免「快照换了但合并数组还没重建」的窗口
         String[] mergedExp = merge(EXPENSE_NAMES, expense);
         String[] mergedInc = merge(INCOME_NAMES, income);
@@ -185,7 +243,7 @@ public class Category {
                 return MORE_ICONS[i];
             }
         }
-        return R.drawable.ic_cat_other;
+        return R.drawable.lux_cat_other;
     }
 
     /** 手办图标；自定义分类没有手办，返回 0 表示回落矢量图标 */

@@ -16,16 +16,16 @@
 
         <ImageView
             android:id="@+id/iv_rank_icon"
-            android:layout_width="18dp"
-            android:layout_height="18dp"
+            android:layout_width="28dp"
+            android:layout_height="28dp"
             android:contentDescription="@null"
-            tools:src="@drawable/ic_cat_shopping" />
+            tools:src="@drawable/lux_cat_shopping" />
 
         <TextView
             android:id="@+id/tv_rank_name"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
+            android:layout_marginStart="10dp"
             android:layout_weight="1"
             android:fontFamily="sans-serif-medium"
             android:textColor="@color/text_main"

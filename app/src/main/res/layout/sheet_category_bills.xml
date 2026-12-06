@@ -70,8 +70,7 @@
             android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="@null"
             android:padding="10dp"
-            android:src="@drawable/ic_close"
-            app:tint="@color/text_sub" />
+            android:src="@drawable/lux_util_close" />
     </LinearLayout>
 
     <LinearLayout
@@ -189,8 +188,7 @@
                 android:layout_width="14dp"
                 android:layout_height="14dp"
                 android:contentDescription="@null"
-                android:src="@drawable/ic_sort"
-                app:tint="@color/brand_primary" />
+                android:src="@drawable/lux_util_sort" />
 
             <TextView
                 android:id="@+id/tv_cat_bills_sort"

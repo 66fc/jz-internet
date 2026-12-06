@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 金猪背后的金晕：选中时像被灯照着 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="oval">
+    <gradient
+        android:type="radial"
+        android:gradientRadius="22dp"
+        android:centerX="0.5"
+        android:centerY="0.45"
+        android:startColor="#66F6E7B0"
+        android:centerColor="#2EC9A227"
+        android:endColor="#00000000" />
+</shape>

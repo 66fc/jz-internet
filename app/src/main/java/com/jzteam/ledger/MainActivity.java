@@ -15,6 +15,11 @@ import android.widget.ImageView;
 import android.net.Uri;
 import android.provider.Settings;
 import android.service.notification.NotificationListenerService;
+import android.animation.Keyframe;
+import android.animation.ObjectAnimator;
+import android.animation.PropertyValuesHolder;
+import android.view.animation.AccelerateDecelerateInterpolator;
+import android.view.animation.OvershootInterpolator;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.Gravity;
@@ -105,9 +110,12 @@ public class MainActivity extends AppCompatActivity {
     private TextView tvMonth;
     private TextView tvBudgetLeft;
     private TextView tvBudgetTotal;
+    private TextView tvBudgetUsed;
+    private TextView tvBudgetRemain;
     private ProgressBar pbBudget;
 
     private View homeHeader;
+    private View fabWrap;
     private View headerDivider;
     private View homeSegment;
     private TextView btnFeedExpense;
@@ -116,10 +124,10 @@ public class MainActivity extends AppCompatActivity {
     private View statsContainer;
     private View profilePage;
     private android.view.View fab;
-    private View fabDock;
     /** 底部导航三个分组：容器、图标、文字 id 一一对应 */
     private static final int[] NAV_ITEMS = {R.id.nav_home, R.id.nav_stats, R.id.nav_profile};
     private static final int[] NAV_ICONS = {R.id.nav_home_icon, R.id.nav_stats_icon, R.id.nav_profile_icon};
+    private static final int[] NAV_HALOS = {R.id.nav_home_halo, R.id.nav_stats_halo, R.id.nav_profile_halo};
     private static final int[] NAV_LABELS = {R.id.nav_home_label, R.id.nav_stats_label, R.id.nav_profile_label};
     private TextView tvProfileName;
     private TextView tvProfileAvatar;
@@ -197,6 +205,8 @@ public class MainActivity extends AppCompatActivity {
         tvMonth = findViewById(R.id.tv_month);
         tvBudgetLeft = findViewById(R.id.tv_budget_left);
         tvBudgetTotal = findViewById(R.id.tv_budget_total);
+        tvBudgetUsed = findViewById(R.id.tv_budget_used);
+        tvBudgetRemain = findViewById(R.id.tv_budget_remain);
         pbBudget = findViewById(R.id.pb_budget);
 
         tvMonth.setText(DateFormat.month(this, currentMonth));
@@ -220,7 +230,6 @@ public class MainActivity extends AppCompatActivity {
         statsContainer = findViewById(R.id.stats_container);
         profilePage = findViewById(R.id.profile_page);
         fab = findViewById(R.id.fab_add);
-        fabDock = findViewById(R.id.fab_dock);
         tvProfileName = profilePage.findViewById(R.id.tv_profile_name);
         tvProfileAvatar = profilePage.findViewById(R.id.tv_profile_avatar);
         tvProfileBudget = profilePage.findViewById(R.id.tv_profile_budget);
@@ -245,8 +254,46 @@ public class MainActivity extends AppCompatActivity {
         });
         styleSegment(false);
 
-        fab.setOnClickListener(v ->
-                startActivity(new Intent(MainActivity.this, AddBillActivity.class)));
+        // 记一笔：铜币常驻悬浮，按下时先压扁再弹回，回弹的瞬间进记账页
+        fab.setOnClickListener(v -> {
+            v.animate().cancel();
+            v.animate().scaleX(0.88f).scaleY(0.88f).setDuration(90)
+                    .withEndAction(() -> {
+                        v.animate().scaleX(1f).scaleY(1f).setDuration(170)
+                                .setInterpolator(new OvershootInterpolator(2.6f)).start();
+                        startActivity(new Intent(MainActivity.this, AddBillActivity.class));
+                    })
+                    .start();
+        });
+        startCoinFloat();
+
+        // 铜币的落点按底栏实测位置算，不写死 dp：不同屏幕 / 手势条 / 系统栏下
+        // 都保证整枚硬币落在底栏上沿之外，一颗像素都不压到导航栏。
+        final View bottomNav = findViewById(R.id.bottom_nav);
+        fabWrap = findViewById(R.id.fab_wrap);
+        if (bottomNav != null && fabWrap != null) {
+            final Runnable sitAboveNav = () -> {
+                if (bottomNav.getHeight() <= 0 || fabWrap.getParent() == null) {
+                    return;
+                }
+                View host = (View) fabWrap.getParent();
+                int[] navPos = new int[2];
+                int[] hostPos = new int[2];
+                bottomNav.getLocationOnScreen(navPos);
+                host.getLocationOnScreen(hostPos);
+                int navTopInHost = navPos[1] - hostPos[1];
+                android.view.ViewGroup.LayoutParams lp = fabWrap.getLayoutParams();
+                if (lp instanceof android.widget.FrameLayout.LayoutParams) {
+                    // 72dp 容器就是币体本身（没有光晕留白），容器底 = 底栏上沿 - 6dp，
+                    // 整枚硬币完整悬浮在导航栏外面，向上浮动 4dp 也不会碰到栏体
+                    ((android.widget.FrameLayout.LayoutParams) lp).bottomMargin =
+                            host.getHeight() - navTopInHost + dp(6);
+                    fabWrap.setLayoutParams(lp);
+                }
+            };
+            bottomNav.post(sitAboveNav);
+            bottomNav.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> sitAboveNav.run());
+        }
 
         profilePage.findViewById(R.id.row_profile_budget)
                 .setOnClickListener(v -> showBudgetDialog());
@@ -307,12 +354,18 @@ public class MainActivity extends AppCompatActivity {
         for (int i = 0; i < NAV_ITEMS.length; i++) {
             final int section = NAV_ITEMS[i];
             View nav = findViewById(section);
-            nav.setOnClickListener(v -> selectSection(section));
+            nav.setOnClickListener(v -> {
+                selectSection(section);
+                if (section == R.id.nav_home) playCoinDrop();
+            });
             // 未选中项只剩 22dp 图标 + 内边距，整条底栏里会留下两段点不动的空白。
             // 把同一个点击也挂到外层占位列上：视觉仍是「选中才展开的胶囊」，
             // 热区却是三等分的整列，符合图标台「热区 ≥48dp、热区间距 ≥8dp」。
             if (nav.getParent() instanceof View) {
-                ((View) nav.getParent()).setOnClickListener(v -> selectSection(section));
+                ((View) nav.getParent()).setOnClickListener(v -> {
+                    selectSection(section);
+                    if (section == R.id.nav_home) playCoinDrop();
+                });
             }
         }
         int startSection = savedInstanceState != null
@@ -327,24 +380,42 @@ public class MainActivity extends AppCompatActivity {
     }
 
     /**
-     * 切换底部导航：三枚金库徽章，选中项从暗盘金环变成实心金币（墨色图案 + 右上红宝石），
-     * 未选中是暗盘金环 + 金线图案；三个文字常显，选中为金高光、未选中为暖灰。
+     * 切换底部导航：三枚写实徽章（金猪存钱罐 / 镶钻统计章 / 镶钻人像章）。
+     * 未选中压暗并熄掉金晕，选中点亮金晕并做一次"抬起"回弹，让徽章有被拿起来的分量。
      */
     private void selectSection(int itemId) {
-        int iconOn = ContextCompat.getColor(this, R.color.vault);
-        int iconOff = ContextCompat.getColor(this, R.color.gold);
         int labelOn = ContextCompat.getColor(this, R.color.gold_hi);
         int labelOff = ContextCompat.getColor(this, R.color.text_sub);
         for (int i = 0; i < NAV_ITEMS.length; i++) {
             boolean active = NAV_ITEMS[i] == itemId;
             findViewById(NAV_ITEMS[i]).setSelected(active);
-            ((ImageView) findViewById(NAV_ICONS[i])).setImageTintList(
-                    ColorStateList.valueOf(active ? iconOn : iconOff));
+            ImageView navIcon = findViewById(NAV_ICONS[i]);
+            if (navIcon != null) {
+                // 三枚都是写实图，染色会毁掉金属与钻石：只用透明度表达选中
+                navIcon.setImageTintList(null);
+                navIcon.setAlpha(active ? 1f : 0.55f);
+                if (active) popEmblem(navIcon);
+            }
+            View halo = findViewById(NAV_HALOS[i]);
+            if (halo != null) halo.setAlpha(active ? 1f : 0.12f);
             TextView label = findViewById(NAV_LABELS[i]);
             label.setTextColor(active ? labelOn : labelOff);
             label.setVisibility(View.VISIBLE);
         }
         showSection(itemId);
+    }
+
+    /** 选中徽章的"抬起"回弹：先微缩再弹到 1.12，落回 1，像把徽章从托盘里拈起来 */
+    private void popEmblem(View v) {
+        v.animate().cancel();
+        v.setScaleX(0.88f);
+        v.setScaleY(0.88f);
+        v.animate()
+                .scaleX(1.12f).scaleY(1.12f)
+                .setDuration(150)
+                .setInterpolator(new OvershootInterpolator(3f))
+                .withEndAction(() -> v.animate().scaleX(1f).scaleY(1f).setDuration(130).start())
+                .start();
     }
 
     /**
@@ -371,8 +442,11 @@ public class MainActivity extends AppCompatActivity {
         homeHeader.setVisibility(home ? View.VISIBLE : View.GONE);
         headerDivider.setVisibility(home ? View.VISIBLE : View.GONE);
         homeSegment.setVisibility(home ? View.VISIBLE : View.GONE);
+        // 记一笔只在首页出现：统计页/我的页里它没有归属，而且会压住排行金额
+        if (fabWrap != null) {
+            fabWrap.setVisibility(home ? View.VISIBLE : View.GONE);
+        }
         viewPager.setVisibility(home ? View.VISIBLE : View.GONE);
-        fabDock.setVisibility(home ? View.VISIBLE : View.GONE);
         statsContainer.setVisibility(stats ? View.VISIBLE : View.GONE);
         profilePage.setVisibility(itemId == R.id.nav_profile ? View.VISIBLE : View.GONE);
 
@@ -1536,26 +1610,41 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
-    /** 方案 B 预算微卡：未设时提示点击设置，设过则展示剩余/超支与占比 */
+    /**
+     * 预算卡：总额 / 已用 / 已用比例 / 剩余，四者与进度条同一份数值。
+     * 之前的写法只把「剩余」和「49% / ¥1000」拼在一行里，用户看不出百分比是谁的比例；
+     * 现在顶部说总额，中部一条进度条，底部左右分别是已用（带比例）与剩余。
+     */
     private void bindBudget(long expense) {
         long budget = prefs.getBudget(currentMonth);
         if (budget <= 0) {
             tvBudgetLeft.setText(R.string.budget_set_prompt);
             tvBudgetLeft.setTextColor(ContextCompat.getColor(this, R.color.text_sub));
-            tvBudgetTotal.setText(R.string.budget_edit_icon);
+            tvBudgetTotal.setText(R.string.budget_card_edit);
+            tvBudgetUsed.setText("");
+            tvBudgetRemain.setText("");
             pbBudget.setProgress(0);
             pbBudget.setProgressTintList(ColorStateList.valueOf(ContextCompat.getColor(this, R.color.brand_primary)));
             return;
         }
         long remain = budget - expense;
         boolean over = remain < 0;
-        tvBudgetLeft.setText(over
-                ? getString(R.string.budget_over_home, MoneyUtil.format(-remain))
-                : getString(R.string.budget_left_home, MoneyUtil.format(remain)));
-        tvBudgetLeft.setTextColor(ContextCompat.getColor(this, over ? R.color.expense_red : R.color.text_main));
 
-        int pct = (int) Math.min(999L, expense * 100L / budget);
-        tvBudgetTotal.setText(getString(R.string.budget_total_format, pct, MoneyUtil.format(budget)));
+        tvBudgetLeft.setText(getString(R.string.budget_card_title, MoneyUtil.format(budget)));
+        tvBudgetLeft.setTextColor(ContextCompat.getColor(this, R.color.text_main));
+        tvBudgetTotal.setText(R.string.budget_card_edit);
+
+        // 千分位百分比，保留一位小数：493/1000 读作 49.3%，和进度条的 49.3% 完全一致
+        long tenth = Math.min(99999L, expense * 1000L / budget);
+        String pctText = (tenth / 10) + "." + (tenth % 10);
+        tvBudgetUsed.setText(getString(R.string.budget_used_format, MoneyUtil.format(expense), pctText));
+        tvBudgetUsed.setTextColor(ContextCompat.getColor(this, over ? R.color.expense_red : R.color.text_sub));
+
+        tvBudgetRemain.setText(over
+                ? getString(R.string.budget_over_format, MoneyUtil.format(-remain))
+                : getString(R.string.budget_remain_format, MoneyUtil.format(remain)));
+        tvBudgetRemain.setTextColor(ContextCompat.getColor(this, over ? R.color.expense_red : R.color.text_main));
+
         int progress = (int) Math.min(1000L, expense * 1000L / budget);
         pbBudget.setProgress(progress);
         // 超支时用 40% 透明度的红，避免一条满格大红条抢走整页注意力
@@ -1931,7 +2020,60 @@ public class MainActivity extends AppCompatActivity {
                     new android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT));
         }
         dialog.setOnShowListener(d -> sheet.setBackgroundResource(R.drawable.bg_bottom_sheet));
-    }    private int dp(int value) {
+    }
+    /** 点击首页：三枚小金币落进金猪的投币口，金猪轻轻一顶。 */
+    private void playCoinDrop() {
+        final android.widget.FrameLayout layer = findViewById(R.id.nav_home_coin_layer);
+        final View pig = findViewById(R.id.nav_home_icon);
+        if (layer == null || pig == null) {
+            return;
+        }
+        layer.removeAllViews();
+        final int size = dp(11);
+        for (int i = 0; i < 3; i++) {
+            final ImageView coin = new ImageView(this);
+            coin.setImageResource(R.drawable.ic_coin_star);
+            android.widget.FrameLayout.LayoutParams lp =
+                    new android.widget.FrameLayout.LayoutParams(size, size);
+            lp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+            lp.topMargin = -dp(6);
+            coin.setLayoutParams(lp);
+            coin.setTranslationX(dp(i * 6 - 6));
+            layer.addView(coin);
+
+            PropertyValuesHolder alpha = PropertyValuesHolder.ofKeyframe("alpha",
+                    Keyframe.ofFloat(0f, 0f),
+                    Keyframe.ofFloat(0.3f, 1f),
+                    Keyframe.ofFloat(1f, 0f));
+            PropertyValuesHolder dropY = PropertyValuesHolder.ofFloat("translationY",
+                    -dp(4), dp(13));
+            PropertyValuesHolder scale = PropertyValuesHolder.ofFloat("scaleX", 1f, 0.62f);
+            PropertyValuesHolder scaleY = PropertyValuesHolder.ofFloat("scaleY", 1f, 0.62f);
+            ObjectAnimator anim = ObjectAnimator.ofPropertyValuesHolder(coin,
+                    alpha, dropY, scale, scaleY);
+            anim.setStartDelay(i * 95L);
+            anim.setDuration(420);
+            anim.start();
+        }
+        pig.animate().scaleX(1.09f).scaleY(1.09f).setDuration(110)
+                .withEndAction(() -> pig.animate().scaleX(1f).scaleY(1f)
+                        .setDuration(170).start())
+                .start();
+    }
+
+    /** 记一笔：铜币长期悬浮在底栏上方，缓慢起伏，像被托在掌心 */
+    private void startCoinFloat() {
+        if (fab == null) {
+            return;
+        }
+        ObjectAnimator floatAnim = ObjectAnimator.ofFloat(fab, "translationY", 0f, -dp(4), 0f);
+        floatAnim.setDuration(2600);
+        floatAnim.setRepeatCount(ObjectAnimator.INFINITE);
+        floatAnim.setInterpolator(new AccelerateDecelerateInterpolator());
+        floatAnim.start();
+    }
+
+    private int dp(int value) {
         return Math.round(getResources().getDisplayMetrics().density * value);
     }
 

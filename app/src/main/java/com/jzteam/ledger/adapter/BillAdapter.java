@@ -185,9 +185,8 @@ public class BillAdapter extends BaseAdapter {
             glyphColor = ContextCompat.getColor(ctx, R.color.row_glyph);
             initialized = true;
         }
-        // 图标台 §06：列表行走金线轨——36dp 纸槽徽章 + 金暗部线稿，全列表同一个底。
-        // 原来按分类色各染一块底，8 种色就是 8 种便利贴，滚动时抢金额的注意力。
-        holder.icon.setImageTintList(ColorStateList.valueOf(glyphColor));
+        // 顶奢图标：改用 3D 写实徽章后不再染色，让它自己的金铜材质说话
+        holder.icon.setImageTintList(null);
 
         // 复用 View 的图标只在分类变化时才重新 setImageResource，省掉滚动时的重复解码
         int iconRes = Category.iconOf(bill.type, bill.category);
@@ -217,8 +216,11 @@ public class BillAdapter extends BaseAdapter {
         } else if (note.isEmpty() && srcTag == null) {
             holder.note.setVisibility(View.GONE);
         } else {
+            // srcTag 可能为空（普通手动账单），不能再拼出「罗森 · null」
+            String tail = srcTag == null ? note
+                    : (note.isEmpty() ? srcTag : note + " · " + srcTag);
+            holder.note.setText(tail);
             holder.note.setVisibility(View.VISIBLE);
-            holder.note.setText(note.isEmpty() ? srcTag : note + " · " + srcTag);
         }
 
         holder.amount.setText(MoneyUtil.formatWithSign(bill.amount, bill.type));

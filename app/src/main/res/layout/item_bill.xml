@@ -10,10 +10,10 @@
         android:layout_height="wrap_content"
         android:background="?attr/selectableItemBackground"
         android:gravity="center_vertical"
-        android:minHeight="60dp"
+        android:minHeight="54dp"
         android:orientation="horizontal"
-        android:paddingTop="10dp"
-        android:paddingBottom="10dp">
+        android:paddingTop="7dp"
+        android:paddingBottom="7dp">
 
         <!-- 图标台 §06：列表行走金线轨，36dp 纸槽徽章 + 22dp 金线稿。
              底色不再跟着分类变，整列都一样，眼睛才会先落到右边的金额。 -->
@@ -23,8 +23,8 @@
             android:layout_height="@dimen/row_badge_size"
             android:background="@drawable/bg_row_badge"
             android:contentDescription="@null"
-            android:padding="7dp"
-            tools:src="@drawable/ic_cat_food" />
+            android:padding="3dp"
+            tools:src="@drawable/lux_cat_food" />
 
         <LinearLayout
             android:layout_width="0dp"
@@ -39,18 +39,18 @@
                 android:layout_height="wrap_content"
                 android:fontFamily="sans-serif-medium"
                 android:textColor="@color/text_main"
-                android:textSize="15sp"
+                android:textSize="14sp"
                 tools:text="餐饮" />
 
             <TextView
                 android:id="@+id/tv_note"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
+                android:layout_marginTop="1dp"
                 android:ellipsize="end"
                 android:maxLines="1"
                 android:textColor="@color/text_sub"
-                android:textSize="12sp"
+                android:textSize="11.5sp"
                 tools:text="午饭 · 一食堂" />
         </LinearLayout>
 
@@ -61,7 +61,7 @@
             android:layout_marginStart="@dimen/space_3"
             android:fontFamily="sans-serif-medium"
             android:fontFeatureSettings="tnum"
-            android:textSize="16sp"
+            android:textSize="15sp"
             tools:text="-¥25.00" />
     </LinearLayout>
 
