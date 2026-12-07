@@ -4,12 +4,15 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import javax.servlet.http.HttpServletResponse;
+import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 
 @RestController
@@ -39,6 +42,16 @@ public class AdminController {
             HttpServletResponse response) {
         noStore(response);
         return adminService.users(token, page, size, q);
+    }
+
+    @PostMapping("/ip-locations")
+    public Map<String, String> ipLocations(
+            @RequestHeader(value = "X-Admin-Token", required = false) String token,
+            @RequestBody(required = false) Map<String, List<String>> body,
+            HttpServletResponse response) {
+        noStore(response);
+        List<String> ips = body == null ? null : body.get("ips");
+        return adminService.ipLocations(token, ips == null ? Collections.emptyList() : ips);
     }
 
     @PostMapping("/users/{id}/logout")

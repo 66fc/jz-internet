@@ -275,6 +275,7 @@
   td.username { color: var(--text); font-weight: 600; }
   td.id { color: var(--muted); font-variant-numeric: tabular-nums; }
   td.ip-cell { color: var(--sub); font-size: 11.5px; line-height: 1.7; font-variant-numeric: tabular-nums; }
+  td.ip-cell .ip-loc { color: var(--gold-dk); }
   td.ip-cell .ip-time { color: var(--muted); }
   .tag {
     display: inline-flex;
@@ -463,7 +464,7 @@
                 <th>用户名</th>
                 <th>手机号</th>
                 <th>注册时间</th>
-                <th>IP 信息</th>
+                <th>IP / 归属地</th>
                 <th>状态</th>
                 <th>操作</th>
               </tr>
@@ -546,9 +547,12 @@
 
   async function api(path, options) {
     const opts = options || {};
+    const h = Object.assign({}, headers(), opts.headers || {});
+    if (opts.body) h["Content-Type"] = "application/json";
     const res = await fetch(path, {
       method: opts.method || "GET",
-      headers: Object.assign({}, headers(), opts.headers || {}),
+      headers: h,
+      body: opts.body,
       cache: "no-store"
     });
     const text = await res.text();
@@ -594,6 +598,49 @@
     renderPager();
   }
 
+  function ipLine(prefix, ip, time) {
+    const line = document.createElement("div");
+    const primary = document.createElement("span");
+    primary.textContent = prefix + (ip || "—");
+    line.appendChild(primary);
+    if (ip) {
+      const location = document.createElement("span");
+      location.className = "ip-loc";
+      location.dataset.ip = ip;
+      line.appendChild(location);
+    }
+    if (time) {
+      const when = document.createElement("span");
+      when.className = "ip-time";
+      when.textContent = " · " + new Date(time).toLocaleString("zh-CN", { hour12: false });
+      line.appendChild(when);
+    }
+    return line;
+  }
+
+  let locationSeq = 0;
+
+  async function fillIpLocations() {
+    const nodes = Array.from(document.querySelectorAll(".ip-loc[data-ip]"));
+    const ips = Array.from(new Set(nodes.map(n => n.dataset.ip).filter(Boolean)));
+    if (!ips.length) return;
+
+    const seq = ++locationSeq;
+    try {
+      const data = await api("/api/admin/ip-locations", {
+        method: "POST",
+        body: JSON.stringify({ ips })
+      });
+      if (seq !== locationSeq) return;
+      for (const node of nodes) {
+        const location = data[node.dataset.ip];
+        if (location) node.textContent = " · " + location;
+      }
+    } catch (e) {
+      // IP 归属地只是补充信息，查询失败时保留原始 IP，不打断后台操作。
+    }
+  }
+
   function renderUsers(items) {
     const tbody = $("userRows");
     tbody.textContent = "";
@@ -632,18 +679,8 @@
 
       const ip = document.createElement("td");
       ip.className = "ip-cell";
-      const regIp = document.createElement("div");
-      regIp.textContent = "注册 " + (u.registerIp || "—");
-      const loginIp = document.createElement("div");
-      loginIp.textContent = "登录 " + (u.lastLoginIp || "—");
-      if (u.lastLoginAt) {
-        const when = document.createElement("span");
-        when.className = "ip-time";
-        when.textContent = " · " + new Date(u.lastLoginAt).toLocaleString("zh-CN", { hour12: false });
-        loginIp.appendChild(when);
-      }
-      ip.appendChild(regIp);
-      ip.appendChild(loginIp);
+      ip.appendChild(ipLine("注册 ", u.registerIp));
+      ip.appendChild(ipLine("登录 ", u.lastLoginIp, u.lastLoginAt));
       tr.appendChild(ip);
 
       const status = document.createElement("td");
@@ -677,6 +714,7 @@
       tr.appendChild(actions);
       tbody.appendChild(tr);
     }
+    fillIpLocations();
   }
 
   function renderPager() {

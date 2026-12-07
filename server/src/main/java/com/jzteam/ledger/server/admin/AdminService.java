@@ -21,6 +21,7 @@ import java.security.MessageDigest;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -42,19 +43,22 @@ public class AdminService {
     private final CategoryRepository categories;
     private final BudgetRepository budgets;
     private final SettingRepository settings;
+    private final IpLocationService locations;
 
     @Value("${ledger.admin.token:}")
     private String adminToken;
 
     public AdminService(UserRepository users, UserTokenRepository tokens,
                         BillRepository bills, CategoryRepository categories,
-                        BudgetRepository budgets, SettingRepository settings) {
+                        BudgetRepository budgets, SettingRepository settings,
+                        IpLocationService locations) {
         this.users = users;
         this.tokens = tokens;
         this.bills = bills;
         this.categories = categories;
         this.budgets = budgets;
         this.settings = settings;
+        this.locations = locations;
     }
 
     @Transactional(readOnly = true)
@@ -105,6 +109,11 @@ public class AdminService {
         body.put("size", safeSize);
         body.put("items", items);
         return body;
+    }
+
+    public Map<String, String> ipLocations(String providedToken, Collection<String> ips) {
+        requireAdmin(providedToken);
+        return locations.lookupAll(ips);
     }
 
     @Transactional
