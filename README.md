@@ -218,7 +218,7 @@ Gradle 依赖走腾讯镜像（已在 `settings.gradle` 与 wrapper 配置中）
   </tr>
 </table>
 
-有问题欢迎在 [Gitee Issues](https://gitee.com/jz-team-dev/jz-internet/issues) 里提，我们会看。
+有问题欢迎在 [GitHub Issues](https://github.com/66fc/jz-internet/issues) 里提，我们会看。
 
 ## 常见问题
 

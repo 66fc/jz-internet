@@ -1389,7 +1389,7 @@ public class MainActivity extends AppCompatActivity {
         view.findViewById(R.id.tv_tip_issue).setOnClickListener(v -> {
             try {
                 startActivity(new Intent(Intent.ACTION_VIEW,
-                        Uri.parse("https://gitee.com/jz-team-dev/jz-internet/issues")));
+                        Uri.parse("https://github.com/66fc/jz-internet/issues")));
             } catch (Exception e) {
                 Toast.makeText(this, R.string.tip_sheet_issue_error, Toast.LENGTH_SHORT).show();
             }
