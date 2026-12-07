@@ -328,6 +328,8 @@ public class MainActivity extends AppCompatActivity {
                         R.string.check_update,
                         () -> UpdatePrompt.check(this, true),
                         R.string.notify_dialog_ok, null));
+        ((TextView) profilePage.findViewById(R.id.tv_profile_version))
+                .setText(getString(R.string.profile_version, BuildConfig.VERSION_NAME));
 
         // 每月 1 号自动统计：JobScheduler 在后台算上月收支，结果给统计页展示
         SwitchMaterial swJob = profilePage.findViewById(R.id.sw_monthly_job);
