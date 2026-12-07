@@ -92,6 +92,9 @@ public class AdminService {
             item.put("username", u.getUsername());
             item.put("hasPhone", u.getPhoneEnc() != null);
             item.put("createdAt", u.getCreatedAt());
+            item.put("registerIp", u.getRegisterIp());
+            item.put("lastLoginIp", u.getLastLoginIp());
+            item.put("lastLoginAt", u.getLastLoginAt());
             item.put("online", tokens.countByUserIdAndExpiresAtGreaterThan(u.getId(), now) > 0);
             items.add(item);
         }

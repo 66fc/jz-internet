@@ -256,7 +256,7 @@
   .search input { height: 42px; flex: 1 1 auto; min-width: 0; }
   .search button { flex: 0 0 auto; white-space: nowrap; }
   .table-wrap { width: 100%; overflow-x: auto; }
-  table { width: 100%; border-collapse: collapse; min-width: 760px; }
+  table { width: 100%; border-collapse: collapse; min-width: 920px; }
   th, td {
     padding: 14px 20px;
     border-bottom: 1px solid rgba(232, 200, 119, 0.08);
@@ -274,6 +274,8 @@
   tbody tr:hover { background: rgba(232, 200, 119, 0.035); }
   td.username { color: var(--text); font-weight: 600; }
   td.id { color: var(--muted); font-variant-numeric: tabular-nums; }
+  td.ip-cell { color: var(--sub); font-size: 11.5px; line-height: 1.7; font-variant-numeric: tabular-nums; }
+  td.ip-cell .ip-time { color: var(--muted); }
   .tag {
     display: inline-flex;
     align-items: center;
@@ -461,12 +463,13 @@
                 <th>用户名</th>
                 <th>手机号</th>
                 <th>注册时间</th>
+                <th>IP 信息</th>
                 <th>状态</th>
                 <th>操作</th>
               </tr>
             </thead>
             <tbody id="userRows">
-              <tr><td colspan="6" class="empty">登录后加载用户</td></tr>
+              <tr><td colspan="7" class="empty">登录后加载用户</td></tr>
             </tbody>
           </table>
         </div>
@@ -597,7 +600,7 @@
     if (!items.length) {
       const tr = document.createElement("tr");
       const td = document.createElement("td");
-      td.colSpan = 6;
+      td.colSpan = 7;
       td.className = "empty";
       td.textContent = state.keyword ? "没有匹配的用户" : "还没有注册用户";
       tr.appendChild(td);
@@ -626,6 +629,22 @@
         ? new Date(u.createdAt).toLocaleString("zh-CN", { hour12: false })
         : "—";
       tr.appendChild(created);
+
+      const ip = document.createElement("td");
+      ip.className = "ip-cell";
+      const regIp = document.createElement("div");
+      regIp.textContent = "注册 " + (u.registerIp || "—");
+      const loginIp = document.createElement("div");
+      loginIp.textContent = "登录 " + (u.lastLoginIp || "—");
+      if (u.lastLoginAt) {
+        const when = document.createElement("span");
+        when.className = "ip-time";
+        when.textContent = " · " + new Date(u.lastLoginAt).toLocaleString("zh-CN", { hour12: false });
+        loginIp.appendChild(when);
+      }
+      ip.appendChild(regIp);
+      ip.appendChild(loginIp);
+      tr.appendChild(ip);
 
       const status = document.createElement("td");
       const tag = document.createElement("span");

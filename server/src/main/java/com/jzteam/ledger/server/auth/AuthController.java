@@ -39,7 +39,7 @@ public class AuthController {
     @PostMapping("/register")
     public AuthResponse register(@RequestBody AuthRequest req, HttpServletRequest http) {
         rateLimiter.check("register:" + ClientIp.of(http), RateLimiter.AUTH_MAX_PER_MINUTE);
-        return authService.register(req);
+        return authService.register(req, ClientIp.of(http));
     }
 
     /**
@@ -58,7 +58,7 @@ public class AuthController {
         String user = req == null || req.username == null ? "" : req.username.trim().toLowerCase();
         rateLimiter.check("login:user:" + user, RateLimiter.AUTH_MAX_PER_MINUTE);
         rateLimiter.check("login:ip:" + ip, RateLimiter.AUTH_MAX_PER_MINUTE * 3);
-        return authService.login(req);
+        return authService.login(req, ip);
     }
 
     /**

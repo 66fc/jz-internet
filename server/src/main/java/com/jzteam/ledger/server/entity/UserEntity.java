@@ -36,6 +36,17 @@ public class UserEntity {
     @Column(name = "created_at")
     private Long createdAt;
 
+    /** 注册来源 IP（IPv4/IPv6，后台管理员可见） */
+    @Column(name = "register_ip", length = 45)
+    private String registerIp;
+
+    /** 最后一次登录 IP 与时间；用于排查异常登录/多账号 */
+    @Column(name = "last_login_ip", length = 45)
+    private String lastLoginIp;
+
+    @Column(name = "last_login_at")
+    private Long lastLoginAt;
+
     public Long getId() {
         return id;
     }
@@ -90,5 +101,29 @@ public class UserEntity {
 
     public void setCreatedAt(Long createdAt) {
         this.createdAt = createdAt;
+    }
+
+    public String getRegisterIp() {
+        return registerIp;
+    }
+
+    public void setRegisterIp(String registerIp) {
+        this.registerIp = registerIp;
+    }
+
+    public String getLastLoginIp() {
+        return lastLoginIp;
+    }
+
+    public void setLastLoginIp(String lastLoginIp) {
+        this.lastLoginIp = lastLoginIp;
+    }
+
+    public Long getLastLoginAt() {
+        return lastLoginAt;
+    }
+
+    public void setLastLoginAt(Long lastLoginAt) {
+        this.lastLoginAt = lastLoginAt;
     }
 }

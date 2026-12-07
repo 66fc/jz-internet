@@ -42,7 +42,7 @@ public class AuthService {
     }
 
     @Transactional
-    public AuthResponse register(AuthRequest req) {
+    public AuthResponse register(AuthRequest req, String ip) {
         String username = normalize(req == null ? null : req.username);
         String password = req == null ? null : req.password;
         if (username.length() < 2 || username.length() > 20) {
@@ -67,17 +67,24 @@ public class AuthService {
             }
             user.setPhoneEnc(SecretBox.seal(phone));
         }
-        user.setCreatedAt(System.currentTimeMillis());
+        long now = System.currentTimeMillis();
+        user.setCreatedAt(now);
+        user.setRegisterIp(ip);
+        user.setLastLoginIp(ip);
+        user.setLastLoginAt(now);
         users.save(user);
         return issueToken(user, req.deviceId);
     }
 
     @Transactional
-    public AuthResponse login(AuthRequest req) {
+    public AuthResponse login(AuthRequest req, String ip) {
         String identifier = normalize(req == null ? null : req.username);
         String password = req == null ? "" : req.password;
         UserEntity user = authenticate(identifier, password)
                 .orElseThrow(() -> new ApiException(401, "账号或密码不对"));
+        user.setLastLoginIp(ip);
+        user.setLastLoginAt(System.currentTimeMillis());
+        users.save(user);
         // 按设备发令牌：同设备换新，其他设备继续有效
         return issueToken(user, req.deviceId);
     }
