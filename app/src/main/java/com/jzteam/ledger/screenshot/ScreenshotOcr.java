@@ -28,11 +28,11 @@ public class ScreenshotOcr implements AutoCloseable {
 
     private static final String TAG = "ScreenshotOcr";
     /**
-     * 截图通常 1080×2400。之前直接按 inSampleSize=2 解成 540×1200，
-     * 小字（商户名、订单号、时间）会糊掉；现在尽量保留原分辨率，
-     * 只在超过 2560 时等比缩小。
+     * 截图通常 1080×2400。自动扫描先用 1800 长边快速识别，
+     * 金额/商户没把握时再按 2560 原图复核；手动选图直接用原图。
      */
-    private static final int MAX_EDGE = 2560;
+    static final int FAST_EDGE = 1800;
+    static final int MAX_EDGE = 2560;
     /** 解码上限：超过这个长边才用 inSampleSize，避免大图把内存打爆 */
     private static final int MAX_DECODE_EDGE = 3600;
 
@@ -60,7 +60,11 @@ public class ScreenshotOcr implements AutoCloseable {
 
     /** 同步识别（调用方必须在后台线程）；失败抛异常，由上层记录原因 */
     public String recognize(Context context, Uri uri) throws Exception {
-        Bitmap bitmap = decode(context, uri);
+        return recognize(context, uri, MAX_EDGE);
+    }
+
+    String recognize(Context context, Uri uri, int maxEdge) throws Exception {
+        Bitmap bitmap = decode(context, uri, maxEdge);
         if (bitmap == null) {
             throw new IllegalStateException("图片解码失败");
         }
@@ -137,7 +141,7 @@ public class ScreenshotOcr implements AutoCloseable {
         return left != 0 ? left : top;
     };
 
-    private static Bitmap decode(Context context, Uri uri) throws Exception {
+    private static Bitmap decode(Context context, Uri uri, int maxEdge) throws Exception {
         BitmapFactory.Options bounds = new BitmapFactory.Options();
         bounds.inJustDecodeBounds = true;
         try (InputStream in = context.getContentResolver().openInputStream(uri)) {
@@ -148,10 +152,10 @@ public class ScreenshotOcr implements AutoCloseable {
         }
 
         int sample = 1;
-        int maxEdge = Math.max(bounds.outWidth, bounds.outHeight);
+        int sourceMaxEdge = Math.max(bounds.outWidth, bounds.outHeight);
         // 注意：inSampleSize 只能是 2 的幂。之前直接用它压到 1800，
         // 1080×2400 会被压成 540×1200；这里只在大图时降采样。
-        while (maxEdge / sample > MAX_DECODE_EDGE) {
+        while (sourceMaxEdge / sample > MAX_DECODE_EDGE) {
             sample *= 2;
         }
 
@@ -169,7 +173,7 @@ public class ScreenshotOcr implements AutoCloseable {
             return null;
         }
         try {
-            return scaleDown(decoded, MAX_EDGE);
+            return scaleDown(decoded, maxEdge);
         } catch (OutOfMemoryError e) {
             Log.w(TAG, "scale oom, keep " + decoded.getWidth() + "x" + decoded.getHeight(), e);
             return decoded;

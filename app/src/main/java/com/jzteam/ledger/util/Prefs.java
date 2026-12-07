@@ -374,6 +374,11 @@ public class Prefs {
     // ---------------- 截图记账 ----------------
 
     private static final String KEY_SCREENSHOT_ENABLED = "screenshot_enabled";
+    /**
+     * 已经扫描到的相册最大 ID。只存这个游标，重启后接着扫新图，
+     * 不再把最近一小时的历史截图全部重新 OCR 一遍。
+     */
+    private static final String KEY_SCREENSHOT_CURSOR = "screenshot_last_max_id";
 
     /** 截图自动记账开关，默认关闭：必须先由用户授予相册权限并明确打开 */
     public boolean isScreenshotEnabled() {
@@ -382,6 +387,17 @@ public class Prefs {
 
     public void setScreenshotEnabled(boolean enabled) {
         sp.edit().putBoolean(KEY_SCREENSHOT_ENABLED, enabled).apply();
+    }
+
+    /** 没有游标时返回 -1，表示下次启动需要补扫最近一段时间的截图 */
+    public long getScreenshotLastMaxId() {
+        return sp.getLong(KEY_SCREENSHOT_CURSOR, -1L);
+    }
+
+    public void setScreenshotLastMaxId(long mediaId) {
+        if (mediaId >= 0) {
+            sp.edit().putLong(KEY_SCREENSHOT_CURSOR, mediaId).apply();
+        }
     }
 
     // ---------------- 云同步 ----------------

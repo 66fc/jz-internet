@@ -275,7 +275,7 @@ public class AutoAccountingActivity extends AppCompatActivity {
                     }
                 }
                 final ScreenshotRouter.Result result = ScreenshotProcessor.processBlocking(
-                        getApplicationContext(), Uri.fromFile(picked), System.currentTimeMillis());
+                        getApplicationContext(), Uri.fromFile(picked), System.currentTimeMillis(), false);
                 DbExecutor.main(() -> {
                     if (isFinishing() || isDestroyed()) {
                         return;

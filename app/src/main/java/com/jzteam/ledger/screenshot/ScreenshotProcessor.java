@@ -22,14 +22,24 @@ public final class ScreenshotProcessor {
     }
 
     public static ScreenshotRouter.Result processBlocking(Context context, Uri uri, long capturedAt) {
+        return processBlocking(context, uri, capturedAt, true);
+    }
+
+    /**
+     * @param automatic true 表示来自相册监听，已经处理过的截图不再 OCR；
+     *                  false 表示用户手动选图，失败/丢弃的记录允许重试。
+     */
+    public static ScreenshotRouter.Result processBlocking(Context context, Uri uri,
+                                                         long capturedAt, boolean automatic) {
         String imageKey = hash(context, uri);
 
-        // 同一张截图已经入账/待确认时，不必再跑一遍 OCR。启动时回看最近一小时的
-        // 截图、相册变更重复通知，都会走到这里；重复 OCR 是设置页「识别慢」的
-        // 常见来源。失败/丢弃的事件不跳过，方便升级解析器后重试。
+        // 同一张截图已经处理过时，不必再跑一遍 OCR。启动时回看最近一小时的
+        // 截图、相册变更重复通知，都会走到这里；重复 OCR 是「识别慢」的
+        // 常见来源。自动扫描连失败/丢弃也不再重试，手动选图仍可重试。
         NotifyEventStore.Event previous = new NotifyEventStore(context)
                 .latestByKey("screenshot:" + imageKey);
-        if (previous != null && (previous.state == DbHelper.NE_STATE_POSTED
+        if (previous != null && (automatic
+                || previous.state == DbHelper.NE_STATE_POSTED
                 || previous.state == DbHelper.NE_STATE_PENDING)) {
             ScreenshotRouter.Result result = new ScreenshotRouter.Result();
             result.duplicate = true;
@@ -46,7 +56,16 @@ public final class ScreenshotProcessor {
         }
 
         try (ScreenshotOcr ocr = new ScreenshotOcr()) {
-            String text = ocr.recognize(context, uri);
+            // 自动扫描先用较小尺寸快速识别；金额或商户没把握时再用原图复核。
+            // 手动选图直接按原图识别，优先保证准确率。
+            String text = ocr.recognize(context, uri,
+                    automatic ? ScreenshotOcr.FAST_EDGE : ScreenshotOcr.MAX_EDGE);
+            if (automatic && needsFullResolution(text, capturedAt)) {
+                String full = ocr.recognize(context, uri, ScreenshotOcr.MAX_EDGE);
+                if (full != null && (text == null || full.length() > text.length())) {
+                    text = full;
+                }
+            }
             if (text == null || text.trim().isEmpty()) {
                 return new ScreenshotRouter(context).recordFailure(
                         imageKey, "截图里没有识别到文字", capturedAt);
@@ -59,6 +78,19 @@ public final class ScreenshotProcessor {
                     message == null || message.trim().isEmpty() ? "截图识别失败" : message,
                     capturedAt);
         }
+    }
+
+    /** 快速识别结果是否值得用原图再跑一次 */
+    private static boolean needsFullResolution(String text, long capturedAt) {
+        if (text == null || text.trim().isEmpty()) {
+            return true;
+        }
+        if (!ScreenshotPayParser.looksLikePayment(text)) {
+            // 还没看到支付字样，但出现 ¥ 金额时仍可能是支付页，给它一次原图机会。
+            return text.matches("(?s).*[¥￥]\\s*\\d+.*");
+        }
+        ParsedTxn fast = new ScreenshotPayParser().parse(text, capturedAt);
+        return !fast.ok() || fast.merchant == null;
     }
 
     /** 图片内容 SHA-256；读取失败时退化成 uri + 时间的指纹，至少保证本次不重复 */

@@ -63,8 +63,10 @@ public final class ScreenshotWatcher {
         }
         final Context app = context.getApplicationContext();
         clearLegacyNotification(app);
+        final Prefs prefs = new Prefs(app);
+        final long savedCursor = prefs.getScreenshotLastMaxId();
         synchronized (LOCK) {
-            if (!new Prefs(app).isScreenshotEnabled()) {
+            if (!prefs.isScreenshotEnabled()) {
                 return;
             }
             if (observer != null) {
@@ -75,7 +77,9 @@ public final class ScreenshotWatcher {
             observerHandler = new Handler(observerThread.getLooper());
             worker = Executors.newSingleThreadExecutor(r -> {
                 Thread t = new Thread(r, "screenshot-ocr");
-                t.setPriority(Thread.NORM_PRIORITY - 1);
+                // 截图是用户刚拍完就等结果的短任务，用普通优先级；
+                // 降成 BACKGROUND 会在后台任务多时被明显拖慢。
+                t.setPriority(Thread.NORM_PRIORITY);
                 return t;
             });
             observer = new ContentObserver(observerHandler) {
@@ -104,7 +108,8 @@ public final class ScreenshotWatcher {
                 stop(app);
                 return;
             }
-            worker.execute(() -> initAndScanRecent(app));
+            lastMaxId = savedCursor;
+            worker.execute(() -> resumeOrInit(app, savedCursor));
         }
     }
 
@@ -168,13 +173,28 @@ public final class ScreenshotWatcher {
         }
     }
 
+    private static void resumeOrInit(Context ctx, long savedCursor) {
+        long currentMax = queryMaxId(ctx);
+        // 相册重建/清空后 ID 可能变小，这时旧游标不可信，重新补扫最近一小时。
+        if (savedCursor < 0 || (currentMax > 0 && currentMax < savedCursor)) {
+            synchronized (LOCK) {
+                lastMaxId = -1L;
+            }
+            initAndScanRecent(ctx);
+            return;
+        }
+        synchronized (LOCK) {
+            lastMaxId = savedCursor;
+        }
+        scanNew(ctx);
+    }
+
     private static void initAndScanRecent(Context ctx) {
-        long maxId = queryMaxId(ctx);
         long cutoff = System.currentTimeMillis() - RECENT_WINDOW_MS;
         scanSinceDate(ctx, cutoff);
-        synchronized (LOCK) {
-            lastMaxId = Math.max(lastMaxId, maxId);
-        }
+        // 不要在这里直接把游标跳到「当前最大 ID」：如果分页上限先到了，
+        // 中间还没扫的截图会被永久跳过。游标只跟随实际扫过的行。
+        persistCursor(ctx);
     }
 
     private static void scanNew(Context ctx) {
@@ -202,6 +222,7 @@ public final class ScreenshotWatcher {
             synchronized (LOCK) {
                 cursor = Math.max(cursor, lastMaxId);
             }
+            persistCursor(ctx);
             if (rows < MAX_BATCH) {
                 return;
             }
@@ -211,14 +232,18 @@ public final class ScreenshotWatcher {
     private static void scanAfterId(Context ctx, long afterId) {
         String[] projection = projection();
         long cursor = afterId;
+        long cutoff = System.currentTimeMillis() - RECENT_WINDOW_MS;
         for (int page = 0; page < MAX_PAGES; page++) {
-            String selection = MediaStore.Images.Media._ID + ">?";
-            String[] args = {String.valueOf(cursor)};
+            // 服务停了很久再打开时，只补最近一小时，避免把几个月的截图全部 OCR。
+            String selection = MediaStore.Images.Media._ID + ">? AND "
+                    + MediaStore.Images.Media.DATE_ADDED + ">=?";
+            String[] args = {String.valueOf(cursor), String.valueOf(cutoff / 1000L)};
             int rows = queryAndProcess(ctx, projection, selection, args,
                     MediaStore.Images.Media._ID + " ASC", MAX_BATCH);
             synchronized (LOCK) {
                 cursor = Math.max(cursor, lastMaxId);
             }
+            persistCursor(ctx);
             if (rows < MAX_BATCH) {
                 return;
             }
@@ -278,6 +303,16 @@ public final class ScreenshotWatcher {
             return c != null && c.moveToFirst() ? c.getLong(0) : 0L;
         } catch (Exception e) {
             return 0L;
+        }
+    }
+
+    private static void persistCursor(Context ctx) {
+        long cursor;
+        synchronized (LOCK) {
+            cursor = lastMaxId;
+        }
+        if (cursor >= 0) {
+            new Prefs(ctx).setScreenshotLastMaxId(cursor);
         }
     }
 
