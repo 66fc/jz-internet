@@ -325,7 +325,8 @@ public class MainActivity extends AppCompatActivity {
                         new Intent(MainActivity.this, CategoryActivity.class)));
         profilePage.findViewById(R.id.row_profile_about)
                 .setOnClickListener(v -> showInfoSheet(getString(R.string.profile_about),
-                        getString(R.string.profile_about_message), R.string.check_update,
+                        getString(R.string.profile_about_message, BuildConfig.VERSION_NAME),
+                        R.string.check_update,
                         () -> UpdatePrompt.check(this, true),
                         R.string.notify_dialog_ok, null));
 
