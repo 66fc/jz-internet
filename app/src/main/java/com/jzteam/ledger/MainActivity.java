@@ -42,6 +42,7 @@ import androidx.fragment.app.Fragment;
 import androidx.viewpager2.adapter.FragmentStateAdapter;
 import androidx.viewpager2.widget.ViewPager2;
 
+import com.google.android.material.bottomsheet.BottomSheetBehavior;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.switchmaterial.SwitchMaterial;
@@ -328,6 +329,8 @@ public class MainActivity extends AppCompatActivity {
                         R.string.check_update,
                         () -> UpdatePrompt.check(this, true),
                         R.string.notify_dialog_ok, null));
+        profilePage.findViewById(R.id.row_profile_tip)
+                .setOnClickListener(v -> showTipSheet());
         ((TextView) profilePage.findViewById(R.id.tv_profile_version))
                 .setText(getString(R.string.profile_version, BuildConfig.VERSION_NAME));
 
@@ -1374,6 +1377,25 @@ public class MainActivity extends AppCompatActivity {
             });
         });
         dialog.show();
+    }
+
+    /** 打赏：收款码 + 说明，单独弹层，避免和普通提示共用纯文字布局 */
+    private void showTipSheet() {
+        BottomSheetDialog dialog = new BottomSheetDialog(this);
+        View view = getLayoutInflater().inflate(R.layout.sheet_tip, null);
+        dialog.setContentView(view);
+        makeSheetTransparent(dialog, view);
+        view.findViewById(R.id.btn_tip_close).setOnClickListener(v -> dialog.dismiss());
+        view.findViewById(R.id.tv_tip_issue).setOnClickListener(v -> {
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW,
+                        Uri.parse("https://gitee.com/jz-team-dev/jz-internet/issues")));
+            } catch (Exception e) {
+                Toast.makeText(this, R.string.tip_sheet_issue_error, Toast.LENGTH_SHORT).show();
+            }
+        });
+        dialog.show();
+        dialog.getBehavior().setState(BottomSheetBehavior.STATE_EXPANDED);
     }
 
     /** 通用信息弹层：一个或两个按钮 */
