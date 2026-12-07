@@ -50,6 +50,58 @@ public class TransferReceiptParserTest {
     }
 
     @Test
+    public void mlKitAwlReceiptWithShouWu() {
+        ParsedTxn txn = parser.parse(String.join("\n",
+                "awl收舞",
+                "转账时间",
+                "收舞时间",
+                "¥0.10",
+                "2026年12月07日 10:11:18",
+                "2026年12月07日 10:11:35",
+                "账单详情"), 1_796_600_000_000L);
+
+        assertEquals(10, txn.amountFen);
+        assertEquals(Bill.KIND_COLLECTION, txn.kind);
+        assertEquals(Bill.TYPE_INCOME, txn.type);
+        assertEquals("微信收款", txn.merchant);
+        assertTrue("「收舞」纠正后应能自动入账，置信度=" + txn.confidence,
+                txn.confidence >= 85);
+    }
+
+    @Test
+    public void mlKitAwlReceiptWithoutCurrencySymbol() {
+        // 真机 ML Kit 原文：¥ 漏识别，收款时间被认成「收專时间」，
+        // 金额只剩独立一行 0.10，账单详情被认成「翠单详情」。
+        ParsedTxn txn = parser.parse(String.join("\n",
+                "く",
+                "|W:07",
+                "转账时间",
+                "收專时间",
+                "owl 收款",
+                "0.10",
+                "|7./ 5G 5G",
+                "KB/s",
+                "2026年12月07日 10:11:18",
+                "2026年12月07日 10:11:3",
+                "翠单详情"), 1_796_600_000_000L);
+
+        assertEquals("没有 ¥ 也要按收款人后面的独立金额行取值", 10, txn.amountFen);
+        assertEquals(Bill.KIND_COLLECTION, txn.kind);
+        assertEquals(Bill.TYPE_INCOME, txn.type);
+        assertEquals("微信收款", txn.merchant);
+        assertEquals("¥0.10", txn.amountRaw);
+        assertTrue("应能自动入账，置信度=" + txn.confidence, txn.confidence >= 85);
+
+        Calendar c = Calendar.getInstance();
+        c.setTimeInMillis(txn.txnTime);
+        assertEquals(2026, c.get(Calendar.YEAR));
+        assertEquals(Calendar.DECEMBER, c.get(Calendar.MONTH));
+        assertEquals(7, c.get(Calendar.DAY_OF_MONTH));
+        assertEquals(10, c.get(Calendar.HOUR_OF_DAY));
+        assertEquals(11, c.get(Calendar.MINUTE));
+    }
+
+    @Test
     public void mlKitHandwritingVariants() {
         ParsedTxn txn = parser.parse(String.join("\n",
                 "く",

@@ -47,7 +47,7 @@ public class ScreenshotOcr implements AutoCloseable {
         try {
             InputImage image = InputImage.fromBitmap(bitmap, 0);
             Text text = Tasks.await(recognizer.process(image), TIMEOUT_SECONDS, TimeUnit.SECONDS);
-            String value = flatten(text);
+            String value = OcrTextCorrector.correct(flatten(text));
             Log.d(TAG, "ocr " + bitmap.getWidth() + "x" + bitmap.getHeight()
                     + " chars=" + value.length()
                     + " cost=" + (System.currentTimeMillis() - started) + "ms");

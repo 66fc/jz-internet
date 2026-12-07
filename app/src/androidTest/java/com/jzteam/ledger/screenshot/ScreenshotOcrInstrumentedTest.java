@@ -53,6 +53,45 @@ public class ScreenshotOcrInstrumentedTest {
     }
 
     @Test
+    public void readsAwlReceiptAndParsesAsIncome() throws Exception {
+        Context test = InstrumentationRegistry.getInstrumentation().getContext();
+        Context app = InstrumentationRegistry.getInstrumentation().getTargetContext();
+
+        File image = new File(app.getCacheDir(), "wechat-receipt-awl.webp");
+        try (InputStream in = test.getAssets().open("wechat-receipt-awl.webp");
+             OutputStream out = new FileOutputStream(image)) {
+            byte[] buffer = new byte[8 * 1024];
+            int read;
+            while ((read = in.read(buffer)) != -1) {
+                out.write(buffer, 0, read);
+            }
+        }
+
+        String text;
+        try (ScreenshotOcr ocr = new ScreenshotOcr()) {
+            text = ocr.recognize(app, Uri.fromFile(image));
+        }
+
+        File output = new File(app.getExternalFilesDir(null), "ocr-wechat-awl.txt");
+        try (OutputStream out = new FileOutputStream(output)) {
+            out.write(text.getBytes("UTF-8"));
+        }
+
+        System.out.println("OCR_AWL_BEGIN\n" + text + "\nOCR_AWL_END");
+        assertTrue("OCR 没有识别出文字", text != null && text.length() > 10);
+
+        com.jzteam.ledger.auto.ParsedTxn txn =
+                new ScreenshotPayParser().parse(text, 1_796_600_000_000L);
+        assertTrue("金额应为 0.10 元，实际 " + txn.amountFen + " 分；OCR=" + text,
+                txn.amountFen == 10);
+        assertTrue("应识别为收入，实际 kind=" + txn.kind + " type=" + txn.type,
+                txn.kind == com.jzteam.ledger.db.Bill.KIND_COLLECTION
+                        && txn.type == com.jzteam.ledger.db.Bill.TYPE_INCOME);
+        assertTrue("置信度应能自动入账，实际 " + txn.confidence,
+                txn.confidence >= 85);
+    }
+
+    @Test
     public void readsWechatReceiptAndParsesAsIncome() throws Exception {
         Context test = InstrumentationRegistry.getInstrumentation().getContext();
         Context app = InstrumentationRegistry.getInstrumentation().getTargetContext();
