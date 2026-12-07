@@ -288,28 +288,7 @@ public class Prefs {
 
     // ---------------- 外观 ----------------
 
-    private static final String KEY_DARK_MODE = "dark_mode";
-
-    /** 未设置过时跟随系统 */
-    public boolean isDarkMode() {
-        if (sp.contains(KEY_DARK_MODE)) {
-            return sp.getBoolean(KEY_DARK_MODE, false);
-        }
-        int mode = sp.getInt("system_night", -1);
-        if (mode != -1) {
-            return mode == 1;
-        }
-        return false;
-    }
-
-    public void setDarkMode(boolean dark) {
-        sp.edit().putBoolean(KEY_DARK_MODE, dark).apply();
-    }
-
-    /** 记录系统当前是否深色，作为首次进入 App 的默认值 */
-    public void cacheSystemNight(boolean night) {
-        sp.edit().putInt("system_night", night ? 1 : 0).apply();
-    }
+    // 深色模式改为跟随系统，不再保存手动开关。
 
     // ---------------- 每日提醒 ----------------
 

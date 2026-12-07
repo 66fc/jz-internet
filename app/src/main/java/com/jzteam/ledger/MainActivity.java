@@ -4,7 +4,6 @@ import android.app.AlertDialog;
 import android.content.ComponentName;
 import android.content.Intent;
 import android.content.res.ColorStateList;
-import android.content.res.Configuration;
 import android.graphics.drawable.GradientDrawable;
 import android.text.Editable;
 import android.text.TextWatcher;
@@ -58,6 +57,7 @@ import com.jzteam.ledger.service.ScreenshotWatcher;
 import com.jzteam.ledger.service.StatsJobScheduler;
 import com.jzteam.ledger.service.SyncJobScheduler;
 import com.jzteam.ledger.sync.SyncManager;
+import com.jzteam.ledger.util.BankPdfTextExtractor;
 import com.jzteam.ledger.util.BillImporter;
 import com.jzteam.ledger.util.Category;
 import com.jzteam.ledger.util.DateFormat;
@@ -188,12 +188,8 @@ public class MainActivity extends AppCompatActivity {
         // 已授权但服务没连上的设备（换 APK、部分 ROM 上很常见）：主动让系统重绑一次，
         // 绑上会回调 onListenerConnected，把「已连接」标记写进 Prefs，界面才不会再显示未开启
         requestListenerRebind();
-        // 外观：用户手动设过就按设置，没设过跟随系统
-        boolean night = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
-                == Configuration.UI_MODE_NIGHT_YES;
-        prefs.cacheSystemNight(night);
-        AppCompatDelegate.setDefaultNightMode(prefs.isDarkMode()
-                ? AppCompatDelegate.MODE_NIGHT_YES : AppCompatDelegate.MODE_NIGHT_NO);
+        // 外观：不再提供手动深色开关，统一跟随系统
+        AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM);
 
         setContentView(R.layout.activity_main);
 
@@ -332,14 +328,6 @@ public class MainActivity extends AppCompatActivity {
                         R.string.check_update,
                         () -> UpdatePrompt.check(this, true),
                         R.string.notify_dialog_ok, null));
-
-        SwitchMaterial swDark = profilePage.findViewById(R.id.sw_dark_mode);
-        swDark.setChecked(prefs.isDarkMode());
-        swDark.setOnCheckedChangeListener((button, checked) -> {
-            prefs.setDarkMode(checked);
-            AppCompatDelegate.setDefaultNightMode(checked
-                    ? AppCompatDelegate.MODE_NIGHT_YES : AppCompatDelegate.MODE_NIGHT_NO);
-        });
 
         // 每月 1 号自动统计：JobScheduler 在后台算上月收支，结果给统计页展示
         SwitchMaterial swJob = profilePage.findViewById(R.id.sw_monthly_job);
@@ -1232,6 +1220,8 @@ public class MainActivity extends AppCompatActivity {
         intent.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{
                 "text/csv", "text/comma-separated-values", "text/plain",
                 "application/csv", "application/vnd.ms-excel", "application/octet-stream",
+                // 银行导出的流水通常是 PDF
+                "application/pdf",
                 // 微信新版账单是 xlsx，不列出来的话部分机型的选择器里是灰的
                 "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
         startActivityForResult(intent, REQ_IMPORT_CSV);
@@ -1279,19 +1269,41 @@ public class MainActivity extends AppCompatActivity {
             }
 
             Set<String> existing = dao.allExtIds();
-            // 微信新版账单是 xlsx（zip 包），按文件头判断，不依赖后缀和 MIME——
-            // 用户从邮箱下载时文件名经常被改成 download、download(1) 这种
-            BillImporter.Result result = BillImporter.isXlsx(data)
-                    ? BillImporter.parseXlsx(data, existing)
-                    : BillImporter.parse(BillImporter.decode(data), existing);
+            final BillImporter.Result result;
+            try {
+                if (BillImporter.isPdf(data)) {
+                    String text = BankPdfTextExtractor.extract(getApplicationContext(), data);
+                    result = BillImporter.parseBankText(text, existing);
+                } else if (BillImporter.isXlsx(data)) {
+                    // 微信新版账单是 xlsx（zip 包），按文件头判断，不依赖后缀和 MIME——
+                    // 用户从邮箱下载时文件名经常被改成 download、download(1) 这种
+                    result = BillImporter.parseXlsx(data, existing);
+                } else {
+                    result = BillImporter.parse(BillImporter.decode(data), existing);
+                }
+            } catch (Exception e) {
+                runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) {
+                        return;
+                    }
+                    Toast.makeText(this, R.string.import_fail, Toast.LENGTH_LONG).show();
+                });
+                return;
+            }
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed()) {
                     return;
                 }
                 if (result.bills.isEmpty()) {
+                    int msg = result.duplicates > 0
+                            ? R.string.import_all_dup
+                            : "pdf_empty".equals(result.error)
+                            ? R.string.import_pdf_empty
+                            : "no_bank_rows".equals(result.error)
+                            ? R.string.import_bank_none
+                            : R.string.import_none;
                     Toast.makeText(this, result.duplicates > 0
-                                    ? getString(R.string.import_all_dup, result.duplicates)
-                                    : getString(R.string.import_none),
+                                    ? getString(msg, result.duplicates) : getString(msg),
                             Toast.LENGTH_LONG).show();
                     return;
                 }
@@ -1321,8 +1333,11 @@ public class MainActivity extends AppCompatActivity {
         ((TextView) view.findViewById(R.id.tv_import_income_count))
                 .setText(getString(R.string.import_count, result.incomeCount));
         ((TextView) view.findViewById(R.id.tv_import_skipped)).setText(
-                result.duplicates + result.skipped == 0
+                result.duplicates + result.skipped == 0 && result.internalTransfers == 0
                         ? getString(R.string.import_clean_line)
+                        : result.internalTransfers > 0
+                        ? getString(R.string.import_skipped_line_internal,
+                        result.duplicates, result.skipped, result.internalTransfers)
                         : getString(R.string.import_skipped_line, result.duplicates, result.skipped));
 
         TextView reconView = view.findViewById(R.id.tv_import_recon);

@@ -259,6 +259,76 @@ public class BillImporterTest {
                 r.bills.get(0).note.length() <= 40);
     }
 
+    // ---------------- 银行流水 PDF ----------------
+
+    /** 农行 PDF 抽出的文字：一笔交易可能跨多行，日志号和渠道在金额后面 */
+    private static final String ABC_TEXT =
+            "中国农业银行账户活期交易明细清单\n"
+                    + "交易日期 交易时间 交易摘要 交易金额 本次余额 对手信息 日 志 号 交易渠道 交易附言\n"
+                    + "20261204 202826 抖音支付 -13.90 184.24 闪跃运动羽毛球 I228309673 电子商务 "
+                    + "NA2026120400125841862628330100000闪跃运动羽毛球\n"
+                    + "20261202 235255 代付 +600.00 798.63 刘畅 H275728590 电子商务 "
+                    + "NG20261202022022968468218S0210401微信零钱提现财付通\n"
+                    + "20251221 000000 结息 +0.08 7454.39 -- 0000000001 个人活期结息\n"
+                    + "20251220 120000 财付通 -172.00 754.39 微信支付微信零钱\n"
+                    + "充值账户 J123456789 电子商务 UA1202625188446917微信支付-微信零钱充值账户\n";
+
+    @Test
+    public void parseBankText_识别农行流水() {
+        BillImporter.Result r = BillImporter.parseBankText(ABC_TEXT, none());
+        assertEquals("农业银行流水", r.source);
+        assertEquals(2, r.bills.size());
+        assertEquals(1, r.expenseCount);
+        assertEquals(1, r.incomeCount);
+        assertEquals(2, r.internalTransfers);
+        assertEquals(1390L, r.expenseSum);
+        assertEquals(8L, r.incomeSum);
+        assertEquals("2025-12-21", r.dateFrom);
+        assertEquals("2026-12-04", r.dateTo);
+    }
+
+    @Test
+    public void parseBankText_日志号做去重() {
+        Set<String> existing = new HashSet<>();
+        existing.add("BANK:I228309673");
+        BillImporter.Result r = BillImporter.parseBankText(ABC_TEXT, existing);
+        assertEquals(1, r.bills.size());
+        assertEquals(1, r.duplicates);
+    }
+
+    @Test
+    public void parseBankText_跳过零钱充值提现() {
+        BillImporter.Result r = BillImporter.parseBankText(ABC_TEXT, none());
+        assertEquals(2, r.internalTransfers);
+        for (Bill bill : r.bills) {
+            assertTrue("不应把零钱充值/提现记成收支",
+                    !bill.merchant.contains("零钱") && !bill.note.contains("零钱"));
+        }
+    }
+
+    @Test
+    public void parseBankText_备注截断且带对手() {
+        BillImporter.Result r = BillImporter.parseBankText(ABC_TEXT, none());
+        Bill first = r.bills.get(0);
+        assertEquals("闪跃运动羽毛球", first.merchant);
+        assertTrue(first.note.startsWith("闪跃运动羽毛球"));
+        assertTrue(first.note.length() <= 40);
+    }
+
+    @Test
+    public void parseBankText_空文本给出原因() {
+        BillImporter.Result r = BillImporter.parseBankText("", none());
+        assertTrue(r.bills.isEmpty());
+        assertEquals("pdf_empty", r.error);
+    }
+
+    @Test
+    public void parseBankText_非流水不抛异常() {
+        BillImporter.Result r = BillImporter.parseBankText("这只是一份普通 PDF\n没有交易行", none());
+        assertTrue(r.bills.isEmpty());
+        assertEquals("no_bank_rows", r.error);
+    }
+
     // ---------------- 解码 ----------------
 
     @Test

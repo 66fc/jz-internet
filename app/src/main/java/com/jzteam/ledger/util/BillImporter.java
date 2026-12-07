@@ -15,11 +15,15 @@ import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.Charset;
 import java.nio.charset.CodingErrorAction;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
@@ -46,6 +50,10 @@ public final class BillImporter {
         public String dateTo;
         public int duplicates;
         public int skipped;
+        /** 银行流水里自己转自己/充值提现，避免重复计入收支 */
+        public int internalTransfers;
+        /** PDF 没有文字层、行格式不匹配等失败原因，供界面提示 */
+        public String error;
         public int expenseCount;
         public int incomeCount;
         public long expenseSum;
@@ -74,6 +82,19 @@ public final class BillImporter {
             {"理财", "理财", "利息", "基金", "收益", "分红"}
     };
 
+    /** 银行流水行：日期 时间 摘要 交易金额 本次余额 其余列 */
+    private static final Pattern BANK_ROW_START =
+            Pattern.compile("^\\d{8}\\s+\\d{6}\\s+.+$");
+    private static final Pattern BANK_ROW = Pattern.compile(
+            "^(\\d{8})\\s+(\\d{6})\\s+(\\S+)\\s+([+-]?\\d[\\d,]*\\.\\d{2})\\s+"
+                    + "([+-]?\\d[\\d,]*\\.\\d{2})\\s*(.*)$");
+    /** 日志号：农行常见 I228309673，也可能是 0000000001 或 -- */
+    private static final Pattern BANK_LOG = Pattern.compile(
+            "(?:^|\\s)(--|[A-Z0-9]{6,})(?=\\s|$)");
+    private static final String[] BANK_CHANNELS = {
+            "电子商务", "超级网银", "零钱通提现", "个人活期结息", "手机银行", "柜面"
+    };
+
     /** UTF-8 严格解码，失败回退 GBK（支付宝导出格式） */
     public static String decode(byte[] data) {
         try {
@@ -88,6 +109,225 @@ public final class BillImporter {
 
     public static Result parse(String text, Set<String> existingExtIds) {
         return parseRows(parseCsv(text), existingExtIds, new Result());
+    }
+
+    /** PDF 文件头：%PDF */
+    public static boolean isPdf(byte[] data) {
+        return data != null && data.length >= 4
+                && data[0] == 0x25 && data[1] == 0x50
+                && data[2] == 0x44 && data[3] == 0x46;
+    }
+
+    /**
+     * 银行流水 PDF 抽出的文字 → 账单。
+     *
+     * <p>银行导出格式和支付宝/微信完全不同：没有表头列、没有「收/支」字段，
+     * 一笔交易在 PDF 里会跨多行（对手信息和附言会换行）。这里先按「日期 + 时间」
+     * 把行聚成交易块，再用交易金额的正负判断收支，日志号做去重。
+     */
+    public static Result parseBankText(String text, Set<String> existingExtIds) {
+        Result result = new Result();
+        result.source = detectBankSource(text);
+        if (text == null || text.trim().isEmpty()) {
+            result.error = "pdf_empty";
+            return result;
+        }
+
+        List<String> lines = new ArrayList<>();
+        for (String raw : text.split("\\r?\\n")) {
+            String line = raw.trim();
+            if (!line.isEmpty()) {
+                lines.add(line);
+            }
+        }
+
+        List<List<String>> blocks = new ArrayList<>();
+        List<String> current = null;
+        for (String line : lines) {
+            if (BANK_ROW_START.matcher(line).matches()) {
+                current = new ArrayList<>();
+                blocks.add(current);
+            }
+            if (current != null) {
+                current.add(line);
+            }
+        }
+
+        Set<String> seen = new HashSet<>();
+        if (existingExtIds != null) {
+            seen.addAll(existingExtIds);
+        }
+        for (List<String> block : blocks) {
+            String joined = joinCompact(block);
+            Matcher m = BANK_ROW.matcher(joined);
+            if (!m.matches()) {
+                result.skipped++;
+                continue;
+            }
+
+            String date = bankDate(m.group(1));
+            String time = m.group(2);
+            String summary = m.group(3).trim();
+            String amountRaw = m.group(4).replace(",", "");
+            String balanceRaw = m.group(5).replace(",", "");
+            String rest = m.group(6).trim();
+            long signedFen = toFen(amountRaw);
+            if (date == null || signedFen == 0) {
+                result.skipped++;
+                continue;
+            }
+
+            String party = "";
+            String logId = null;
+            String tail = rest;
+            Matcher lm = BANK_LOG.matcher(rest);
+            if (lm.find()) {
+                party = rest.substring(0, lm.start()).trim();
+                logId = lm.group(1);
+                tail = rest.substring(lm.end()).trim();
+            }
+
+            String channel = "";
+            String memo = tail;
+            for (String known : BANK_CHANNELS) {
+                if (tail.startsWith(known)) {
+                    channel = known;
+                    memo = tail.substring(known.length()).trim();
+                    break;
+                }
+            }
+            if (channel.isEmpty()) {
+                for (String known : BANK_CHANNELS) {
+                    int index = tail.indexOf(known);
+                    if (index >= 0) {
+                        channel = known;
+                        memo = (tail.substring(0, index) + " "
+                                + tail.substring(index + known.length())).trim();
+                        break;
+                    }
+                }
+            }
+
+            if (isInternalBankTransfer(summary, channel, memo)) {
+                result.internalTransfers++;
+                continue;
+            }
+
+            String extId = bankExtId(logId, date, time, amountRaw, balanceRaw, party, memo);
+            if (seen.contains(extId)) {
+                result.duplicates++;
+                continue;
+            }
+            seen.add(extId);
+
+            boolean expense = signedFen < 0;
+            if (result.dateFrom == null || date.compareTo(result.dateFrom) < 0) {
+                result.dateFrom = date;
+            }
+            if (result.dateTo == null || date.compareTo(result.dateTo) > 0) {
+                result.dateTo = date;
+            }
+
+            Bill bill = new Bill();
+            bill.type = expense ? Bill.TYPE_EXPENSE : Bill.TYPE_INCOME;
+            bill.category = mapBankCategory(bill.type, summary, party, memo);
+            bill.amount = Math.abs(signedFen);
+            bill.date = date;
+            bill.note = buildNote(party, memo.isEmpty() ? summary : memo);
+            bill.merchant = party.isEmpty() ? summary : party;
+            bill.createdAt = System.currentTimeMillis();
+            bill.extId = extId;
+            bill.source = Bill.SOURCE_IMPORT;
+            result.bills.add(bill);
+
+            if (expense) {
+                result.expenseCount++;
+                result.expenseSum += bill.amount;
+            } else {
+                result.incomeCount++;
+                result.incomeSum += bill.amount;
+            }
+        }
+
+        if (result.bills.isEmpty() && result.error == null) {
+            result.error = "no_bank_rows";
+        }
+        return result;
+    }
+
+    private static String detectBankSource(String text) {
+        if (text == null) {
+            return "银行流水";
+        }
+        if (text.contains("中国农业银行")) {
+            return "农业银行流水";
+        }
+        if (text.contains("中国工商银行")) {
+            return "工商银行流水";
+        }
+        if (text.contains("中国建设银行")) {
+            return "建设银行流水";
+        }
+        if (text.contains("中国银行")) {
+            return "中国银行流水";
+        }
+        if (text.contains("招商银行")) {
+            return "招商银行流水";
+        }
+        return "银行流水";
+    }
+
+    private static String bankDate(String raw) {
+        if (raw == null || !raw.matches("\\d{8}")) {
+            return null;
+        }
+        return raw.substring(0, 4) + "-" + raw.substring(4, 6) + "-" + raw.substring(6);
+    }
+
+    private static String bankExtId(String logId, String date, String time,
+                                    String amount, String balance, String party, String memo) {
+        if (logId != null && !"--".equals(logId)) {
+            // 前缀避免和支付宝/微信的交易单号撞车；同一份流水重复导入仍然稳定
+            return "BANK:" + logId;
+        }
+        String seed = date + "|" + time + "|" + amount + "|" + balance + "|" + party + "|" + memo;
+        return "BANK:" + UUID.nameUUIDFromBytes(seed.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static boolean isInternalBankTransfer(String summary, String channel, String memo) {
+        String all = (summary + " " + channel + " " + memo).replaceAll("\\s+", "");
+        if (all.contains("微信零钱充值") || all.contains("零钱充值账户")) {
+            return true;
+        }
+        return ("代付".equals(summary) || "银联入账".equals(summary))
+                && (all.contains("零钱提现") || all.contains("零钱通提现"));
+    }
+
+    private static String mapBankCategory(int type, String summary, String party, String memo) {
+        if (type == Bill.TYPE_INCOME) {
+            if (summary.contains("结息") || summary.contains("利息")) {
+                return "理财";
+            }
+            if (summary.contains("转存") || summary.contains("转账")) {
+                return party.contains("学院") || party.contains("学校") || party.contains("大学")
+                        ? "兼职工资" : "其他";
+            }
+        }
+        if (type == Bill.TYPE_EXPENSE && summary.contains("转账")) {
+            return "其他";
+        }
+        return mapCategory(type, summary + " " + party + " " + memo);
+    }
+
+    private static String joinCompact(List<String> lines) {
+        StringBuilder sb = new StringBuilder();
+        for (String line : lines) {
+            if (sb.length() > 0) {
+                sb.append(' ');
+            }
+            sb.append(line);
+        }
+        return sb.toString().replaceAll("\\s+", " ").trim();
     }
 
     /** 行数据 → Bill：CSV 和 xlsx 共用这一段，表头识别和分类映射只写一次 */
