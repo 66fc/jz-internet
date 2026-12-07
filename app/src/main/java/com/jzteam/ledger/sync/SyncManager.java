@@ -132,6 +132,15 @@ public final class SyncManager {
             finish(r);
             return;
         }
+        // 本地账本没有按用户分表，必须在发起网络请求前做账号归属校验。
+        // 这样 A 退出后 B 登录时，绝不会把 A 的本地账单批量上传到 B 的云端。
+        if (!prefs.claimOrVerifyLedgerOwner(prefs.getCloudUserId(), prefs.getUsername())) {
+            Result r = new Result();
+            r.ok = false;
+            r.message = "当前本地账本已绑定其他云账号，已阻止同步以保护账单隐私。请切回原账号；如需迁移，请先导出后再导入目标账号。";
+            finish(r);
+            return;
+        }
 
         running = true;
         lastAttemptAt = System.currentTimeMillis();
@@ -147,7 +156,8 @@ public final class SyncManager {
                 SyncClient.SyncResult sr = client.sync(token, since, dao);
                 r.pushed = sr.pushed;
                 r.deleted = sr.deleted;
-                r.applied = dao.applyRemote(sr.remoteBills, new HashSet<>(sr.pushedUuids));
+                r.applied = dao.applyRemote(sr.remoteBills, new HashSet<>(sr.pushedUuids),
+                        new HashSet<>(sr.conflictUuids), beforeSync);
                 // 只清本次真正推上去的那批；同步期间新改的行 updatedAt 更晚，留着脏标等下次
                 dao.clearDirty(sr.pushedUuids, beforeSync);
                 dao.clearTombstones(sr.tombstoneUuids);

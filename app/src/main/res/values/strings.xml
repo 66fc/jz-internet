@@ -73,6 +73,8 @@
     <string name="account_logout">退出当前登录</string>
     <string name="account_logout_confirm">退出后将返回登录页，本地账单数据不会丢失。</string>
     <string name="account_logout_yes">退出登录</string>
+    <string name="ledger_owner_blocked_title">账单属于其他账号</string>
+    <string name="ledger_owner_blocked_message">为保护隐私，本机账单只能由首次同步的账号打开。当前账号已退出，请登录原账号；如需换账号，请先在原账号中导出账单，再清除应用数据后导入。</string>
 
     <!-- 记一笔 -->
     <string name="add_type_expense">支出</string>

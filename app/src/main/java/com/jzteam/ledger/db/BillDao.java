@@ -5,6 +5,7 @@ import android.content.Context;
 import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 
+import com.jzteam.ledger.sync.SyncConflictPolicy;
 import com.jzteam.ledger.util.DateUtil;
 
 import java.util.ArrayList;
@@ -782,6 +783,21 @@ public class BillDao {
      * @return 实际写入（新增或更新）的条数
      */
     public int applyRemote(List<Bill> remote, java.util.Set<String> justPushed) {
+        return applyRemote(remote, justPushed, java.util.Collections.<String>emptySet());
+    }
+
+    /** 冲突 UUID 对应服务端明确返回的权威版本，允许覆盖本地 dirty 行。 */
+    public int applyRemote(List<Bill> remote, java.util.Set<String> justPushed,
+                           java.util.Set<String> forceRemote) {
+        return applyRemote(remote, justPushed, forceRemote, Long.MAX_VALUE);
+    }
+
+    /**
+     * @param beforeSync 本次同步开始时的本地时间。冲突版本只能覆盖这个时间点之前的本地行；
+     *                   同步期间又被用户改过的行必须保留 dirty，等下一次同步再推。
+     */
+    public int applyRemote(List<Bill> remote, java.util.Set<String> justPushed,
+                           java.util.Set<String> forceRemote, long beforeSync) {
         if (remote == null || remote.isEmpty()) {
             return 0;
         }
@@ -791,12 +807,16 @@ public class BillDao {
         try {
             for (Bill bill : remote) {
                 if (justPushed != null && justPushed.contains(bill.syncUuid)) {
-                    continue; // 自己刚推上去的，不用回写
+                    continue; // 服务端已确认接受自己的版本，不用回写
                 }
+                boolean authoritativeConflict = forceRemote != null
+                        && forceRemote.contains(bill.syncUuid);
                 Bill local = findByUuid(bill.syncUuid);
                 if (bill.remoteDeleted) {
-                    // 云端说这条已删：本地也删掉（本地没有就无事发生）
-                    if (local != null) {
+                    // 墓碑不能无条件抹掉本地较新的未同步修改；同步期间的新编辑同样保留。
+                    if (local != null && SyncConflictPolicy.shouldApplyRemoteDelete(
+                            local.dirty, local.updatedAt, bill.updatedAt,
+                            authoritativeConflict, beforeSync)) {
                         db.delete(DbHelper.TABLE_BILL,
                                 DbHelper.COL_ID + "=?", new String[]{String.valueOf(local.id)});
                         applied++;
@@ -811,8 +831,9 @@ public class BillDao {
                     if (row > 0) {
                         applied++;
                     }
-                } else if (!local.dirty && bill.updatedAt > local.updatedAt) {
-                    // 上面 !local.dirty 是关键：本地脏行一律不动
+                } else if (SyncConflictPolicy.shouldApplyRemote(
+                        local.dirty, local.updatedAt, bill.updatedAt,
+                        authoritativeConflict, beforeSync)) {
                     bill.id = local.id;
                     bill.dirty = false;
                     db.update(DbHelper.TABLE_BILL, toValues(bill),

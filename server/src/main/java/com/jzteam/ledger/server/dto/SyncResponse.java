@@ -9,6 +9,10 @@ public class SyncResponse {
     public long serverTime;
 
     public List<BillDto> bills = new ArrayList<>();
+    /** 服务端拒绝旧版本时返回当前权威版本，客户端必须应用该版本解决冲突。 */
+    public List<BillDto> conflicts = new ArrayList<>();
+    /** 仅包含服务端实际接受的账单 UUID；客户端只能据此清除 dirty。 */
+    public List<String> acceptedBillUuids = new ArrayList<>();
     public List<CategoryDto> categories = new ArrayList<>();
     public List<BudgetDto> budgets = new ArrayList<>();
     public List<SettingDto> settings = new ArrayList<>();

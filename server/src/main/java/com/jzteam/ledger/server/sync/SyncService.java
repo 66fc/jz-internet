@@ -50,9 +50,19 @@ public class SyncService {
         long now = System.currentTimeMillis();
         long since = Math.max(0L, req == null ? 0L : req.since);
 
+        SyncResponse resp = new SyncResponse();
+        resp.serverTime = now;
         if (req != null) {
             for (BillDto dto : req.bills) {
-                mergeBill(userId, dto, now);
+                if (dto == null || dto.uuid == null || dto.uuid.isEmpty()) {
+                    continue;
+                }
+                if (mergeBill(userId, dto, now)) {
+                    resp.acceptedBillUuids.add(dto.uuid);
+                } else {
+                    bills.findByUserIdAndUuid(userId, dto.uuid).ifPresent(entity ->
+                            resp.conflicts.add(toDto(entity)));
+                }
             }
             for (CategoryDto dto : req.categories) {
                 mergeCategory(userId, dto, now);
@@ -65,22 +75,8 @@ public class SyncService {
             }
         }
 
-        SyncResponse resp = new SyncResponse();
-        resp.serverTime = now;
-
         for (BillEntity e : bills.findByUserIdAndUpdatedAtGreaterThanOrderByUpdatedAtAsc(userId, since)) {
-            BillDto dto = new BillDto();
-            dto.uuid = e.getUuid();
-            dto.type = e.getType();
-            dto.category = e.getCategory();
-            dto.amount = e.getAmount();
-            dto.date = e.getDate();
-            dto.note = e.getNote();
-            dto.extId = e.getExtId();
-            dto.createdAt = e.getCreatedAt();
-            dto.updatedAt = e.getUpdatedAt();
-            dto.deleted = e.isDeleted();
-            resp.bills.add(dto);
+            resp.bills.add(toDto(e));
         }
         for (CategoryEntity e : categories.findByUserIdAndUpdatedAtGreaterThanOrderByUpdatedAtAsc(userId, since)) {
             CategoryDto dto = new CategoryDto();
@@ -107,9 +103,9 @@ public class SyncService {
         return resp;
     }
 
-    private void mergeBill(Long userId, BillDto dto, long now) {
+    private boolean mergeBill(Long userId, BillDto dto, long now) {
         if (dto == null || dto.uuid == null || dto.uuid.isEmpty()) {
-            return;
+            return false;
         }
         long updatedAt = clamp(dto.updatedAt, now);
         BillEntity entity = bills.findByUserIdAndUuid(userId, dto.uuid).orElseGet(() -> {
@@ -121,7 +117,7 @@ public class SyncService {
         });
         // 本地版本不旧于服务端才覆盖，否则保留服务端（另一台设备更新过）
         if (entity.getId() != null && updatedAt < entity.getUpdatedAt()) {
-            return;
+            return false;
         }
         entity.setType(dto.type);
         entity.setCategory(dto.category == null ? "其他" : dto.category);
@@ -132,6 +128,22 @@ public class SyncService {
         entity.setUpdatedAt(updatedAt);
         entity.setDeleted(dto.deleted);
         bills.save(entity);
+        return true;
+    }
+
+    private BillDto toDto(BillEntity e) {
+        BillDto dto = new BillDto();
+        dto.uuid = e.getUuid();
+        dto.type = e.getType();
+        dto.category = e.getCategory();
+        dto.amount = e.getAmount();
+        dto.date = e.getDate();
+        dto.note = e.getNote();
+        dto.extId = e.getExtId();
+        dto.createdAt = e.getCreatedAt();
+        dto.updatedAt = e.getUpdatedAt();
+        dto.deleted = e.isDeleted();
+        return dto;
     }
 
     private void mergeCategory(Long userId, CategoryDto dto, long now) {

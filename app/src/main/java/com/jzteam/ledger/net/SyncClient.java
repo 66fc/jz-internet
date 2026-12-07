@@ -70,7 +70,9 @@ public final class SyncClient {
         public List<Bill> remoteBills = new ArrayList<>();
         /** 本次实际推上去的 UUID，调用方据此精确清脏标 */
         public List<String> pushedUuids = new ArrayList<>();
-        /** 本次推上去的墓碑 UUID，推成功后清掉 */
+        /** 服务端拒绝旧版本时返回的 UUID；这些版本由服务端胜出并强制应用。 */
+        public List<String> conflictUuids = new ArrayList<>();
+        /** 本次被服务端实际接受的墓碑 UUID，推成功后清掉 */
         public List<String> tombstoneUuids = new ArrayList<>();
     }
 
@@ -211,14 +213,36 @@ public final class SyncClient {
             String resp = request("/api/sync", req.toString(), token);
             JSONObject o = new JSONObject(resp);
             SyncResult result = new SyncResult();
-            result.pushed = dirty.size();
-            result.deleted = tombstones.size();
-            for (Bill b : dirty) {
-                result.pushedUuids.add(b.syncUuid);
-            }
-            result.tombstoneUuids.addAll(tombstones);
             result.serverTime = o.optLong("serverTime", System.currentTimeMillis());
+            JSONArray accepted = o.optJSONArray("acceptedBillUuids");
+            java.util.Set<String> acceptedSet = new java.util.HashSet<>();
+            if (accepted != null) {
+                for (int i = 0; i < accepted.length(); i++) {
+                    String uuid = accepted.optString(i, "");
+                    if (!uuid.isEmpty()) acceptedSet.add(uuid);
+                }
+            }
+            for (Bill b : dirty) {
+                if (acceptedSet.contains(b.syncUuid)) result.pushedUuids.add(b.syncUuid);
+            }
+            for (String uuid : tombstones) {
+                if (acceptedSet.contains(uuid)) result.tombstoneUuids.add(uuid);
+            }
+            result.pushed = result.pushedUuids.size();
+            result.deleted = result.tombstoneUuids.size();
             result.remoteBills = parseBills(o.optJSONArray("bills"));
+            JSONArray conflicts = o.optJSONArray("conflicts");
+            List<Bill> conflictBills = parseBills(conflicts);
+            for (Bill b : conflictBills) {
+                result.conflictUuids.add(b.syncUuid);
+                // 若被拒绝的是本地删除墓碑，冲突已由服务端版本解决，也必须清掉本地墓碑，
+                // 否则下次同步会无限重复提交同一条旧删除记录。
+                if (tombstones.contains(b.syncUuid)
+                        && !result.tombstoneUuids.contains(b.syncUuid)) {
+                    result.tombstoneUuids.add(b.syncUuid);
+                }
+                result.remoteBills.add(b);
+            }
             result.pulled = result.remoteBills.size();
             return result;
         } catch (SyncException e) {

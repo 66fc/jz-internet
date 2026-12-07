@@ -33,6 +33,10 @@ public class Prefs {
     private static final String KEY_CLOUD_TOKEN = "cloud_token";
     private static final String KEY_CLOUD_UID = "cloud_user_id";
     private static final String KEY_CLOUD_EXPIRES = "cloud_token_expires";
+    /** 本地账本首次云同步后绑定的云用户，防止退出 A 后登录 B 把 A 的账单上传给 B。 */
+    private static final String KEY_LEDGER_OWNER_UID = "local_ledger_owner_uid";
+    /** 归属账号的用户名：离线登录没有 cloud uid 时，用它判断是不是原账号。 */
+    private static final String KEY_LEDGER_OWNER_NAME = "local_ledger_owner_name";
     /** 本机设备标识，服务端按它区分多设备，退出登录不清 */
     private static final String KEY_DEVICE_ID = "cloud_device_id";
 
@@ -110,7 +114,15 @@ public class Prefs {
             return Result.WRONG_PASSWORD;
         }
         SharedPreferences.Editor editor = sp.edit()
-                .putString(KEY_CURRENT_USER, username.trim());
+                .putString(KEY_CURRENT_USER, username.trim())
+                // 能走到离线登录，说明云端令牌已经失效；必须清掉残留的 cloud uid，
+                // 否则 canAccessLocalLedger() 会把新登录的本地账号误认成上一个云账号。
+                .remove(KEY_CLOUD_TOKEN)
+                .remove(KEY_CLOUD_UID)
+                .remove(KEY_CLOUD_EXPIRES)
+                .remove(KEY_LAST_SYNC)
+                .remove(KEY_LAST_SYNC_AT)
+                .remove(KEY_LAST_SYNC_ERROR);
         if (match == PasswordUtils.Match.OK_LEGACY) {
             // 换新盐重算：旧盐已经随老哈希一起泄露过（如果泄露了的话），复用没有意义
             String newSalt = PasswordUtils.newSalt();
@@ -189,6 +201,65 @@ public class Prefs {
 
     public long getCloudUserId() {
         return sp.getLong(KEY_CLOUD_UID, 0L);
+    }
+
+    /**
+     * 将当前本地账本绑定到第一个使用它的云账号。绑定不可被普通退出登录清除。
+     * 旧版本尚未绑定的本地账本会在首次同步时归属当前账号；后续其他账号不能同步这份账本。
+     * 若用户确实要迁移数据，应提供显式导出/导入流程，而不是在登录时自动跨账号上传。
+     */
+    public synchronized boolean claimOrVerifyLedgerOwner(long cloudUserId) {
+        return claimOrVerifyLedgerOwner(cloudUserId, null);
+    }
+
+    /**
+     * 绑定/校验本地账本归属。首次绑定同时记下用户名，供离线登录时识别原账号。
+     * 只有 cloud uid 对应的账号才能绑定；已有归属不会被后来账号覆盖。
+     */
+    public synchronized boolean claimOrVerifyLedgerOwner(long cloudUserId, String username) {
+        if (cloudUserId <= 0L) {
+            return false;
+        }
+        long owner = sp.getLong(KEY_LEDGER_OWNER_UID, 0L);
+        String name = username == null ? "" : username.trim();
+        if (owner == 0L) {
+            SharedPreferences.Editor editor = sp.edit()
+                    .putLong(KEY_LEDGER_OWNER_UID, cloudUserId);
+            if (!name.isEmpty()) {
+                editor.putString(KEY_LEDGER_OWNER_NAME, name);
+            }
+            return editor.commit();
+        }
+        if (owner == cloudUserId && !name.isEmpty()
+                && sp.getString(KEY_LEDGER_OWNER_NAME, "").isEmpty()) {
+            // 兼容只写过 uid 的旧版本：补一次用户名，不改变归属。
+            sp.edit().putString(KEY_LEDGER_OWNER_NAME, name).apply();
+        }
+        return owner == cloudUserId;
+    }
+
+    public long getLedgerOwnerUid() {
+        return sp.getLong(KEY_LEDGER_OWNER_UID, 0L);
+    }
+
+    public String getLedgerOwnerName() {
+        return sp.getString(KEY_LEDGER_OWNER_NAME, "");
+    }
+
+    /** 当前登录态是否允许打开这份本地账本（含原账号的离线登录）。 */
+    public boolean canAccessLocalLedger() {
+        long ownerUid = getLedgerOwnerUid();
+        long currentUid = getCloudUserId();
+        // 旧版本可能只写过 uid，没有写用户名；在线进入时顺手补齐，
+        // 否则令牌过期后原账号离线登录会被误挡。
+        if (ownerUid > 0L && ownerUid == currentUid && getLedgerOwnerName().isEmpty()) {
+            String currentName = getUsername();
+            if (!currentName.isEmpty()) {
+                sp.edit().putString(KEY_LEDGER_OWNER_NAME, currentName.trim()).apply();
+            }
+        }
+        return LedgerAccessPolicy.canAccess(getLedgerOwnerUid(), getLedgerOwnerName(),
+                getCloudUserId(), getUsername());
     }
 
     /** 令牌存在且未过期；过期后需要联网重新登录换新令牌 */

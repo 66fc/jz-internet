@@ -181,6 +181,10 @@ public class MainActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
 
         prefs = new Prefs(this);
+        if (!prefs.canAccessLocalLedger()) {
+            showLedgerOwnerBlocked();
+            return;
+        }
         Category.refresh(this);
         // 开机/升级后闹钟会丢，进应用时按 Prefs 恢复一次（幂等）
         ReminderScheduler.applyFromPrefs(this);
@@ -374,6 +378,25 @@ public class MainActivity extends AppCompatActivity {
     protected void onSaveInstanceState(@NonNull Bundle outState) {
         super.onSaveInstanceState(outState);
         outState.putInt("section", currentSection);
+    }
+
+    /**
+     * 本机账本已经属于另一个云账号：不能继续加载账单，否则 B 能直接看到 A 的数据。
+     * 退出当前账号并回到登录页，只允许原账号重新登录。
+     */
+    private void showLedgerOwnerBlocked() {
+        prefs.logout();
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.ledger_owner_blocked_title)
+                .setMessage(R.string.ledger_owner_blocked_message)
+                .setCancelable(false)
+                .setPositiveButton(android.R.string.ok, (dialog, which) -> {
+                    Intent intent = new Intent(this, LoginActivity.class);
+                    intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+                    startActivity(intent);
+                    finish();
+                })
+                .show();
     }
 
     /**
