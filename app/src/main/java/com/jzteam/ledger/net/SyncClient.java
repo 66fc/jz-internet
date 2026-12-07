@@ -62,6 +62,7 @@ public final class SyncClient {
 
     /** 同步结果：推上去多少、拉回来多少、新的 since、以及拉回的账单实体 */
     public static class SyncResult {
+        public int protocolVersion = 1;
         public int pushed;
         public int pulled;
         /** 本次推上去的删除条数 */
@@ -74,6 +75,8 @@ public final class SyncClient {
         public List<String> conflictUuids = new ArrayList<>();
         /** 本次被服务端实际接受的墓碑 UUID，推成功后清掉 */
         public List<String> tombstoneUuids = new ArrayList<>();
+        /** 服务端逐条状态：ACCEPTED / CONFLICT / INVALID / REJECTED */
+        public java.util.Map<String, String> statuses = new java.util.LinkedHashMap<>();
     }
 
     /** 网络异常 / 服务端返回错误，统一带一条能给用户看的消息 */
@@ -184,6 +187,16 @@ public final class SyncClient {
                 o.put("createdAt", b.createdAt);
                 o.put("updatedAt", b.updatedAt);
                 o.put("deleted", false);
+                // 协议 v2：自动记账与对账字段。老服务端会忽略这些键；
+                // 新服务端只有在 protocolVersion>=2 时才用它们覆盖已有行。
+                o.put("source", b.source);
+                o.put("kind", b.kind);
+                o.put("merchant", b.merchant == null ? JSONObject.NULL : b.merchant);
+                o.put("txnTime", b.txnTime);
+                o.put("status", b.status);
+                o.put("recon", b.recon);
+                o.put("refundOf", b.refundOf == null ? JSONObject.NULL : b.refundOf);
+                o.put("refundedSum", b.refundedSum);
                 bills.put(o);
             }
             // 删除墓碑：作为 deleted=true 的行推上去，服务端会打墓碑而不是物理删除，
@@ -201,9 +214,18 @@ public final class SyncClient {
                 o.put("createdAt", now);
                 o.put("updatedAt", now);
                 o.put("deleted", true);
+                o.put("source", 0);
+                o.put("kind", 0);
+                o.put("merchant", JSONObject.NULL);
+                o.put("txnTime", now);
+                o.put("status", 1);
+                o.put("recon", 0);
+                o.put("refundOf", JSONObject.NULL);
+                o.put("refundedSum", 0);
                 bills.put(o);
             }
             JSONObject req = new JSONObject();
+            req.put("protocolVersion", 2);
             req.put("since", since);
             req.put("bills", bills);
             req.put("categories", new JSONArray());
@@ -214,12 +236,28 @@ public final class SyncClient {
             JSONObject o = new JSONObject(resp);
             SyncResult result = new SyncResult();
             result.serverTime = o.optLong("serverTime", System.currentTimeMillis());
+            result.protocolVersion = o.optInt("protocolVersion", 1);
             JSONArray accepted = o.optJSONArray("acceptedBillUuids");
             java.util.Set<String> acceptedSet = new java.util.HashSet<>();
             if (accepted != null) {
                 for (int i = 0; i < accepted.length(); i++) {
                     String uuid = accepted.optString(i, "");
                     if (!uuid.isEmpty()) acceptedSet.add(uuid);
+                }
+            }
+            // v2 逐条状态：老服务端没有 results，继续用 acceptedBillUuids 兼容。
+            JSONArray results = o.optJSONArray("results");
+            if (results != null) {
+                for (int i = 0; i < results.length(); i++) {
+                    JSONObject item = results.optJSONObject(i);
+                    if (item == null) continue;
+                    String uuid = item.optString("uuid", "");
+                    if (uuid.isEmpty()) continue;
+                    String status = item.optString("status", "");
+                    result.statuses.put(uuid, status);
+                    if ("ACCEPTED".equals(status)) {
+                        acceptedSet.add(uuid);
+                    }
                 }
             }
             for (Bill b : dirty) {
@@ -278,6 +316,16 @@ public final class SyncClient {
                 b.createdAt = item.optLong("createdAt", 0);
                 b.updatedAt = item.optLong("updatedAt", 0);
                 b.remoteDeleted = item.optBoolean("deleted", false);
+                b.source = item.optInt("source", Bill.SOURCE_MANUAL);
+                b.kind = item.optInt("kind", Bill.KIND_NORMAL);
+                String merchant = item.optString("merchant", "");
+                b.merchant = (merchant.isEmpty() || "null".equalsIgnoreCase(merchant)) ? null : merchant;
+                b.txnTime = item.optLong("txnTime", b.createdAt);
+                b.status = item.optInt("status", Bill.STATUS_CONFIRMED);
+                b.recon = item.optInt("recon", Bill.RECON_NONE);
+                String refundOf = item.optString("refundOf", "");
+                b.refundOf = (refundOf.isEmpty() || "null".equalsIgnoreCase(refundOf)) ? null : refundOf;
+                b.refundedSum = item.optLong("refundedSum", 0);
                 list.add(b);
             } catch (Exception ignored) {
                 // 单条坏数据不拖垮整批
