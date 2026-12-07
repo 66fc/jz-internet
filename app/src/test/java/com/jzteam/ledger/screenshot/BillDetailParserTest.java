@@ -39,6 +39,27 @@ public class BillDetailParserTest {
     }
 
     @Test
+    public void recommendationBeforeAmount_isNotMerchant() {
+        // 支付宝这张海底捞截图的 ML Kit 原始 block 顺序：页面底部的「为您推荐」
+        // 和账单分类标签被排在主金额前面。解析不能把底部推荐词当商户。
+        ParsedTxn txn = parse(
+                "IC:06", "4J.3 5G", "ll l 27", "5G", "KB/s", "く账单情",
+                "海底撈火揚益华国际广场)>", "-428.49", "交易成功",
+                "订单全數", "b21.00", "商家折扣", "-192.I1",
+                "支付时闻", "2026-12-02 23:I3:I",
+                "甘部方式", "东业银行储蓄卡L997)>",
+                "商品说明", "|海底捞肇庆一店",
+                "查看昀物详情>", "支付奖励", "立即领取/00积分",
+                "服务详情", "海底捞火揚", "进入小程序〉",
+                "更多", "咪单管理", "账单分类", "标签", "为您推荐");
+        assertEquals(42849, txn.amountFen);
+        assertTrue("商户被底部推荐词污染: " + txn.merchant,
+                txn.merchant != null && txn.merchant.contains("海底捞"));
+        assertTrue("日期至少要被识别出来，不能落回当前时间",
+                txn.txnTime > 0);
+    }
+
+    @Test
     public void orderAmountAndDiscount_usePaidAmount() {
         ParsedTxn txn = parse(
                 "09:51", "64.0 5G", "<账单详情",

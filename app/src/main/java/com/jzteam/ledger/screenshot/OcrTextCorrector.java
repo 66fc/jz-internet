@@ -31,6 +31,14 @@ final class OcrTextCorrector {
                 // 「账单详情」被认成「翠单详情 / 帐单详情」
                 .replace("翠单详情", "账单详情")
                 .replace("帐单详情", "账单详情")
+                // 支付宝账单详情里常见的形近字/繁体字
+                .replace("支付时闻", "支付时间")
+                .replace("甘部方式", "付款方式")
+                .replace("订单全數", "订单金额")
+                .replace("海底撈火揚", "海底捞火锅")
+                .replace("海底捞火揚", "海底捞火锅")
+                .replace("撈", "捞")
+                .replace("鍋", "锅")
                 // 繁体字形
                 .replace("資全し", "资金已")
                 .replace("資全", "资金")

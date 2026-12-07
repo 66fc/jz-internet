@@ -14,6 +14,10 @@ public class OcrTextCorrectorTest {
         assertEquals("账单详情", OcrTextCorrector.correct("翠单详情"));
         assertEquals("你已收款，资金已存入零钱",
                 OcrTextCorrector.correct("你乙收部，資全し存入零钱"));
+        assertEquals("支付时间", OcrTextCorrector.correct("支付时闻"));
+        assertEquals("付款方式", OcrTextCorrector.correct("甘部方式"));
+        assertEquals("海底捞火锅益华国际广场",
+                OcrTextCorrector.correct("海底撈火揚益华国际广场"));
     }
 
     @Test

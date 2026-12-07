@@ -6,6 +6,7 @@ import com.jzteam.ledger.db.Bill;
 
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Calendar;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
@@ -41,6 +42,10 @@ final class BillDetailParser {
             "(\\d{4}\\s*[-/年]\\s*\\d{1,2}\\s*[-/月]\\s*\\d{1,2}\\s*日?"
                     + "\\s*\\d{1,2}:\\d{2}(?::\\d{2})?)");
 
+    /** 时间的小时/分钟被 OCR 认成 I/l/| 时，整段 TIME_PATTERN 会直接失配；至少先拿到日期。 */
+    private static final Pattern DATE_PATTERN = Pattern.compile(
+            "(\\d{4})\\s*[-/年]\\s*(\\d{1,2})\\s*[-/月]\\s*(\\d{1,2})");
+
     /** 账单详情页才有的强字段；普通支付成功页不要走这里。 */
     private static final String[] BILL_HINTS = {
             "当前状态", "支付时间", "付款时间", "交易时间", "创建时间",
@@ -55,8 +60,9 @@ final class BillDetailParser {
             "退款明细", "退款保障", "对账单有疑问", "对此订单有疑问", "联系客服", "咨询",
             "抖音商城官方客服", "规则", "点击展开", "商品订单", "账单管理", "我的消费图谱",
             "我的消费图鉴", "标签", "备注", "计入收支", "查看往来记录", "AA收款",
-            "往来流水证明", "推荐服务", "去领取", "更多", "服务", "交易详情", "交易服务",
-            "全部账单", "删除", "完成", "当前状态", "支付时间", "付款时间", "创建时间",
+            "往来流水证明", "推荐服务", "为您推荐", "推荐", "猜你喜欢", "去领取", "更多",
+            "服务", "交易详情", "交易服务",
+            "全部账单", "账单分类", "删除", "完成", "当前状态", "支付时间", "付款时间", "创建时间",
             "退款时间", "退款方式", "支付方式", "付款方式", "商品说明", "收单机构",
             "商户全称", "收款方全称", "交易单号", "商户单号", "订单编号", "订单金额",
             "商家折扣", "支付奖励", "服务详情", "进入小程序", "已全额", "已全额退款",
@@ -121,7 +127,7 @@ final class BillDetailParser {
         txn.merchant = pickMerchant(lines, billAmount.lineIndex);
         txn.orderNo = findOrderNo(txn.text);
 
-        long time = findTime(txn.text);
+        long time = findTime(txn.text, capturedAt);
         if (time > 0) {
             txn.txnTime = time;
             txn.addEvidence("截图里有支付时间");
@@ -305,7 +311,23 @@ final class BillDetailParser {
         // 抖音退款页经常把品牌写在「退款-品牌」标题里。
         if (amountLine >= 0) {
             for (int i = amountLine - 1; i >= 0; i--) {
-                String candidate = cleanMerchant(lines.get(i));
+                String line = lines.get(i);
+                if (isUiMerchantLine(line)) {
+                    continue;
+                }
+                String candidate = cleanMerchant(line);
+                if (candidate != null) {
+                    return candidate;
+                }
+            }
+            // 有些页面 OCR 把金额块排到标题前（见 ScreenshotOcr.flatten 的注释）；
+            // 向后找时只接受明显的商户名，避免把「交易成功 / 订单金额」当商户。
+            for (int i = amountLine + 1; i < lines.size(); i++) {
+                String line = lines.get(i);
+                if (isUiMerchantLine(line) || isStatusLine(line)) {
+                    continue;
+                }
+                String candidate = cleanMerchant(line);
                 if (candidate != null) {
                     return candidate;
                 }
@@ -317,6 +339,18 @@ final class BillDetailParser {
             }
         }
         return null;
+    }
+
+    /** 底部推荐、账单管理、分类标签等页面 UI，不能当商户。 */
+    private static boolean isUiMerchantLine(String line) {
+        if (line == null) {
+            return true;
+        }
+        String s = line.trim();
+        return s.contains("为您推荐") || s.contains("猜你喜欢") || s.contains("推荐")
+                || s.contains("账单管理") || s.contains("咪单管理") || s.contains("账单分类")
+                || s.contains("标签") || s.contains("服务详情") || s.contains("进入小程序")
+                || s.contains("更多");
     }
 
     private static String explicitMerchant(List<String> lines) {
@@ -346,8 +380,10 @@ final class BillDetailParser {
         }
         String s = raw.trim()
                 .replaceAll("^[\\s|｜·•>›へ\\-—]+", "")
-                .replaceAll("[\\s|｜·•>›へ\\-—]+$", "")
+                .replaceAll("[\\s|｜·•>›へ\\-—)\\]】]+$", "")
                 .replaceFirst("^退款\\s*[-—－]\\s*", "")
+                .replace("撈", "捞")
+                .replace("鍋", "锅")
                 .trim();
         s = s.replaceAll("\\s*[-+]?[¥￥]?\\d{1,7}(?:,\\d{3})*[.．]\\d{1,2}\\s*$", "").trim();
         if (s.length() < 2 || s.length() > 30) {
@@ -448,28 +484,56 @@ final class BillDetailParser {
         return null;
     }
 
-    private static long findTime(String text) {
-        Matcher m = TIME_PATTERN.matcher(text.replace('：', ':'));
-        if (!m.find()) {
-            return 0;
-        }
-        String raw = m.group(1)
-                .replace("年", "-").replace("月", "-").replace("日", "")
-                .replace("/", "-").replaceAll("\\s+", " ").trim();
-        String[] formats = raw.length() > 16
-                ? new String[]{"yyyy-M-d HH:mm:ss", "yyyy-M-d H:mm:ss"}
-                : new String[]{"yyyy-M-d HH:mm", "yyyy-M-d H:mm"};
-        for (String fmt : formats) {
-            try {
-                Date d = new SimpleDateFormat(fmt, Locale.CHINA).parse(raw);
-                if (d != null) {
-                    long t = d.getTime();
-                    if (Math.abs(t - System.currentTimeMillis()) < 365L * 24 * 3600 * 1000) {
-                        return t;
+    private static long findTime(String text, long capturedAt) {
+        String normalized = text.replace('：', ':');
+        Matcher m = TIME_PATTERN.matcher(normalized);
+        if (m.find()) {
+            String raw = m.group(1)
+                    .replace("年", "-").replace("月", "-").replace("日", "")
+                    .replace("/", "-").replaceAll("\\s+", " ").trim();
+            String[] formats = raw.length() > 16
+                    ? new String[]{"yyyy-M-d HH:mm:ss", "yyyy-M-d H:mm:ss"}
+                    : new String[]{"yyyy-M-d HH:mm", "yyyy-M-d H:mm"};
+            for (String fmt : formats) {
+                try {
+                    Date d = new SimpleDateFormat(fmt, Locale.CHINA).parse(raw);
+                    if (d != null) {
+                        long t = d.getTime();
+                        if (Math.abs(t - System.currentTimeMillis())
+                                < 365L * 24 * 3600 * 1000) {
+                            return t;
+                        }
                     }
+                } catch (Exception ignored) {
+                    // 继续试下一个格式
                 }
+            }
+        }
+
+        // 这张图的 OCR 把 23:53:55 认成 23:I3:I，完整时间必然失配；
+        // 但日期 2026-12-02 是清楚的。旧截图不能因为时间丢了就当成今天：
+        // 日期与截图创建日相同才用 capturedAt，否则用当天 00:00，
+        // 让 ScreenshotRouter 的 1 小时偏差保护把它放进待确认。
+        Matcher dateMatcher = DATE_PATTERN.matcher(normalized);
+        if (dateMatcher.find()) {
+            try {
+                int year = Integer.parseInt(dateMatcher.group(1));
+                int month = Integer.parseInt(dateMatcher.group(2));
+                int day = Integer.parseInt(dateMatcher.group(3));
+                Calendar date = Calendar.getInstance();
+                date.clear();
+                date.set(year, month - 1, day);
+                long start = date.getTimeInMillis();
+                Calendar captured = Calendar.getInstance();
+                captured.setTimeInMillis(capturedAt);
+                if (captured.get(Calendar.YEAR) == year
+                        && captured.get(Calendar.MONTH) == month - 1
+                        && captured.get(Calendar.DAY_OF_MONTH) == day) {
+                    return capturedAt;
+                }
+                return start;
             } catch (Exception ignored) {
-                // 继续试下一个格式
+                // 日期本身不合法就退回 capturedAt
             }
         }
         return 0;
