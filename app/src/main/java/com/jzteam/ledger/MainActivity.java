@@ -1565,6 +1565,9 @@ public class MainActivity extends AppCompatActivity {
     protected void onPause() {
         super.onPause();
         SyncManager.get(this).removeObserver(syncObserver);
+        // 截图/通知可能在后台继续入账；页面已经不可见，必须注销，
+        // 否则 BillEvents 会在已销毁的 Activity 上 refreshAll，直接闪退。
+        BillEvents.unregister(billsChanged);
     }
 
     public String getCurrentMonth() {
@@ -1601,6 +1604,10 @@ public class MainActivity extends AppCompatActivity {
     private final BillEvents.Listener billsChanged = this::refreshAll;
 
     private void refreshAll() {
+        // BillEvents 的回调可能比 onPause/onDestroy 晚到；页面已销毁时不再碰 FragmentManager
+        if (isFinishing() || isDestroyed()) {
+            return;
+        }
         refreshSummary();
         for (Fragment f : getSupportFragmentManager().getFragments()) {
             if (f instanceof BillListFragment) {

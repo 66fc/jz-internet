@@ -14,7 +14,6 @@ import com.google.mlkit.vision.text.TextRecognizer;
 import com.google.mlkit.vision.text.chinese.ChineseTextRecognizerOptions;
 
 import java.io.InputStream;
-import java.util.concurrent.TimeUnit;
 
 /**
  * 本机 OCR：读取相册里的截图并在设备上识别中文，不上传任何图片。
@@ -32,7 +31,6 @@ public class ScreenshotOcr implements AutoCloseable {
     private static final int MAX_EDGE = 2560;
     /** 解码上限：超过这个长边才用 inSampleSize，避免大图把内存打爆 */
     private static final int MAX_DECODE_EDGE = 3600;
-    private static final long TIMEOUT_SECONDS = 25L;
 
     private final TextRecognizer recognizer = TextRecognition.getClient(
             new ChineseTextRecognizerOptions.Builder().build());
@@ -46,7 +44,10 @@ public class ScreenshotOcr implements AutoCloseable {
         long started = System.currentTimeMillis();
         try {
             InputImage image = InputImage.fromBitmap(bitmap, 0);
-            Text text = Tasks.await(recognizer.process(image), TIMEOUT_SECONDS, TimeUnit.SECONDS);
+            // 不要用 Tasks.await(..., timeout)：超时后 ML Kit 的原生任务仍在跑，
+            // 这里 recycle bitmap、ScreenshotProcessor 再 close recognizer，
+            // 会让识别线程踩到已释放内存，表现为「识别完截图后闪退」。
+            Text text = Tasks.await(recognizer.process(image));
             String value = OcrTextCorrector.correct(flatten(text));
             Log.d(TAG, "ocr " + bitmap.getWidth() + "x" + bitmap.getHeight()
                     + " chars=" + value.length()
