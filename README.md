@@ -24,6 +24,7 @@
 - CSV 导出与分享：「我的」页「导出账单 CSV」，可选保存到手机或直接分享（FileProvider + ACTION_SEND，UTF-8 BOM）
 - 外币记账辅助：记一笔选币种 → 按接口汇率折成人民币入库，原币金额写进备注（缓存 7 天过期）
 - 深色模式：跟随系统 / 手动切换（「我的」页开关）
+- 打赏入口：「我的」页展示两位开发者的微信收款码，金额随意，不影响任何功能
 - 隐私政策页
 
 ## 技术栈
@@ -163,6 +164,25 @@ Gradle 依赖走腾讯镜像（已在 `settings.gradle` 与 wrapper 配置中）
 - 未登录重置的失败一律「用户名或手机号不对」，不区分账号是否存在；
 - 重置成功作废该账号全部令牌，所有设备都要用新密码重新登录；
 - 服务端部署时必须设置环境变量 `LEDGER_SECRET`（任意长随机串），否则会用内置开发密钥并在启动日志告警。
+
+## 打赏
+
+小账本由两位开发者一起维护，服务器、域名和每次更新都是一起扛。如果它帮你省下了一点记账时间，可以扫码请我们喝杯咖啡，两个码任选一个，金额随意。打赏完全自愿，不影响任何功能。
+
+<table>
+  <tr>
+    <td align="center">
+      <img src="app/src/main/res/drawable-nodpi/tip_qr.png" width="240" alt="开发者 A 微信收款码"><br>
+      开发者 A
+    </td>
+    <td align="center">
+      <img src="app/src/main/res/drawable-nodpi/tip_qr2.png" width="240" alt="开发者 B 微信收款码"><br>
+      开发者 B
+    </td>
+  </tr>
+</table>
+
+有问题欢迎在 [Gitee Issues](https://gitee.com/jz-team-dev/jz-internet/issues) 里提，我们会看。
 
 ## 常见问题
 
