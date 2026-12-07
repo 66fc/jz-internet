@@ -67,6 +67,7 @@ public class AuthService {
             }
             user.setPhoneEnc(SecretBox.seal(phone));
         }
+        user.setCreatedAt(System.currentTimeMillis());
         users.save(user);
         return issueToken(user, req.deviceId);
     }

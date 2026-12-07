@@ -1,6 +1,11 @@
 server:
   port: ${SERVER_PORT:8080}
 
+ledger:
+  admin:
+    # 管理端令牌：生产环境必须设置，不设则 /api/admin/** 自动关闭
+    token: ${ADMIN_TOKEN:}
+
 spring:
   profiles:
     active: ${SPRING_PROFILE:dev}

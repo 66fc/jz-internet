@@ -12,6 +12,10 @@ public interface UserTokenRepository extends JpaRepository<UserTokenEntity, Long
 
     Optional<UserTokenEntity> findByToken(String token);
 
+    long countByExpiresAtGreaterThan(long now);
+
+    long countByUserIdAndExpiresAtGreaterThan(Long userId, long now);
+
     /** 同一台设备重新登录时清掉它自己的旧令牌，其他设备的不动 */
     @Modifying
     @Query("delete from UserTokenEntity t where t.userId = :userId and t.deviceId = :deviceId")

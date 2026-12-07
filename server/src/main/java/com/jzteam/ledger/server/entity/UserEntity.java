@@ -28,12 +28,13 @@ public class UserEntity {
     @Column(name = "token_expires")
     private Long tokenExpires;
 
-    /**
-     * 找回手机号，AES/GCM 加密后存这里，库里看不到明文。
-     * 只有「忘记密码」校验时会解密比对，任何接口都不往外返回。
-     */
+    /** 找回手机号，AES/GCM 加密后存这里，库里看不到明文。 */
     @Column(name = "phone_enc", length = 255)
     private String phoneEnc;
+
+    /** 注册时间；老数据没有这一列，升级后为 null，后台显示“—”而不是编造时间 */
+    @Column(name = "created_at")
+    private Long createdAt;
 
     public Long getId() {
         return id;
@@ -81,5 +82,13 @@ public class UserEntity {
 
     public void setPhoneEnc(String phoneEnc) {
         this.phoneEnc = phoneEnc;
+    }
+
+    public Long getCreatedAt() {
+        return createdAt;
+    }
+
+    public void setCreatedAt(Long createdAt) {
+        this.createdAt = createdAt;
     }
 }
