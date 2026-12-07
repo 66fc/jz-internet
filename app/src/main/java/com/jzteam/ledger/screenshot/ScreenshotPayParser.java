@@ -148,6 +148,24 @@ public class ScreenshotPayParser {
             return txn;
         }
 
+        // 微信「你已收款，资金已存入零钱」是收款结果页，不是账单详情；
+        // 它没有订单号，金额和收款时间都在固定行里，单独解析。
+        if (TransferReceiptParser.looksLike(all)) {
+            ParsedTxn receipt = TransferReceiptParser.parse(all, capturedAt);
+            if (receipt != null && receipt.ok()) {
+                return receipt;
+            }
+        }
+
+        // 账单详情页有「订单金额/商家折扣/红包广告/顶部记账浮层」，
+        // 通用金额/商户规则会被带偏，单独走版面解析。
+        if (BillDetailParser.looksLike(all)) {
+            ParsedTxn bill = BillDetailParser.parse(all, capturedAt);
+            if (bill != null && bill.ok()) {
+                return bill;
+            }
+        }
+
         // 1. 金额：截图里的 ¥ 是强信号，优先取实付/付款金额标签；
         //    没有货币符号的账单详情页，再按「独立一行的小数金额」兜底
         AmountParser.Result amount = AmountParser.parse(all);
