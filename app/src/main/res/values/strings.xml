@@ -399,6 +399,7 @@
     <string name="screenshot_recognized_posted">已自动入账 %1$s</string>
     <string name="screenshot_recognized_pending">已识别 %1$s，待确认</string>
     <string name="screenshot_recognized_failed">没有识别到可入账的支付信息</string>
+    <string name="screenshot_recognized_failed_reason">识别失败：%1$s</string>
     <string name="screenshot_watch_channel_name">截图记账</string>
     <string name="screenshot_watch_channel_desc">监听新截图并在本机识别支付信息</string>
     <string name="screenshot_watch_title">截图记账已开启</string>

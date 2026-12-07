@@ -39,6 +39,10 @@ import com.jzteam.ledger.util.DbExecutor;
 import com.jzteam.ledger.util.MoneyUtil;
 import com.jzteam.ledger.util.Prefs;
 
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.List;
@@ -195,9 +199,23 @@ public class AutoAccountingActivity extends AppCompatActivity {
     }
 
     private void pickScreenshot() {
-        Intent intent = new Intent(Intent.ACTION_PICK,
-                MediaStore.Images.Media.EXTERNAL_CONTENT_URI);
+        Intent intent;
+        // Android 13 起优先用系统照片选择器：单个图片的读取授权由系统直接授予，
+        // 不依赖「所有照片」权限，也不会出现选完图后后台线程没有权限读 URI。
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            intent = new Intent(MediaStore.ACTION_PICK_IMAGES);
+        } else {
+            intent = new Intent(Intent.ACTION_PICK,
+                    MediaStore.Images.Media.EXTERNAL_CONTENT_URI);
+        }
         intent.setType("image/*");
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        if (intent.resolveActivity(getPackageManager()) == null) {
+            intent = new Intent(Intent.ACTION_PICK,
+                    MediaStore.Images.Media.EXTERNAL_CONTENT_URI);
+            intent.setType("image/*");
+            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        }
         try {
             startActivityForResult(intent, REQ_PICK_SCREENSHOT);
         } catch (RuntimeException e) {
@@ -237,21 +255,56 @@ public class AutoAccountingActivity extends AppCompatActivity {
         final Uri uri = data.getData();
         Toast.makeText(this, R.string.screenshot_recognizing, Toast.LENGTH_SHORT).show();
         DbExecutor.io(() -> {
-            final ScreenshotRouter.Result result = ScreenshotProcessor.processBlocking(
-                    getApplicationContext(), uri, System.currentTimeMillis());
-            DbExecutor.main(() -> {
-                if (isFinishing() || isDestroyed()) {
-                    return;
+            File picked = null;
+            try {
+                // 选择器返回的是 content:// URI，读权限只保证在当前 Activity 生命周期内；
+                // 直接把它交给后台线程，部分 ROM 会在 onActivityResult 返回后立刻收回权限，
+                // OCR 再打开就是 SecurityException。先复制到应用缓存，再按本地文件处理。
+                picked = File.createTempFile("picked-screenshot-", ".png",
+                        getApplicationContext().getCacheDir());
+                try (InputStream in = getApplicationContext().getContentResolver()
+                        .openInputStream(uri);
+                     OutputStream out = new FileOutputStream(picked)) {
+                    if (in == null) {
+                        throw new IllegalStateException("无法打开所选图片");
+                    }
+                    byte[] buffer = new byte[16 * 1024];
+                    int read;
+                    while ((read = in.read(buffer)) != -1) {
+                        out.write(buffer, 0, read);
+                    }
                 }
-                showManualResult(result);
-                refresh();
-            });
+                final ScreenshotRouter.Result result = ScreenshotProcessor.processBlocking(
+                        getApplicationContext(), Uri.fromFile(picked), System.currentTimeMillis());
+                DbExecutor.main(() -> {
+                    if (isFinishing() || isDestroyed()) {
+                        return;
+                    }
+                    showManualResult(result);
+                    refresh();
+                });
+            } catch (Exception e) {
+                final String reason = e.getMessage() == null
+                        ? "读取所选图片失败" : "读取所选图片失败：" + e.getMessage();
+                DbExecutor.main(() -> {
+                    if (isFinishing() || isDestroyed()) {
+                        return;
+                    }
+                    showManualFailure(reason);
+                });
+            } finally {
+                if (picked != null) {
+                    // 识别结果已经落库，临时文件不需要留
+                    //noinspection ResultOfMethodCallIgnored
+                    picked.delete();
+                }
+            }
         });
     }
 
     private void showManualResult(ScreenshotRouter.Result result) {
         if (result == null) {
-            Toast.makeText(this, R.string.screenshot_recognized_failed, Toast.LENGTH_SHORT).show();
+            showManualFailure("没有拿到识别结果");
             return;
         }
         String amount = result.txn == null ? "" : MoneyUtil.format(result.txn.amountFen);
@@ -262,8 +315,15 @@ public class AutoAccountingActivity extends AppCompatActivity {
             Toast.makeText(this, getString(R.string.screenshot_recognized_pending, amount),
                     Toast.LENGTH_SHORT).show();
         } else {
-            Toast.makeText(this, R.string.screenshot_recognized_failed, Toast.LENGTH_SHORT).show();
+            showManualFailure(result.reason);
         }
+    }
+
+    private void showManualFailure(String reason) {
+        String text = reason == null || reason.trim().isEmpty()
+                ? getString(R.string.screenshot_recognized_failed)
+                : getString(R.string.screenshot_recognized_failed_reason, reason);
+        Toast.makeText(this, text, Toast.LENGTH_LONG).show();
     }
 
     /**

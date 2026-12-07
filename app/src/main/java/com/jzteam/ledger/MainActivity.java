@@ -54,6 +54,7 @@ import com.jzteam.ledger.fragment.BillListFragment;
 import com.jzteam.ledger.fragment.StatsFragment;
 import com.jzteam.ledger.net.AuthClient;
 import com.jzteam.ledger.reminder.ReminderScheduler;
+import com.jzteam.ledger.service.ScreenshotWatcher;
 import com.jzteam.ledger.service.StatsJobScheduler;
 import com.jzteam.ledger.service.SyncJobScheduler;
 import com.jzteam.ledger.sync.SyncManager;
@@ -1545,6 +1546,9 @@ public class MainActivity extends AppCompatActivity {
         // 分类可能在分类管理页被改过，回来先刷新静态表再刷界面
         Category.refresh(this);
         refreshAll();
+        // 首页可见时兜底启动截图监听：如果通知监听服务没在运行（比如被系统回收），
+        // 截图监听会跟着失效；这里至少让用户回到 App 时立刻扫描最近一小时的截图。
+        ScreenshotWatcher.sync(this);
         // 从编辑页回来时分类账单还开着：账可能改了/删了，重查一次
         if (categorySheet != null && categorySheet.isShowing()) {
             loadCategoryBills();
