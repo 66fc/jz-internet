@@ -22,8 +22,11 @@ import java.util.Locale;
 public final class UpdatePrompt {
 
     private static final String PREFS = "update_prompt";
-    private static final String KEY_LAST_CHECK = "last_check";
-    private static final long AUTO_INTERVAL_MS = 6L * 60L * 60L * 1000L;
+    /** 已经自动提示过的 versionCode；同一个版本不再重复弹。 */
+    private static final String KEY_PROMPTED_VERSION = "prompted_version";
+
+    /** 每个进程只自动检查一次，避免每次 onResume 都请求服务器。 */
+    private static boolean sAutoChecked;
 
     private UpdatePrompt() {
     }
@@ -37,12 +40,14 @@ public final class UpdatePrompt {
             return;
         }
 
-        SharedPreferences prefs = activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-        long now = System.currentTimeMillis();
-        if (!manual && now - prefs.getLong(KEY_LAST_CHECK, 0L) < AUTO_INTERVAL_MS) {
-            return;
+        if (!manual) {
+            if (sAutoChecked) {
+                return;
+            }
+            sAutoChecked = true;
         }
-        prefs.edit().putLong(KEY_LAST_CHECK, now).apply();
+
+        SharedPreferences prefs = activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
 
         UpdateChecker.checkAsync(new UpdateChecker.Callback() {
             @Override
@@ -65,6 +70,15 @@ public final class UpdatePrompt {
                     boolean force = info.force
                             || (info.minSupportedVersionCode > 0
                             && current < info.minSupportedVersionCode);
+
+                    // 同一版只自动提示一次；手动检查不受限制，强制更新也照常弹。
+                    if (!manual && !force) {
+                        int prompted = prefs.getInt(KEY_PROMPTED_VERSION, 0);
+                        if (prompted >= info.versionCode) {
+                            return;
+                        }
+                    }
+                    prefs.edit().putInt(KEY_PROMPTED_VERSION, info.versionCode).apply();
                     showDialog(activity, info, force);
                 });
             }
