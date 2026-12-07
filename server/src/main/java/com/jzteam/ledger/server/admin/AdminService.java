@@ -7,6 +7,7 @@ import com.jzteam.ledger.server.repo.CategoryRepository;
 import com.jzteam.ledger.server.repo.SettingRepository;
 import com.jzteam.ledger.server.repo.UserRepository;
 import com.jzteam.ledger.server.repo.UserTokenRepository;
+import com.jzteam.ledger.server.security.SecretBox;
 import com.jzteam.ledger.server.web.ApiException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
@@ -114,6 +115,24 @@ public class AdminService {
     public Map<String, String> ipLocations(String providedToken, Collection<String> ips) {
         requireAdmin(providedToken);
         return locations.lookupAll(ips);
+    }
+
+    public Map<String, Object> phone(String providedToken, Long userId) {
+        requireAdmin(providedToken);
+        UserEntity user = users.findById(userId)
+                .orElseThrow(() -> new ApiException(404, "账号不存在"));
+        if (user.getPhoneEnc() == null || user.getPhoneEnc().isBlank()) {
+            throw new ApiException(400, "这个账号没有绑定手机号");
+        }
+        String phone = SecretBox.open(user.getPhoneEnc());
+        if (phone == null) {
+            throw new ApiException(500, "手机号解密失败，请检查 LEDGER_SECRET 是否与升级前一致");
+        }
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("id", user.getId());
+        body.put("username", user.getUsername());
+        body.put("phone", phone);
+        return body;
     }
 
     @Transactional

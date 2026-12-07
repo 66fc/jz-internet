@@ -54,6 +54,15 @@ public class AdminController {
         return adminService.ipLocations(token, ips == null ? Collections.emptyList() : ips);
     }
 
+    @GetMapping("/users/{id}/phone")
+    public Map<String, Object> phone(
+            @RequestHeader(value = "X-Admin-Token", required = false) String token,
+            @PathVariable Long id,
+            HttpServletResponse response) {
+        noStore(response);
+        return adminService.phone(token, id);
+    }
+
     @PostMapping("/users/{id}/logout")
     public Map<String, Object> logout(
             @RequestHeader(value = "X-Admin-Token", required = false) String token,

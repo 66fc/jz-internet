@@ -277,6 +277,13 @@
   td.ip-cell { color: var(--sub); font-size: 11.5px; line-height: 1.7; font-variant-numeric: tabular-nums; }
   td.ip-cell .ip-loc { color: var(--gold-dk); }
   td.ip-cell .ip-time { color: var(--muted); }
+  .phone-link {
+    border: 0; padding: 0; background: none; color: var(--gold);
+    text-decoration: underline; text-underline-offset: 3px;
+    font-variant-numeric: tabular-nums;
+  }
+  .phone-link.revealed { color: var(--text); text-decoration: none; }
+  .phone-link:disabled { opacity: .55; cursor: wait; }
   .tag {
     display: inline-flex;
     align-items: center;
@@ -668,7 +675,19 @@
       tr.appendChild(name);
 
       const phone = document.createElement("td");
-      phone.textContent = u.hasPhone ? "已绑定" : "未绑定";
+      if (u.hasPhone) {
+        const reveal = document.createElement("button");
+        reveal.type = "button";
+        reveal.className = "phone-link";
+        reveal.dataset.action = "phone";
+        reveal.dataset.id = String(u.id);
+        reveal.dataset.name = u.username || "";
+        reveal.textContent = "已绑定 · 查看";
+        reveal.title = "点击显示手机号";
+        phone.appendChild(reveal);
+      } else {
+        phone.textContent = "未绑定";
+      }
       tr.appendChild(phone);
 
       const created = document.createElement("td");
@@ -792,6 +811,26 @@
     if (!btn) return;
     const id = btn.dataset.id;
     const name = btn.dataset.name;
+    if (btn.dataset.action === "phone") {
+      if (btn.dataset.revealed === "1") {
+        btn.textContent = "已绑定 · 查看";
+        btn.title = "点击显示手机号";
+        btn.dataset.revealed = "";
+        return;
+      }
+      btn.disabled = true;
+      try {
+        const data = await api("/api/admin/users/" + encodeURIComponent(id) + "/phone");
+        btn.textContent = "已绑定 · " + data.phone;
+        btn.title = "点击隐藏手机号";
+        btn.dataset.revealed = "1";
+      } catch (err) {
+        handleError(err);
+      } finally {
+        btn.disabled = false;
+      }
+      return;
+    }
     if (btn.dataset.action === "delete") {
       openDelete(id, name);
       return;
