@@ -168,7 +168,7 @@
                 android:paddingStart="12dp"
                 android:paddingEnd="12dp"
                 android:text="@string/tab_expense"
-                android:textColor="@color/brand_primary"
+                android:textColor="@color/on_pill_selected"
                 android:textSize="11.5sp" />
     
             <TextView

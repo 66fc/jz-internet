@@ -122,7 +122,7 @@
             android:gravity="center"
             android:paddingStart="12dp"
             android:paddingEnd="12dp"
-            android:textColor="@color/brand_primary"
+            android:textColor="@color/on_pill_selected"
             android:textSize="12sp"
             tools:text="占支出 42%" />
     </LinearLayout>
@@ -154,7 +154,7 @@
                 android:paddingStart="14dp"
                 android:paddingEnd="14dp"
                 android:text="@string/cat_bills_month"
-                android:textColor="@color/brand_primary"
+                android:textColor="@color/on_pill_selected"
                 android:textSize="12sp" />
 
             <TextView

@@ -82,6 +82,10 @@
     <color name="plate_on_stroke">@color/gold</color>
     <color name="plate_ripple">#33C9A227</color>
     <color name="glyph_on">#1A1206</color>
+
+    <!-- 选中胶囊会随日夜换底：日间浅金底配深墨字，夜间深底配金字 -->
+    <color name="on_pill_selected">@color/gold_ink</color>
+    <color name="on_pill_income">@color/emerald</color>
     <color name="glyph_off">#E8C56A</color>
     <color name="row_badge">#17130E</color>
     <color name="row_badge_stroke">#332B1A</color>

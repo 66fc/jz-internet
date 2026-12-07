@@ -45,7 +45,7 @@
                     android:button="@null"
                     android:gravity="center"
                     android:text="@string/add_type_expense"
-                    android:textColor="@color/brand_primary"
+                    android:textColor="@color/on_pill_selected"
                     android:textSize="13sp" />
 
                 <RadioButton

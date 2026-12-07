@@ -290,8 +290,10 @@ public class AddBillActivity extends AppCompatActivity {
         boolean expense = type == Bill.TYPE_EXPENSE;
         rbExpense.setBackgroundResource(expense ? R.drawable.bg_pill_selected : 0);
         rbIncome.setBackgroundResource(expense ? 0 : R.drawable.bg_pill_selected);
-        rbExpense.setTextColor(ContextCompat.getColor(this, expense ? R.color.brand_primary : R.color.text_sub));
-        rbIncome.setTextColor(ContextCompat.getColor(this, expense ? R.color.text_sub : R.color.income_green));
+        rbExpense.setTextColor(ContextCompat.getColor(this,
+                expense ? R.color.on_pill_selected : R.color.text_sub));
+        rbIncome.setTextColor(ContextCompat.getColor(this,
+                expense ? R.color.text_sub : R.color.on_pill_income));
     }
 
     private void bindCategories(String preferred) {
@@ -520,7 +522,7 @@ public class AddBillActivity extends AppCompatActivity {
                 cell.setBackgroundResource(R.drawable.bg_circle);
                 cell.setBackgroundTintList(android.content.res.ColorStateList.valueOf(
                         ContextCompat.getColor(this, R.color.brand_primary)));
-                cell.setTextColor(ContextCompat.getColor(this, R.color.white));
+                cell.setTextColor(ContextCompat.getColor(this, R.color.gold_ink));
             } else if (ds.equals(today)) {
                 cell.setTextColor(ContextCompat.getColor(this, R.color.brand_primary));
                 cell.setTypeface(null, android.graphics.Typeface.BOLD);

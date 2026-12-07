@@ -31,9 +31,13 @@
     <color name="brand_primary">#E0BC55</color>
     <color name="brand_primary_dark">#8A6A1F</color>
 
+    <!-- 夜里 bg_pill_selected 是深底，字要回到金色，不能沿用日间的深墨 -->
+    <color name="on_pill_selected">@color/brand_primary</color>
+
     <!-- 金额语义色深底提亮，保证 4.5:1 -->
     <color name="expense_red">#E08A7A</color>
     <color name="income_green">#6FC49A</color>
+    <color name="on_pill_income">@color/income_green</color>
 
     <!-- 分类格子：深底上用比卡片略浅的墨，未选中图标用次文字色 -->
     <color name="chip_bg">@color/paper_2</color>

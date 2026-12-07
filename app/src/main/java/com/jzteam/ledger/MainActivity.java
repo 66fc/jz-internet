@@ -431,7 +431,7 @@ public class MainActivity extends AppCompatActivity {
     private void setSegment(TextView v, boolean selected) {
         v.setBackgroundResource(selected ? R.drawable.bg_pill_selected : 0);
         v.setTextColor(ContextCompat.getColor(this,
-                selected ? R.color.glyph_on : R.color.text_sub));
+                selected ? R.color.on_pill_selected : R.color.text_sub));
     }
 
     /** 底部导航：首页（汇总 + 支出/收入） / 统计 / 我的 */
@@ -1839,6 +1839,10 @@ public class MainActivity extends AppCompatActivity {
                     com.google.android.material.bottomsheet.BottomSheetBehavior.from(bottomSheet);
             behavior.setState(
                     com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED);
+            // ListView 不是 NestedScrollingChild，BottomSheet 会先把竖向手势当拖拽截走，
+            // 表现为分类账单列表怎么划都不动。弹层固定 92% 高，关掉拖拽让列表自己滚；
+            // 关闭仍有右上角 X、返回键和点外部。
+            behavior.setDraggable(false);
         }
     }
 
@@ -1858,7 +1862,7 @@ public class MainActivity extends AppCompatActivity {
         }
         TextView month = categorySheetView.findViewById(R.id.btn_scope_month);
         TextView all = categorySheetView.findViewById(R.id.btn_scope_all);
-        int on = ContextCompat.getColor(this, R.color.brand_primary);
+        int on = ContextCompat.getColor(this, R.color.on_pill_selected);
         int off = ContextCompat.getColor(this, R.color.text_sub);
         month.setBackgroundResource(categorySheetMonth ? R.drawable.bg_pill_selected : 0);
         month.setTextColor(categorySheetMonth ? on : off);
