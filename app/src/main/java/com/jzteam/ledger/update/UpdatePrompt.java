@@ -72,11 +72,9 @@ public final class UpdatePrompt {
                             && current < info.minSupportedVersionCode);
 
                     // 同一版只自动提示一次；手动检查不受限制，强制更新也照常弹。
-                    if (!manual && !force) {
-                        int prompted = prefs.getInt(KEY_PROMPTED_VERSION, 0);
-                        if (prompted >= info.versionCode) {
-                            return;
-                        }
+                    int prompted = prefs.getInt(KEY_PROMPTED_VERSION, 0);
+                    if (!shouldShow(manual, force, info.versionCode, current, prompted)) {
+                        return;
                     }
                     prefs.edit().putInt(KEY_PROMPTED_VERSION, info.versionCode).apply();
                     showDialog(activity, info, force);
@@ -99,8 +97,16 @@ public final class UpdatePrompt {
         });
     }
 
-    private static void showDialog(Activity activity, UpdateInfo info, boolean force) {
-        AlertDialog.Builder builder = new AlertDialog.Builder(activity)
+    /** 是否应该展示更新弹窗：自动检查同一版只提示一次，手动/强制不受限制。 */
+    static boolean shouldShow(boolean manual, boolean force, int latestVersion, int currentVersion,
+                              int promptedVersion) {
+        if (latestVersion <= currentVersion) {
+            return false;
+        }
+        return manual || force || promptedVersion < latestVersion;
+    }
+
+    private static void showDialog(Activity activity, UpdateInfo info, boolean force) {        AlertDialog.Builder builder = new AlertDialog.Builder(activity)
                 .setTitle(activity.getString(R.string.update_title, info.versionName))
                 .setMessage(buildMessage(activity, info, force))
                 .setPositiveButton(R.string.update_now,
