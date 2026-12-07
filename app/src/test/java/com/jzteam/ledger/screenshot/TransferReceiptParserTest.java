@@ -50,6 +50,32 @@ public class TransferReceiptParserTest {
     }
 
     @Test
+    public void mlKitHandwritingVariants() {
+        ParsedTxn txn = parser.parse(String.join("\n",
+                "く",
+                "10:|2",
+                "转账时间",
+                "收壽时间",
+                "|你乙收部,資全し存入零钱",
+                "¥0.10",
+                "零钱余额",
+                "0.00 5G 5G",
+                "2026年/2月07日 10:11:18",
+                "2026年12月07 日 10:11:3[",
+                "零钱通七日年化1.001.",
+                "转入零钱通,能赚又能花",
+                "|账单详情",
+                "|转入"), 1_796_600_000_000L);
+
+        assertEquals(10, txn.amountFen);
+        assertEquals(Bill.KIND_COLLECTION, txn.kind);
+        assertEquals(Bill.TYPE_INCOME, txn.type);
+        assertEquals("微信收款", txn.merchant);
+        assertTrue("ML Kit 形近字也要能自动入账，置信度=" + txn.confidence,
+                txn.confidence >= 85);
+    }
+
+    @Test
     public void ordinaryBillDetail_isNotReceipt() {
         assertTrue(!TransferReceiptParser.looksLike(String.join("\n",
                 "账单详情", "-13.90", "交易成功", "支付时间", "2026-09-21 22:18:24",

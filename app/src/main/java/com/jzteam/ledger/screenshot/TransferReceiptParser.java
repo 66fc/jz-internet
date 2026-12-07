@@ -33,9 +33,26 @@ final class TransferReceiptParser {
         if (text == null || text.isEmpty()) {
             return false;
         }
-        boolean received = text.contains("你已收款")
-                || (text.contains("已收款") && text.contains("资金已存入零钱"));
-        return received && (text.contains("转账时间") || text.contains("收款时间"));
+        String n = normalize(text);
+        boolean received = n.contains("你已收款")
+                || n.contains("资金已存入零钱")
+                || (n.contains("收款") && n.contains("存入零钱"));
+        return received && (n.contains("转账时间") || n.contains("收款时间"));
+    }
+
+    /**
+     * ML Kit 对这类手写体截图会把「已收款 / 收款时间 / 资金」认成形近字，
+     * 例如「你乙收部，資全し存入零钱」「收壽时间」。只归一化用于判定的短语，
+     * 不替换金额和日期数字。
+     */
+    private static String normalize(String text) {
+        return text.replace("你乙收部", "你已收款")
+                .replace("收部", "收款")
+                .replace("收壽", "收款")
+                .replace("收寿", "收款")
+                .replace("資", "资")
+                .replace("资全し", "资金已")
+                .replace("资全", "资金");
     }
 
     static ParsedTxn parse(String text, long capturedAt) {
@@ -45,6 +62,7 @@ final class TransferReceiptParser {
         txn.billSource = Bill.SOURCE_SCREENSHOT;
         txn.title = "收款到账";
         txn.text = text == null ? "" : text.trim();
+        String norm = normalize(txn.text);
 
         long fen = extractAmount(txn.text);
         if (fen <= 0) {
@@ -59,14 +77,14 @@ final class TransferReceiptParser {
         txn.type = Bill.TYPE_INCOME;
 
         // 收款页只显示「你已收款」，不显示付款人；用渠道名兜底，避免账单空白。
-        txn.merchant = txn.text.contains("支付宝") ? "支付宝收款" : "微信收款";
+        txn.merchant = norm.contains("支付宝") ? "支付宝收款" : "微信收款";
         txn.addEvidence("识别到收款到账");
         txn.addEvidence("金额带 ¥");
-        if (txn.text.contains("资金已存入零钱")) {
+        if (norm.contains("资金已存入零钱")) {
             txn.addEvidence("资金已存入零钱");
         }
 
-        long time = findReceiveTime(txn.text);
+        long time = findReceiveTime(norm);
         txn.txnTime = time > 0 ? time : capturedAt;
         txn.confidence = 95;
         return txn;
