@@ -43,6 +43,24 @@ public class SyncController {
         return syncService.sync(user.getId(), req);
     }
 
+    /**
+     * 前台心跳：App 每 60 秒调一次，服务端顺手记录当前出口 IP。
+     * <p>
+     * 这个接口不写业务数据、不返回用户信息；断网/进程被杀后自然停止，
+     * 管理后台超过 90 秒没收到心跳就判离线。
+     */
+    @PostMapping("/presence")
+    public Map<String, Object> presence(@RequestHeader(value = "Authorization", required = false) String auth,
+                                        HttpServletRequest http) {
+        UserEntity user = authService.requireUser(auth);
+        rateLimiter.check("presence:user:" + user.getId(), RateLimiter.PRESENCE_MAX_PER_MINUTE);
+        long now = authService.touchPresence(user, ClientIp.of(http));
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("ok", true);
+        body.put("serverTime", now);
+        return body;
+    }
+
     /** 部署后用这个地址确认服务活着（宝塔/Nginx 排查也用它） */
     @GetMapping("/health")
     public Map<String, Object> health() {

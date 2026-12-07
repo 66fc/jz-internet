@@ -37,6 +37,8 @@ import java.util.Map;
 public class AdminService {
 
     private static final ZoneId ZONE = ZoneId.of("Asia/Shanghai");
+    /** 前台心跳 60 秒一次；超过 90 秒没收到就按离线处理，多给一次心跳的容错 */
+    private static final long ONLINE_WINDOW_MS = 90_000L;
 
     private final UserRepository users;
     private final UserTokenRepository tokens;
@@ -100,7 +102,14 @@ public class AdminService {
             item.put("registerIp", u.getRegisterIp());
             item.put("lastLoginIp", u.getLastLoginIp());
             item.put("lastLoginAt", u.getLastLoginAt());
-            item.put("online", tokens.countByUserIdAndExpiresAtGreaterThan(u.getId(), now) > 0);
+            long lastSeenAt = Math.max(
+                    u.getLastSeenAt() == null ? 0L : u.getLastSeenAt(),
+                    u.getLastLoginAt() == null ? 0L : u.getLastLoginAt());
+            String lastSeenIp = u.getLastSeenIp() == null ? u.getLastLoginIp() : u.getLastSeenIp();
+            item.put("lastSeenIp", lastSeenIp);
+            item.put("lastSeenAt", lastSeenAt);
+            boolean tokenActive = tokens.countByUserIdAndExpiresAtGreaterThan(u.getId(), now) > 0;
+            item.put("online", tokenActive && lastSeenAt > 0 && now - lastSeenAt <= ONLINE_WINDOW_MS);
             items.add(item);
         }
 

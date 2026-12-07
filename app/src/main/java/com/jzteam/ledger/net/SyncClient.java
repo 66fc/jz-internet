@@ -130,6 +130,14 @@ public final class SyncClient {
         return parseLoginResult(request("/api/auth/login", body.toString(), null));
     }
 
+    /**
+     * 前台心跳：只让服务端记录当前出口 IP 和活跃时间，不传业务数据。
+     * 管理后台按 90 秒窗口判断在线；调用方应在 App 前台时每 60 秒调一次。
+     */
+    public void presence(String token) throws SyncException {
+        request("/api/presence", "{}", token);
+    }
+
     private LoginResult parseLoginResult(String json) throws SyncException {
         try {
             JSONObject o = new JSONObject(json);

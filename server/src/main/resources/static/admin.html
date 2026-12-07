@@ -471,7 +471,7 @@
                 <th>用户名</th>
                 <th>手机号</th>
                 <th>注册时间</th>
-                <th>IP / 归属地</th>
+                <th>IP / 活跃</th>
                 <th>状态</th>
                 <th>操作</th>
               </tr>
@@ -489,7 +489,7 @@
           </div>
         </div>
       </div>
-      <p class="note">删除账号会同时删除云端账单、分类、预算与设置，且不可恢复。老用户的注册时间为空时显示「—」。</p>
+      <p class="note">「在线」按 App 前台 60 秒心跳判定：90 秒内收到过心跳显示在线，超过 90 秒显示离线并保留最后 IP。删除账号会同时删除云端账单、分类、预算与设置，且不可恢复。老用户的注册时间为空时显示「—」。</p>
     </section>
   </main>
 
@@ -698,6 +698,7 @@
 
       const ip = document.createElement("td");
       ip.className = "ip-cell";
+      ip.appendChild(ipLine(u.online ? "当前 " : "最后 ", u.lastSeenIp, u.lastSeenAt));
       ip.appendChild(ipLine("注册 ", u.registerIp));
       ip.appendChild(ipLine("登录 ", u.lastLoginIp, u.lastLoginAt));
       tr.appendChild(ip);
@@ -706,6 +707,9 @@
       const tag = document.createElement("span");
       tag.className = "tag " + (u.online ? "online" : "offline");
       tag.textContent = u.online ? "在线" : "离线";
+      if (u.lastSeenAt) {
+        tag.title = "最后活跃：" + new Date(u.lastSeenAt).toLocaleString("zh-CN", { hour12: false });
+      }
       status.appendChild(tag);
       tr.appendChild(status);
 
@@ -782,6 +786,18 @@
   $("refreshBtn").addEventListener("click", async () => {
     await loadAll();
     toast("数据已刷新");
+  });
+
+  // 在线状态靠 90 秒窗口判定，页面每 30 秒拉一次；标签页隐藏时跳过，避免空跑
+  setInterval(() => {
+    if (!state.token || document.hidden || $("dashboard").hidden) return;
+    Promise.all([loadStats(), loadUsers()]).catch(() => {});
+  }, 30000);
+
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && state.token && !$("dashboard").hidden) {
+      loadAll();
+    }
   });
 
   $("searchBtn").addEventListener("click", () => {

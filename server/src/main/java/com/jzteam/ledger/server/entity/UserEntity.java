@@ -47,6 +47,14 @@ public class UserEntity {
     @Column(name = "last_login_at")
     private Long lastLoginAt;
 
+    /** App 前台心跳上报的出口 IP；与 last_login_ip 分开，登录后换网络也能看到当前 IP */
+    @Column(name = "last_seen_ip", length = 45)
+    private String lastSeenIp;
+
+    /** 最后一次心跳时间；管理后台按 90 秒阈值判断在线 */
+    @Column(name = "last_seen_at")
+    private Long lastSeenAt;
+
     public Long getId() {
         return id;
     }
@@ -125,5 +133,21 @@ public class UserEntity {
 
     public void setLastLoginAt(Long lastLoginAt) {
         this.lastLoginAt = lastLoginAt;
+    }
+
+    public String getLastSeenIp() {
+        return lastSeenIp;
+    }
+
+    public void setLastSeenIp(String lastSeenIp) {
+        this.lastSeenIp = lastSeenIp;
+    }
+
+    public Long getLastSeenAt() {
+        return lastSeenAt;
+    }
+
+    public void setLastSeenAt(Long lastSeenAt) {
+        this.lastSeenAt = lastSeenAt;
     }
 }

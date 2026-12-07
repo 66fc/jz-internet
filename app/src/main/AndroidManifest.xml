@@ -23,6 +23,7 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <application
+        android:name=".LedgerApp"
         tools:ignore="UnusedAttribute"
         android:allowBackup="true"
         android:fullBackupContent="@xml/backup_rules"

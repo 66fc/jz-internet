@@ -296,6 +296,21 @@ public class AuthService {
     }
 
     /**
+     * App 前台心跳：只记录当前出口 IP 和最后活跃时间，不返回账号信息。
+     * <p>
+     * 不能直接复用 last_login_ip：用户登录后从 Wi-Fi 切到流量、或者移动网络
+     * 重新分配出口 IP 时，只有心跳能把这个变化带上来。
+     */
+    @Transactional
+    public long touchPresence(UserEntity user, String ip) {
+        long now = System.currentTimeMillis();
+        user.setLastSeenIp(ip);
+        user.setLastSeenAt(now);
+        users.save(user);
+        return now;
+    }
+
+    /**
      * 解析令牌。先查新的 user_token 表；查不到再落到 app_user.token 上兜底，
      * 让升级前已经登录过的设备不至于全被踢下线（这些老令牌到期后自然消失）。
      */

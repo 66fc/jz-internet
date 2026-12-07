@@ -37,6 +37,8 @@ public class RateLimiter {
     public static final int AUTH_MAX_PER_MINUTE = 10;
     /** 同步：每分钟次数。手动点同步远达不到这个量 */
     public static final int SYNC_MAX_PER_MINUTE = 60;
+    /** 心跳：正常 60 秒一次；给切网重报留余量，20 次/分钟足够 */
+    public static final int PRESENCE_MAX_PER_MINUTE = 20;
 
     private static final long WINDOW_MS = 60_000L;
     /** 条目超过这个数就顺手清一遍过期数据，防止内存无限涨 */
