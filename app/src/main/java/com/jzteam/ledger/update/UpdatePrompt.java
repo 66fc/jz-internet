@@ -16,7 +16,7 @@ import java.io.File;
 import java.util.Locale;
 
 /**
- * 更新提示的 UI 层：自动检查（6 小时一次）、手动检查、下载进度、失败提示。
+ * 更新提示的 UI 层：每个首页实例自动检查一次、手动检查、下载进度、失败提示。
  * 真正的网络请求在 {@link UpdateChecker}，下载安装在 {@link UpdateManager}。
  */
 public final class UpdatePrompt {
@@ -24,9 +24,6 @@ public final class UpdatePrompt {
     private static final String PREFS = "update_prompt";
     /** 已经自动提示过的 versionCode；同一个版本不再重复弹。 */
     private static final String KEY_PROMPTED_VERSION = "prompted_version";
-
-    /** 每个进程只自动检查一次，避免每次 onResume 都请求服务器。 */
-    private static boolean sAutoChecked;
 
     private UpdatePrompt() {
     }
@@ -38,13 +35,6 @@ public final class UpdatePrompt {
         if (activity == null || activity.isFinishing()
                 || (android.os.Build.VERSION.SDK_INT >= 17 && activity.isDestroyed())) {
             return;
-        }
-
-        if (!manual) {
-            if (sAutoChecked) {
-                return;
-            }
-            sAutoChecked = true;
         }
 
         SharedPreferences prefs = activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
@@ -76,8 +66,11 @@ public final class UpdatePrompt {
                     if (!shouldShow(manual, force, info.versionCode, current, prompted)) {
                         return;
                     }
-                    prefs.edit().putInt(KEY_PROMPTED_VERSION, info.versionCode).apply();
-                    showDialog(activity, info, force);
+                    // 确实弹出来才记；如果 Activity 刚好被销毁 / 弹窗没显示，
+                    // 下次冷启动仍然要能再提示。
+                    if (showDialog(activity, info, force)) {
+                        prefs.edit().putInt(KEY_PROMPTED_VERSION, info.versionCode).apply();
+                    }
                 });
             }
 
@@ -106,7 +99,8 @@ public final class UpdatePrompt {
         return manual || force || promptedVersion < latestVersion;
     }
 
-    private static void showDialog(Activity activity, UpdateInfo info, boolean force) {        AlertDialog.Builder builder = new AlertDialog.Builder(activity)
+    private static boolean showDialog(Activity activity, UpdateInfo info, boolean force) {
+        AlertDialog.Builder builder = new AlertDialog.Builder(activity)
                 .setTitle(activity.getString(R.string.update_title, info.versionName))
                 .setMessage(buildMessage(activity, info, force))
                 .setPositiveButton(R.string.update_now,
@@ -117,7 +111,8 @@ public final class UpdatePrompt {
         } else {
             builder.setCancelable(false);
         }
-        builder.show();
+        AlertDialog dialog = builder.show();
+        return dialog != null && dialog.isShowing();
     }
 
     private static String buildMessage(Activity activity, UpdateInfo info, boolean force) {

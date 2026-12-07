@@ -147,6 +147,8 @@ public class MainActivity extends AppCompatActivity {
     private int currentSection = R.id.nav_home;
     /** 本次页面生命周期里是否已经尝试过让系统重绑通知监听，避免反复请求 */
     private boolean listenerRebindTried;
+    /** 本次首页实例是否已经发起过自动更新检查（进程存活时重新进首页也能再查） */
+    private boolean updateCheckTried;
 
     // ---- 统计页「分类账单」弹层 ----
     private BottomSheetDialog categorySheet;
@@ -1556,9 +1558,13 @@ public class MainActivity extends AppCompatActivity {
         SyncManager.get(this).addObserver(syncObserver);
         // 同理：自动记账也在后台落库，前台可见时要立刻跟上，不能等下次 onResume
         BillEvents.register(billsChanged);
-        // 应用内更新：从“安装未知应用”设置页回来时继续安装；启动时静默检查（6 小时一次）
+        // 应用内更新：从“安装未知应用”设置页回来时继续安装；
+        // 每个首页实例检查一次，退出后重新进首页会再查（同一版本仍只弹一次）
         UpdateManager.get(this).resumePendingInstall(this);
-        UpdatePrompt.check(this, false);
+        if (!updateCheckTried) {
+            updateCheckTried = true;
+            UpdatePrompt.check(this, false);
+        }
     }
 
     @Override
