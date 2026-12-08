@@ -1,17 +1,18 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <!-- 金库 6.0：深色为底，金为材质 -->
-    <style name="Theme.MyApplication" parent="Theme.MaterialComponents.NoActionBar">
+    <!-- v2.1 水彩：纸白底 + 天空蓝主色。父主题必须用 Light 变体，
+         否则系统默认控件（下拉、对话框、提示）仍按深色主题给白字，落在纸白底上不可读 -->
+    <style name="Theme.MyApplication" parent="Theme.MaterialComponents.Light.NoActionBar">
         <item name="colorPrimary">@color/gold</item>
         <item name="colorPrimaryVariant">@color/gold_dk</item>
-        <item name="colorOnPrimary">#1A1206</item>
+        <item name="colorOnPrimary">#FFFFFF</item>
         <item name="colorSecondary">@color/gold_hi</item>
         <item name="colorSecondaryVariant">@color/gold</item>
-        <item name="colorOnSecondary">#1A1206</item>
+        <item name="colorOnSecondary">@color/glyph_on</item>
         <item name="android:colorBackground">@color/bg_page</item>
-        <item name="android:statusBarColor" tools:targetApi="l">@color/vault</item>
-        <item name="android:windowLightStatusBar" tools:targetApi="m">false</item>
-        <item name="android:navigationBarColor" tools:targetApi="l">@color/vault</item>
-        <item name="android:windowLightNavigationBar" tools:targetApi="o_mr1">false</item>
+        <item name="android:statusBarColor" tools:targetApi="l">@color/bg_page</item>
+        <item name="android:windowLightStatusBar" tools:targetApi="m">true</item>
+        <item name="android:navigationBarColor" tools:targetApi="l">@color/bg_page</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="o_mr1">true</item>
         <item name="android:windowBackground">@color/bg_page</item>
         <item name="android:windowActivityTransitions">true</item>
     </style>

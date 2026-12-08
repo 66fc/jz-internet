@@ -3,15 +3,15 @@
     <item>
         <shape android:shape="rectangle">
             <corners android:radius="19dp" />
-            <gradient android:angle="315" android:startColor="#241B0F" android:endColor="#0B0805" />
-            <stroke android:width="1dp" android:color="#59E8C56A" />
+            <gradient android:angle="315" android:startColor="@color/wc_tint4" android:endColor="@color/wc_tint3" />
+            <stroke android:width="1dp" android:color="@color/wc_brand_a59" />
         </shape>
     </item>
     <item android:left="2dp" android:top="2dp" android:right="2dp" android:bottom="2dp">
         <shape android:shape="rectangle">
             <corners android:radius="17dp" />
             <solid android:color="#00000000" />
-            <stroke android:width="0.5dp" android:color="#1FFFF3CC" />
+            <stroke android:width="0.5dp" android:color="@color/wc_tint4_a1f" />
         </shape>
     </item>
 </layer-list>

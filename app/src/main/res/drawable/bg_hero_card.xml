@@ -18,8 +18,8 @@
                 android:centerX="0.86"
                 android:centerY="0.02"
                 android:gradientRadius="220dp"
-                android:startColor="#4DF6E7B0"
-                android:endColor="#00F6E7B0"
+                android:startColor="@color/wc_tint5_a4d"
+                android:endColor="@color/wc_tint5_a00"
                 android:type="radial" />
             <corners android:radius="@dimen/radius_card" />
         </shape>

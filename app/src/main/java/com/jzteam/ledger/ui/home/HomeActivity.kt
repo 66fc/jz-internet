@@ -211,7 +211,7 @@ private fun ChallengeDialog(
                 Text(text = "小挑战", style = MaterialTheme.typography.titleLarge)
                 if (challenges.isNotEmpty()) {
                     Spacer(Modifier.height(10.dp))
-                    challenges.forEach { row ->
+                    for (row in challenges) {
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,

@@ -62,9 +62,9 @@ public class StatsFragment extends Fragment {
     private TextView btnDimIncome;
     private TextView tvBudgetInfo;
     private TextView tvBudgetPctBadge;
-    /** 6.0 金环：一条金色阶梯，从金高光到深铜，不再用 12 色分类盘。 */
+    /** 水彩蓝阶梯：从浅天蓝到深墨蓝，与全局 v21 主色同族。 */
     private static final int[] GOLD_RAMP = {
-            0xFFF2D98F, 0xFFD2AC45, 0xFFA9862F, 0xFF7A5A18, 0xFF4A3A14
+            0xFF9CC6E0, 0xFF6FA8CC, 0xFF3F86B0, 0xFF2C6B90, 0xFF1E4A66
     };
 
     private PieChart pieChart;
@@ -255,7 +255,7 @@ public class StatsFragment extends Fragment {
         if (budget <= 0) {
             tvBudgetInfo.setText(R.string.stats_budget_empty);
             tvBudgetPctBadge.setText(R.string.stats_budget_set);
-            tvBudgetPctBadge.setTextColor(ContextCompat.getColor(requireContext(), R.color.gold_hi));
+            tvBudgetPctBadge.setTextColor(ContextCompat.getColor(requireContext(), R.color.gold));
             return;
         }
 
@@ -267,7 +267,7 @@ public class StatsFragment extends Fragment {
                 MoneyUtil.format(budget)));
         tvBudgetPctBadge.setText(getString(R.string.percent_value, pct));
         tvBudgetPctBadge.setTextColor(ContextCompat.getColor(requireContext(),
-                over ? R.color.expense_red : R.color.gold_hi));
+                over ? R.color.expense_red : R.color.gold));
     }
 
     private void setupPieAndLegend(String ym) {
@@ -316,7 +316,7 @@ public class StatsFragment extends Fragment {
         pieChart.setCenterText((statsType == Bill.TYPE_EXPENSE ? "总支出\n" : "总收入\n")
                 + MoneyUtil.format(total));
         pieChart.setCenterTextSize(18f);
-        pieChart.setCenterTextColor(ContextCompat.getColor(requireContext(), R.color.gold_hi));
+        pieChart.setCenterTextColor(ContextCompat.getColor(requireContext(), R.color.gold));
         pieChart.setRotationAngle(-90f);
         pieChart.animateY(500);
         pieChart.invalidate();

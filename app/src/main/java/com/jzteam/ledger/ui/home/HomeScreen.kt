@@ -74,7 +74,8 @@ data class BillRow(
     val merchant: String,
     val source: String,
     val amountCents: Long,
-    val icon: String
+    /** 分类图标资源 id（水彩贴纸风位图），与记账页、统计页同一套 */
+    val icon: Int
 )
 
 /**
@@ -225,7 +226,7 @@ fun HomeScreen(
                 EmptyBills()
             } else {
                 DayHeader(state)
-                state.bills.forEach { BillRowItem(it) }
+                for (row in state.bills) { BillRowItem(row) }
             }
             // 给底部导航留出空间，避免最后一条被压住
             Spacer(Modifier.height(96.dp))
@@ -657,7 +658,7 @@ private fun SceneNote(
             Text(text = "小挑战", fontSize = 9.sp, color = titleInk)
             Spacer(Modifier.height(2.dp))
             if (first == null) {
-                Text(text = "立一个 ›", fontSize = 11.sp, color = ink)
+                Text(text = "去立一个", fontSize = 11.sp, color = ink)
             } else {
                 Text(
                     text = first.title,
@@ -741,7 +742,12 @@ private fun BillRowItem(row: BillRow) {
                 .background(MaterialTheme.colorScheme.surfaceVariant),
             contentAlignment = Alignment.Center
         ) {
-            Text(text = row.icon, fontSize = 19.sp)
+            Image(
+                painter = painterResource(row.icon),
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.size(30.dp)
+            )
         }
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
@@ -802,8 +808,8 @@ private fun BottomNav(
             horizontalArrangement = Arrangement.SpaceAround,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            NavItem("🏠", "首页", true) {}
-            NavItem("📊", "统计", false) { onNavClick(1) }
+            NavItem(R.drawable.ic_piggy_bank, "首页", true) {}
+            NavItem(R.drawable.ic_nav_stats_medal, "统计", false) { onNavClick(1) }
             Box(
                 modifier = Modifier
                     .size(54.dp)
@@ -814,19 +820,25 @@ private fun BottomNav(
             ) {
                 Text(text = "＋", fontSize = 24.sp, color = MaterialTheme.colorScheme.onPrimary)
             }
-            NavItem("📒", "账单", false) { onNavClick(2) }
-            NavItem("🙂", "我的", false) { onNavClick(3) }
+            NavItem(R.drawable.lux_nav_list, "账单", false) { onNavClick(2) }
+            NavItem(R.drawable.ic_nav_profile_medal, "我的", false) { onNavClick(3) }
         }
     }
 }
 
 @Composable
-private fun NavItem(icon: String, label: String, selected: Boolean, onClick: () -> Unit) {
+private fun NavItem(icon: Int, label: String, selected: Boolean, onClick: () -> Unit) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier.clickable { onClick() }
     ) {
-        Text(text = icon, fontSize = 18.sp)
+        Image(
+            painter = painterResource(icon),
+            contentDescription = label,
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.size(26.dp)
+        )
+        Spacer(Modifier.height(2.dp))
         Text(
             text = label,
             style = MaterialTheme.typography.labelMedium,

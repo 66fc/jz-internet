@@ -68,7 +68,7 @@
                     android:background="@drawable/bg_avatar_ring"
                     android:fontFamily="serif"
                     android:gravity="center"
-                    android:textColor="@color/gold_hi"
+                    android:textColor="#FFFFFF"
                     android:textSize="26sp"
                     tools:text="L" />
 
@@ -107,7 +107,7 @@
                     android:paddingStart="12dp"
                     android:paddingEnd="12dp"
                     android:text="@string/profile_tier"
-                    android:textColor="@color/gold_hi"
+                    android:textColor="@color/gold"
                     android:textSize="10sp" />
             </LinearLayout>
 
@@ -948,7 +948,7 @@
                         android:layout_gravity="center"
                         android:contentDescription="@null"
                         android:src="@drawable/ic_nav_stats"
-                        app:tint="@color/gold_hi" />
+                        app:tint="@color/gold" />
                 </FrameLayout>
 
                 <TextView
@@ -964,7 +964,7 @@
                     android:id="@+id/sw_monthly_job"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    app:thumbTint="@color/gold_hi"
+                    app:thumbTint="@color/gold"
                     app:trackTint="@color/gold_dk"
                     app:useMaterialThemeColors="false" />
             </LinearLayout>

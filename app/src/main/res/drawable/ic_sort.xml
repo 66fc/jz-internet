@@ -7,7 +7,7 @@
     <path
         android:fillColor="@android:color/transparent"
         android:pathData="M4,7h16M7,12h10M10,17h4"
-        android:strokeColor="#1F2421"
+        android:strokeColor="@color/wc_card"
         android:strokeLineCap="round"
         android:strokeWidth="1.9" />
 </vector>

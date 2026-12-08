@@ -288,7 +288,7 @@ public class MainActivity extends AppCompatActivity {
                 int navTopInHost = navPos[1] - hostPos[1];
                 android.view.ViewGroup.LayoutParams lp = fabWrap.getLayoutParams();
                 if (lp instanceof android.widget.FrameLayout.LayoutParams) {
-                    // 72dp 容器就是币体本身（没有光晕留白），容器底 = 底栏上沿 - 6dp，
+                    // 64dp 容器就是币体本身（没有光晕留白），容器底 = 底栏上沿 - 6dp，
                     // 整枚硬币完整悬浮在导航栏外面，向上浮动 4dp 也不会碰到栏体
                     ((android.widget.FrameLayout.LayoutParams) lp).bottomMargin =
                             host.getHeight() - navTopInHost + dp(6);
@@ -425,7 +425,7 @@ public class MainActivity extends AppCompatActivity {
      * 未选中压暗并熄掉金晕，选中点亮金晕并做一次"抬起"回弹，让徽章有被拿起来的分量。
      */
     private void selectSection(int itemId) {
-        int labelOn = ContextCompat.getColor(this, R.color.gold_hi);
+        int labelOn = ContextCompat.getColor(this, R.color.gold);
         int labelOff = ContextCompat.getColor(this, R.color.text_sub);
         for (int i = 0; i < NAV_ITEMS.length; i++) {
             boolean active = NAV_ITEMS[i] == itemId;

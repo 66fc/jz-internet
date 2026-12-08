@@ -23,6 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
+import com.jzteam.ledger.R
 import com.jzteam.ledger.ui.mood.MascotPose
 import com.jzteam.ledger.ui.mood.WeatherKind
 import com.jzteam.ledger.ui.theme.LedgerTheme
@@ -106,9 +107,9 @@ private fun PreviewChip(label: String, selected: Boolean, onClick: () -> Unit) {
 
 private fun sampleState(preset: Int): HomeUiState {
     val bills = listOf(
-        BillRow("购物", "罗森便利店", "截图", 5880, "🛍️"),
-        BillRow("餐饮", "肯德基", "截图", 1880, "🍜"),
-        BillRow("其他", "永旺超市", "截图", 7260, "🎁")
+        BillRow("购物", "罗森便利店", "截图", 5880, R.drawable.lux_cat_shopping),
+        BillRow("餐饮", "肯德基", "截图", 1880, R.drawable.lux_cat_food),
+        BillRow("其他", "永旺超市", "截图", 7260, R.drawable.lux_cat_other)
     )
     return when (preset) {
         1 -> HomeUiState(

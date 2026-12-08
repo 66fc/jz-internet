@@ -1,108 +1,112 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- ============================================================
-         小账本 · 金库 6.0「殿堂级」
-         设计来源：docs/ui/金库版-v5/殿堂级.html
-         原则：整页是墨，金是材质——金出现在卡面/边框/大数字/图标，
-              正文用暖白，避免长时间阅读刺眼。
+         小账本 v2.1 · 水彩日常
+         语义 token 名沿用金库版（31 个旧布局不需要改一行代码），
+         但值全部换成水彩规范：纸白页面、天空蓝主色、陶土红支出、叶绿收入。
+         与 ui/theme/Theme.kt 的 LedgerColors 同源。
          ============================================================ -->
 
-    <!-- 金库原生 token -->
-    <color name="vault">#070505</color>        <!-- 金库黑：页面底 -->
-    <color name="vault_2">#12100C</color>      <!-- 深色次级面 -->
-    <color name="gold">#C9A227</color>         <!-- 主金 -->
-    <color name="gold_hi">#F6E7B0</color>      <!-- 金高光 -->
-    <color name="gold_dk">#8A6A1F</color>      <!-- 金暗部 -->
-    <color name="paper">#12100C</color>        <!-- 卡片底（深色） -->
-    <color name="paper_2">#1A1510</color>      <!-- 凹陷槽 -->
-    <color name="surface">#17120C</color>      <!-- 卡片、弹层 -->
-    <color name="ink">#F2E9D2</color>          <!-- 正文（暖白） -->
-    <color name="ink_2">#A2967F</color>        <!-- 次级文字 -->
-    <color name="wine">#7C1A24</color>
-    <color name="emerald">#1E6B52</color>
-    <color name="ruby">#E24A52</color>
-    <color name="ruby_dk">#8E141B</color>
+    <!-- 页面与卡片 -->
+    <color name="vault">#FCF8EF</color>        <!-- 纸白页面底 -->
+    <color name="vault_2">#F4EEE2</color>      <!-- 次级面 -->
+    <color name="paper">#FFFFFF</color>        <!-- 卡片底 -->
+    <color name="paper_2">#F6F1E6</color>      <!-- 凹陷槽 -->
+    <color name="surface">#FFFFFF</color>      <!-- 卡片、弹层 -->
+
+    <!-- 主色：天空蓝 -->
+    <color name="gold">#3F86B0</color>
+    <color name="gold_hi">#CFE3F1</color>      <!-- 主色淡面 -->
+    <color name="gold_dk">#2C6B90</color>
+
+    <!-- 文字 -->
+    <color name="ink">#2F2A26</color>
+    <color name="ink_2">#857A6E</color>
+
+    <color name="wine">#A8433A</color>
+    <color name="emerald">#2E8F56</color>
+    <color name="ruby">#D4503C</color>
+    <color name="ruby_dk">#B03A2C</color>
 
     <!-- 语义名保持不变，只换值 -->
-    <color name="brand_primary">#E8C56A</color>
-    <color name="brand_primary_dark">#C9A227</color>
-    <color name="brand_accent">#FFF6D8</color>
+    <color name="brand_primary">#3F86B0</color>
+    <color name="brand_primary_dark">#2C6B90</color>
+    <color name="brand_accent">#E8F1F7</color>
     <color name="bg_page">@color/vault</color>
     <color name="card_white">@color/surface</color>
 
     <!-- 金额语义色（锁定，不参与装饰） -->
-    <color name="expense_red">#E2705F</color>
-    <color name="a11y_reason_text">#C8B59E</color>
-    <!-- 待确认里的重复按钮：黄/红实心底上的黑字 -->
-    <color name="pending_action_text">#1A120C</color>
-    <color name="income_green">#7FD3A8</color>
+    <color name="expense_red">#D4503C</color>
+    <color name="a11y_reason_text">#6E6358</color>
+    <!-- 待确认里的重复按钮：警示底上的字 -->
+    <color name="pending_action_text">#2F2A26</color>
+    <color name="income_green">#2E8F56</color>
     <color name="text_main">@color/ink</color>
     <color name="text_sub">@color/ink_2</color>
-    <color name="divider">#2B2416</color>
+    <color name="divider">#EFE7D8</color>
 
-    <color name="track">#241E14</color>
-    <color name="chip_border">#3A3120</color>
-    <color name="surface_soft">#1C1710</color>
-    <color name="brand_soft">#22C9A227</color>
+    <color name="track">#F0EBDF</color>
+    <color name="chip_border">#E3D9C6</color>
+    <color name="surface_soft">#F7F2E7</color>
+    <color name="brand_soft">#1A3F86B0</color>
 
     <!-- 记一笔：分类格子 -->
-    <color name="chip_bg">#1B1710</color>
+    <color name="chip_bg">#EEF4F8</color>
     <color name="chip_icon">@color/gold</color>
-    <color name="chip_selected_bg">#F3E6C4</color>
+    <color name="chip_selected_bg">#DCEBF5</color>
 
-    <!-- 首页金库门 -->
-    <color name="hero_start">#181008</color>
-    <color name="hero_end">#080605</color>
-    <color name="hero_on">@color/gold_hi</color>
-    <color name="hero_on_sub">#B4A17A</color>
-    <color name="hero_on_income">#7FD3A8</color>
-    <color name="hero_pill">#26C9A227</color>
-    <color name="hero_pill_stroke">#66C9A227</color>
-    <color name="hero_line">#55E8C56A</color>
-    <color name="nav_off">#9A8F79</color>
+    <!-- 首页头图：水彩窗景（浅蓝到纸白的渐变只在无图兜底时出现） -->
+    <color name="hero_start">#EAF3F9</color>
+    <color name="hero_end">#FCF8EF</color>
+    <color name="hero_on">@color/ink</color>
+    <color name="hero_on_sub">@color/ink_2</color>
+    <color name="hero_on_income">@color/income_green</color>
+    <color name="hero_pill">#1F3F86B0</color>
+    <color name="hero_pill_stroke">#553F86B0</color>
+    <color name="hero_line">#3F3F86B0</color>
+    <color name="nav_off">@color/ink_2</color>
 
     <!-- 我的页功能图标 -->
-    <color name="badge_budget">#1C1710</color>
-    <color name="badge_budget_fg">@color/gold_hi</color>
-    <color name="badge_category">#1C1710</color>
-    <color name="badge_category_fg">@color/gold_hi</color>
-    <color name="badge_sync">#1C1710</color>
-    <color name="badge_sync_fg">@color/gold_hi</color>
-    <color name="badge_lock">#1C1710</color>
-    <color name="badge_lock_fg">@color/gold_hi</color>
-    <color name="badge_io">#1C1710</color>
-    <color name="badge_io_fg">@color/gold_hi</color>
-    <color name="badge_notify">#1C1710</color>
-    <color name="badge_notify_fg">@color/gold_hi</color>
-    <color name="badge_theme">#1C1710</color>
-    <color name="badge_theme_fg">@color/gold_hi</color>
+    <color name="badge_budget">#EEF4F8</color>
+    <color name="badge_budget_fg">@color/gold</color>
+    <color name="badge_category">#EEF4F8</color>
+    <color name="badge_category_fg">@color/gold</color>
+    <color name="badge_sync">#EEF4F8</color>
+    <color name="badge_sync_fg">@color/gold</color>
+    <color name="badge_lock">#EEF4F8</color>
+    <color name="badge_lock_fg">@color/gold</color>
+    <color name="badge_io">#EEF4F8</color>
+    <color name="badge_io_fg">@color/gold</color>
+    <color name="badge_notify">#EEF4F8</color>
+    <color name="badge_notify_fg">@color/gold</color>
+    <color name="badge_theme">#EEF4F8</color>
+    <color name="badge_theme_fg">@color/gold</color>
 
     <!-- 图标台 token -->
-    <color name="plate_off">#17130E</color>
-    <color name="plate_off_stroke">#332B1A</color>
-    <color name="plate_on_start">#FBF1D9</color>
-    <color name="plate_on_end">#EEDFB6</color>
+    <color name="plate_off">#FFFFFF</color>
+    <color name="plate_off_stroke">#E3D9C6</color>
+    <color name="plate_on_start">#E8F3FA</color>
+    <color name="plate_on_end">#CFE3F1</color>
     <color name="plate_on_stroke">@color/gold</color>
-    <color name="plate_ripple">#33C9A227</color>
-    <color name="glyph_on">#1A1206</color>
+    <color name="plate_ripple">#223F86B0</color>
+    <color name="glyph_on">#1E3A4C</color>
 
-    <!-- 选中胶囊会随日夜换底：日间浅金底配深墨字，夜间深底配金字 -->
+    <!-- 选中胶囊：浅蓝底配深墨字 -->
     <color name="on_pill_selected">@color/gold_ink</color>
     <color name="on_pill_income">@color/emerald</color>
-    <color name="glyph_off">#E8C56A</color>
-    <color name="row_badge">#17130E</color>
-    <color name="row_badge_stroke">#332B1A</color>
-    <color name="row_glyph">#E8C56A</color>
+    <color name="glyph_off">#3F86B0</color>
+    <color name="row_badge">#EEF4F8</color>
+    <color name="row_badge_stroke">#E3D9C6</color>
+    <color name="row_glyph">#3F86B0</color>
     <color name="cat_dot">@color/gold</color>
 
     <color name="white">#FFFFFFFF</color>
     <color name="ic_launcher_background">#0B0B0C</color>
-    <color name="gold_ink">#3A2708</color>
+    <color name="gold_ink">#1E3A4C</color>
 
     <!-- ============================================================
-         v2.1 水彩规范（自动记账 / 待确认 / 疑似重复 等新页面用）
-         与 ui/theme/Theme.kt 的 LedgerColors 同源：天空蓝主色、陶土红支出、叶绿收入。
-         旧页面仍读上面的金库 token，等阶段 2 统一重做后再合并两套。
+         v2.1 水彩规范（Compose 新页面用；与上面是同一套色）
+         老页面读上面的语义名，新页面读这里，两边值同源。
          ============================================================ -->
     <color name="v21_page">#FCF8EF</color>          <!-- 纸白页面底 -->
     <color name="v21_card">#FFFFFF</color>          <!-- 卡片：白底 + 发丝描边，不用阴影 -->

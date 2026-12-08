@@ -455,27 +455,31 @@ public class AutoAccountingActivity extends AppCompatActivity {
     }
 
     private void pickScreenshot() {
-        Intent intent;
         // Android 13 起优先用系统照片选择器：单个图片的读取授权由系统直接授予，
         // 不依赖「所有照片」权限，也不会出现选完图后后台线程没有权限读 URI。
+        // 注意：先设 data 再 setType 会把 data 清掉，必须用 setDataAndType。
+        Intent intent = null;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             intent = new Intent(MediaStore.ACTION_PICK_IMAGES);
-        } else {
-            intent = new Intent(Intent.ACTION_PICK,
-                    MediaStore.Images.Media.EXTERNAL_CONTENT_URI);
-        }
-        intent.setType("image/*");
-        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        if (intent.resolveActivity(getPackageManager()) == null) {
-            intent = new Intent(Intent.ACTION_PICK,
-                    MediaStore.Images.Media.EXTERNAL_CONTENT_URI);
             intent.setType("image/*");
-            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         }
+        if (intent == null) {
+            intent = new Intent(Intent.ACTION_PICK);
+            intent.setDataAndType(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, "image/*");
+        }
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         try {
             startActivityForResult(intent, REQ_PICK_SCREENSHOT);
         } catch (RuntimeException e) {
-            Toast.makeText(this, R.string.screenshot_no_recent, Toast.LENGTH_SHORT).show();
+            // 没有可用选择器时退回显式 data+type 的老写法，再失败才提示
+            try {
+                Intent legacy = new Intent(Intent.ACTION_PICK);
+                legacy.setDataAndType(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, "image/*");
+                legacy.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                startActivityForResult(legacy, REQ_PICK_SCREENSHOT);
+            } catch (RuntimeException e2) {
+                Toast.makeText(this, R.string.screenshot_no_recent, Toast.LENGTH_SHORT).show();
+            }
         }
     }
 

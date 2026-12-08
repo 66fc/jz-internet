@@ -58,7 +58,7 @@
             android:layout_marginStart="12dp"
             android:layout_weight="1"
             android:fontFamily="sans-serif-medium"
-            android:textColor="#1A1206"
+            android:textColor="#FFFFFF"
             app:backgroundTint="@color/expense_red"
             app:cornerRadius="12dp" />
     </LinearLayout>

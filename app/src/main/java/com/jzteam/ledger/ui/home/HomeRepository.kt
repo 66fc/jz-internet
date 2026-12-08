@@ -1,6 +1,7 @@
 package com.jzteam.ledger.ui.home
 
 import android.content.Context
+import com.jzteam.ledger.R
 import com.jzteam.ledger.db.Bill
 import com.jzteam.ledger.db.BillDao
 import com.jzteam.ledger.db.GameDao
@@ -218,33 +219,32 @@ class HomeRepository(private val context: Context) {
     }
 
     /**
-     * 分类图标：优先用项目自带的分类 emoji（和记账页、统计页保持一致）；
-     * 自定义分类落不到就按关键字猜一个。
-     * 32 枚贴纸风图标包补齐后，这里整体换成 painterResource。
+     * 分类图标：内置分类与「其他」细分直接走项目自带的水彩贴纸图标
+     * （和记账页、统计页同一套）；自定义分类落不到就按关键字猜一个。
      */
-    private fun categoryIcon(name: String?): String {
+    private fun categoryIcon(name: String?): Int {
         if (name.isNullOrBlank()) {
-            return "🧾"
+            return R.drawable.lux_cat_other
         }
-        val emoji = Category.emojiOf(Bill.TYPE_EXPENSE, name)
-        if (emoji.isNotBlank() && emoji != "📦") {
-            return emoji
+        val known = Category.iconOf(Bill.TYPE_EXPENSE, name)
+        if (known != R.drawable.lux_cat_other || name == "其他") {
+            return known
         }
         val n = name
         return when {
-            n.contains("餐") || n.contains("吃") || n.contains("奶茶") || n.contains("咖啡") -> "🍚"
-            n.contains("交通") || n.contains("车") || n.contains("地铁") || n.contains("公交") -> "🚌"
-            n.contains("购") || n.contains("买") || n.contains("超市") -> "🛍️"
-            n.contains("娱乐") || n.contains("游戏") || n.contains("电影") -> "🎮"
-            n.contains("居家") || n.contains("房租") || n.contains("水电") || n.contains("日用") -> "🏠"
-            n.contains("医") || n.contains("药") || n.contains("健康") -> "💊"
-            n.contains("学") || n.contains("书") || n.contains("教育") -> "📚"
-            n.contains("人") || n.contains("礼") || n.contains("红包") -> "🎁"
-            n.contains("旅") || n.contains("酒店") -> "✈️"
-            n.contains("宠") -> "🐾"
-            n.contains("数码") || n.contains("手机") || n.contains("话费") -> "📱"
-            n.contains("工资") || n.contains("收入") || n.contains("奖金") || n.contains("理财") -> "💰"
-            else -> "🧾"
+            n.contains("餐") || n.contains("吃") || n.contains("奶茶") || n.contains("咖啡") -> R.drawable.lux_cat_food
+            n.contains("交通") || n.contains("车") || n.contains("地铁") || n.contains("公交") -> R.drawable.lux_cat_transport
+            n.contains("购") || n.contains("买") || n.contains("超市") -> R.drawable.lux_cat_shopping
+            n.contains("娱乐") || n.contains("游戏") || n.contains("电影") -> R.drawable.lux_cat_fun
+            n.contains("居家") || n.contains("房租") || n.contains("水电") || n.contains("日用") -> R.drawable.lux_cat_home
+            n.contains("医") || n.contains("药") || n.contains("健康") -> R.drawable.lux_cat_medical
+            n.contains("学") || n.contains("书") || n.contains("教育") -> R.drawable.lux_cat_study
+            n.contains("人") || n.contains("礼") || n.contains("红包") -> R.drawable.lux_cat_gift
+            n.contains("旅") || n.contains("酒店") -> R.drawable.lux_cat_transport
+            n.contains("宠") -> R.drawable.lux_more_pet
+            n.contains("数码") || n.contains("手机") || n.contains("话费") -> R.drawable.lux_more_phone
+            n.contains("工资") || n.contains("收入") || n.contains("奖金") || n.contains("理财") -> R.drawable.lux_cat_salary
+            else -> R.drawable.lux_cat_other
         }
     }
 }

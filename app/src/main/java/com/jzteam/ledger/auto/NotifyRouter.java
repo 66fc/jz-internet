@@ -10,6 +10,7 @@ import java.nio.charset.Charset;
 import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * 通知 → 事件留痕 → 解析 → 入账 的唯一入口。

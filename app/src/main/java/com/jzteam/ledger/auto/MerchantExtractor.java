@@ -2,6 +2,7 @@ package com.jzteam.ledger.auto;
 
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.Locale;
 
 /**
  * 商户（交易对方）提取。
@@ -129,7 +130,7 @@ public final class MerchantExtractor {
         if (s.length() < 2) {
             return false;
         }
-        String lower = s.toLowerCase();
+        String lower = s.toLowerCase(Locale.ROOT);
         for (String noise : NOISE_WORDS) {
             if (lower.equals(noise)) {
                 return false;
@@ -180,7 +181,7 @@ public final class MerchantExtractor {
         }
         String s = merchant.trim();
         for (String channel : CHANNEL_WORDS) {
-            if (s.toLowerCase().startsWith(channel)) {
+            if (s.toLowerCase(Locale.ROOT).startsWith(channel)) {
                 String rest = s.substring(channel.length()).replaceAll("^[\\s\\-—_·:：]+", "").trim();
                 if (rest.length() >= 2) {
                     s = rest;

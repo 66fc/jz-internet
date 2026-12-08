@@ -5,6 +5,7 @@ import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.Locale;
 
 /**
  * 密码强度校验：规则与服务端 {@code PasswordPolicy} 保持一致。
@@ -82,12 +83,12 @@ public final class PasswordPolicy {
             }
         }
 
-        String lower = password.toLowerCase();
+        String lower = password.toLowerCase(Locale.ROOT);
         if (WEAK.contains(lower)) {
             problems.add("这是常见弱密码");
         }
         if (username != null && username.trim().length() >= 3
-                && lower.contains(username.trim().toLowerCase())) {
+                && lower.contains(username.trim().toLowerCase(Locale.ROOT))) {
             problems.add("不能包含用户名");
         }
         return problems;
