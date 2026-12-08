@@ -22,3 +22,9 @@ keystore.properties
 *.jks
 *.keystore
 /keystores/
+
+# 本地构建/发布产物，不入库
+/*.apk
+/*.jar
+/latest.json
+/security-fixes-review.patch
