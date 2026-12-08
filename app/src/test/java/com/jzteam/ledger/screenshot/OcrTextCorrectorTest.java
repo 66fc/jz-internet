@@ -18,6 +18,10 @@ public class OcrTextCorrectorTest {
         assertEquals("付款方式", OcrTextCorrector.correct("甘部方式"));
         assertEquals("海底捞火锅益华国际广场",
                 OcrTextCorrector.correct("海底撈火揚益华国际广场"));
+        assertEquals("抖音电商商家", OcrTextCorrector.correct("料音电南南家"));
+        assertEquals("交易详情", OcrTextCorrector.correct("交易详精"));
+        assertEquals("清远市清城区", OcrTextCorrector.correct("清远市清或区"));
+        assertEquals("杭州深度求索人工智能", OcrTextCorrector.correct("杭州深度本索人工智能"));
     }
 
     @Test

@@ -92,8 +92,9 @@ public class ScreenshotRouter {
 
         // 截的是旧的支付页（比如翻历史账单再截图）时，不能当成刚发生的消费自动入账；
         // 把置信度压到门槛以下，让它进待确认，用户看一眼就能判断。
+        long skew = 0;
         if (txn.txnTime > 0 && capturedAt > 0) {
-            long skew = Math.abs(capturedAt - txn.txnTime);
+            skew = Math.abs(capturedAt - txn.txnTime);
             if (skew > MAX_CAPTURE_SKEW_MS) {
                 txn.confidence = Math.min(txn.confidence, 50);
                 txn.addEvidence("截图与支付时间相差 "
@@ -103,6 +104,12 @@ public class ScreenshotRouter {
 
         events.updateParsed(eventId, txn.amountFen, txn.kind, txn.confidence, txn.txnTime);
         AutoPoster.Result posted = poster.post(txn);
+        // 待确认原因说清楚：不是「识别不出来」，而是截图里的支付时间太久远，
+        // 系统为避免把历史账当新消费，主动压到待确认。
+        if (skew > MAX_CAPTURE_SKEW_MS && posted.state == DbHelper.NE_STATE_PENDING) {
+            posted.reason = "截图与支付时间相差 "
+                    + Math.max(1, skew / 60_000L) + " 分钟，已放待确认";
+        }
         events.finish(eventId, posted.state, posted.billUuid, posted.reason);
         if (posted.billUuid != null) {
             BillEvents.notifyChanged();

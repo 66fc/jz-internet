@@ -11,6 +11,7 @@ import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
 import android.widget.Toast;
 
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.google.android.material.bottomsheet.BottomSheetDialog;
@@ -61,10 +62,6 @@ public class LoginActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         prefs = new Prefs(this);
         authClient = new AuthClient(AuthClient.DEFAULT_BASE_URL);
-        if (prefs.isLoggedIn()) {
-            goHome();
-            return;
-        }
         setContentView(R.layout.activity_login);
 
         tilUsername = findViewById(R.id.til_username);
@@ -78,6 +75,12 @@ public class LoginActivity extends AppCompatActivity {
         // 一开始输入就清掉该字段的报错，避免红字一直挂着
         etUsername.addTextChangedListener(clearErrorWatcher(tilUsername));
         etPassword.addTextChangedListener(clearErrorWatcher(tilPassword));
+
+        // 放在 setContentView 之后：归属不一致时要弹提示并留在登录页，
+        // 不能在还没加载登录布局时直接 return，否则弹窗关闭后是空白页。
+        if (prefs.isLoggedIn()) {
+            goHome();
+        }
     }
 
     private String inputName() {
@@ -516,6 +519,17 @@ public class LoginActivity extends AppCompatActivity {
     }
 
     private void goHome() {
+        if (!prefs.canAccessLocalLedger()) {
+            // 首页会读本地账单：归属不一致时不能只拦同步，必须在这里就挡住。
+            prefs.logout();
+            new AlertDialog.Builder(this)
+                    .setTitle(R.string.ledger_owner_blocked_title)
+                    .setMessage(R.string.ledger_owner_blocked_message)
+                    .setCancelable(false)
+                    .setPositiveButton(android.R.string.ok, null)
+                    .show();
+            return;
+        }
         startActivity(new Intent(this, MainActivity.class));
         finish();
     }

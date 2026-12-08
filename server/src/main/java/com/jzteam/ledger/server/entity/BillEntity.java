@@ -59,6 +59,35 @@ public class BillEntity {
     @Column(nullable = false)
     private boolean deleted;
 
+    // ---------------- 同步协议 v2：自动记账与对账字段 ----------------
+    /** 来源：手工 / 通知 / 导入 / 截图，见客户端 Bill.SOURCE_* */
+    @Column(nullable = false)
+    private int source;
+
+    /** 交易性质：普通 / 退款 / 转账 / 红包 / 收款 */
+    @Column(nullable = false)
+    private int kind;
+
+    @Column(length = 100)
+    private String merchant;
+
+    @Column(name = "txn_time", nullable = false)
+    private long txnTime;
+
+    /** 交易状态：待确认 / 已确认 / 已忽略 */
+    @Column(nullable = false)
+    private int status = 1;
+
+    /** 对账状态：未对账 / 已对账 / 仅通知 / 仅账单 */
+    @Column(nullable = false)
+    private int recon;
+
+    @Column(name = "refund_of", length = 64)
+    private String refundOf;
+
+    @Column(name = "refunded_sum", nullable = false)
+    private long refundedSum;
+
     public Long getId() {
         return id;
     }
@@ -153,5 +182,69 @@ public class BillEntity {
 
     public void setDeleted(boolean deleted) {
         this.deleted = deleted;
+    }
+
+    public int getSource() {
+        return source;
+    }
+
+    public void setSource(int source) {
+        this.source = source;
+    }
+
+    public int getKind() {
+        return kind;
+    }
+
+    public void setKind(int kind) {
+        this.kind = kind;
+    }
+
+    public String getMerchant() {
+        return merchant;
+    }
+
+    public void setMerchant(String merchant) {
+        this.merchant = merchant;
+    }
+
+    public long getTxnTime() {
+        return txnTime;
+    }
+
+    public void setTxnTime(long txnTime) {
+        this.txnTime = txnTime;
+    }
+
+    public int getStatus() {
+        return status;
+    }
+
+    public void setStatus(int status) {
+        this.status = status;
+    }
+
+    public int getRecon() {
+        return recon;
+    }
+
+    public void setRecon(int recon) {
+        this.recon = recon;
+    }
+
+    public String getRefundOf() {
+        return refundOf;
+    }
+
+    public void setRefundOf(String refundOf) {
+        this.refundOf = refundOf;
+    }
+
+    public long getRefundedSum() {
+        return refundedSum;
+    }
+
+    public void setRefundedSum(long refundedSum) {
+        this.refundedSum = refundedSum;
     }
 }

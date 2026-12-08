@@ -7,7 +7,6 @@ import android.util.Log;
 
 import com.jzteam.ledger.db.BillDao;
 import com.jzteam.ledger.db.GameDao;
-import com.jzteam.ledger.db.MetaDao;
 import com.jzteam.ledger.net.AuthClient;
 import com.jzteam.ledger.net.SyncClient;
 import com.jzteam.ledger.util.Category;
@@ -56,6 +55,8 @@ public final class SyncManager {
         public int pushed;
         public int applied;
         public int deleted;
+        /** 分类/预算/设置实际变化的条数 */
+        public int configApplied;
         public boolean needRelogin;
         public String message = "";
     }
@@ -135,6 +136,15 @@ public final class SyncManager {
             finish(r);
             return;
         }
+        // 本地账本已按账号分库；这里仍校验当前账号与账本归属，
+        // 防止旧库/异常路径把 A 的账单上传到 B 的云端。
+        if (!prefs.claimOrVerifyLedgerOwner(prefs.getCloudUserId(), prefs.getUsername())) {
+            Result r = new Result();
+            r.ok = false;
+            r.message = "当前本地账本已绑定其他云账号，已阻止同步以保护账单隐私。请切回原账号；如需迁移，请先导出后再导入目标账号。";
+            finish(r);
+            return;
+        }
 
         running = true;
         lastAttemptAt = System.currentTimeMillis();
@@ -142,34 +152,48 @@ public final class SyncManager {
         final String token = prefs.getCloudToken();
         final long since = prefs.getLastSync();
         final BillDao dao = new BillDao(app);
-        final MetaDao meta = new MetaDao(app);
         final GameDao game = new GameDao(app);
 
         new Thread(() -> {
             Result r = new Result();
             try {
                 SyncClient client = new SyncClient(AuthClient.DEFAULT_BASE_URL);
-                SyncClient.SyncResult sr = client.sync(token, since, dao, meta, game);
+                SyncClient.SyncResult sr = client.sync(token, since, dao, prefs, game);
                 r.pushed = sr.pushed;
                 r.deleted = sr.deleted;
-                int applied = dao.applyRemote(sr.remoteBills, new HashSet<>(sr.pushedUuids));
-                int categoriesApplied = meta.applyRemoteCategories(sr.remoteCategories);
-                applied += categoriesApplied;
-                applied += meta.applyRemoteBudgets(sr.remoteBudgets);
-                applied += meta.applyRemoteSettings(sr.remoteSettings);
-                applied += game.applyRemoteStreakDays(sr.remoteStreakDays);
-                applied += game.applyRemoteBadges(sr.remoteBadges);
-                applied += game.applyRemoteChallenges(sr.remoteChallenges);
-                r.applied = applied;
+                r.applied = dao.applyRemote(sr.remoteBills, new HashSet<>(sr.pushedUuids),
+                        new HashSet<>(sr.conflictUuids), beforeSync);
+                r.configApplied = prefs.applyRemoteCategories(sr.remoteCategories)
+                        + prefs.applyRemoteBudgets(sr.remoteBudgets)
+                        + prefs.applyRemoteSettings(sr.remoteSettings);
+                if (!sr.remoteCategories.isEmpty()) {
+                    com.jzteam.ledger.util.Category.refresh(app);
+                }
+                if (!sr.remoteSettings.isEmpty()) {
+                    com.jzteam.ledger.reminder.ReminderScheduler.applyFromPrefs(app);
+                    // 月度统计开关也是同步设置，远端改成开/关后要跟着排期或取消 Job。
+                    if (prefs.isMonthlyJobEnabled()) {
+                        com.jzteam.ledger.service.StatsJobScheduler.scheduleMonthly(app);
+                    } else {
+                        com.jzteam.ledger.service.StatsJobScheduler.cancel(app);
+                    }
+                    // 截图开关同步到本机后，监听器也要跟着启停；没有权限时 start 内部会保持关闭。
+                    if (prefs.isScreenshotEnabled()) {
+                        com.jzteam.ledger.service.ScreenshotWatcher.start(app);
+                    } else {
+                        com.jzteam.ledger.service.ScreenshotWatcher.stop(app);
+                    }
+                    // 天气城市也走设置同步：别的设备换了城市，本机要重新取一次天气。
+                    com.jzteam.ledger.net.WeatherFetcher.refresh(app);
+                }
+                // 游戏化三表：打卡日 / 徽章 / 挑战跟着云走，别的设备拿了徽章这台也要有。
+                r.applied += game.applyRemoteStreakDays(sr.remoteStreakDays);
+                r.applied += game.applyRemoteBadges(sr.remoteBadges);
+                r.applied += game.applyRemoteChallenges(sr.remoteChallenges);
                 // 只清本次真正推上去的那批；同步期间新改的行 updatedAt 更晚，留着脏标等下次
                 dao.clearDirty(sr.pushedUuids, beforeSync);
                 dao.clearTombstones(sr.tombstoneUuids);
-                meta.clearDirtyBefore(beforeSync);
                 game.clearDirtyBefore(beforeSync);
-                if (categoriesApplied > 0) {
-                    // 自定义分类被别的设备改了：重建内存快照，否则界面还按旧分类渲染
-                    Category.refresh(app);
-                }
                 prefs.setLastSync(sr.serverTime);
                 prefs.setLastSyncAt(System.currentTimeMillis());
                 prefs.setLastSyncError("");
@@ -203,7 +227,7 @@ public final class SyncManager {
                 cb.onResult(result);
             }
             // 自动同步没有等待者，拉回了新数据要单独通知界面刷新
-            if (result.ok && result.applied > 0) {
+            if (result.ok && (result.applied > 0 || result.configApplied > 0)) {
                 for (Callback observer : new ArrayList<>(observers)) {
                     observer.onResult(result);
                 }

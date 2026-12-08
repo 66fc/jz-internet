@@ -32,6 +32,9 @@
 
     <!-- 金额语义色（锁定，不参与装饰） -->
     <color name="expense_red">#E2705F</color>
+    <color name="a11y_reason_text">#C8B59E</color>
+    <!-- 待确认里的重复按钮：黄/红实心底上的黑字 -->
+    <color name="pending_action_text">#1A120C</color>
     <color name="income_green">#7FD3A8</color>
     <color name="text_main">@color/ink</color>
     <color name="text_sub">@color/ink_2</color>

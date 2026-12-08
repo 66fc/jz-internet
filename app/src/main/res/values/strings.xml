@@ -73,6 +73,8 @@
     <string name="account_logout">退出当前登录</string>
     <string name="account_logout_confirm">退出后将返回登录页，本地账单数据不会丢失。</string>
     <string name="account_logout_yes">退出登录</string>
+    <string name="ledger_owner_blocked_title">账单属于其他账号</string>
+    <string name="ledger_owner_blocked_message">为保护隐私，本机账单只能由首次同步的账号打开。当前账号已退出，请登录原账号；如需换账号，请先在原账号中导出账单，再清除应用数据后导入。</string>
 
     <!-- 记一笔 -->
     <string name="add_type_expense">支出</string>
@@ -446,12 +448,26 @@
     <string name="auto_pending_ignored">已忽略这笔交易</string>
     <!-- 待确认原因前缀；%1$s 为后台给出的具体原因（如「附近有 1 笔同金额交易」） -->
     <string name="auto_pending_reason">待确认：%1$s</string>
+    <!-- 疑似重复：标签、详情入口与详情面板 -->
+    <string name="auto_pending_repeat_tag">疑似重复</string>
+    <string name="auto_pending_repeat_detail">查看重复详情 ›</string>
+    <string name="auto_pending_repeat_sheet_title">可能重复的账单</string>
+    <string name="auto_pending_repeat_sheet_sub">这笔和下面 %1$d 笔的金额、时间都很接近，可能是同一笔。</string>
+    <string name="auto_pending_repeat_sheet_note">如果确认是同一笔，点「忽略」；如果确实是两笔不同的消费，再点「确认」。</string>
+    <string name="auto_pending_repeat_sheet_ok">知道了</string>
+    <string name="auto_pending_repeat_empty">没有找到重复账单</string>
+    <string name="auto_pending_repeat_unknown_merchant">未识别商户</string>
+    <string name="auto_pending_repeat_source">%1$s来源</string>
+    <string name="auto_pending_repeat_status_confirmed">已确认</string>
+    <string name="auto_pending_repeat_status_pending">待确认</string>
+    <string name="auto_pending_repeat_status_ignored">已忽略</string>
     <string name="auto_open_settings">前往系统设置开启通知使用权</string>
     <string name="auto_privacy_note">通知只在本机解析与入账，不上传任何支付信息。</string>
     <string name="auto_source_manual">手工</string>
     <string name="auto_source_notify">通知</string>
     <string name="auto_source_import">导入</string>
     <string name="auto_source_screenshot">截图</string>
+    <string name="auto_source_a11y">无障碍</string>
 
     <!-- 未对账清单页 -->
     <string name="auto_unrecon_title">未对账</string>
@@ -525,4 +541,30 @@
     <string name="update_error_title">更新失败</string>
     <string name="update_ok">知道了</string>
     <string name="update_busy">正在下载中，请稍候</string>
+
+    <!-- 无障碍读屏（默认关闭，需用户单独同意） -->
+    <string name="a11y_service_label">小账本 · 支付结果读取</string>
+    <string name="a11y_service_description">仅在你主动开启后，读取微信、支付宝、云闪付支付结果页上的文字，用于自动记账。不点击、不输入、不截图，遇到密码和验证码页面立即跳过。</string>
+    <string name="a11y_auto_title">无障碍辅助记账</string>
+    <string name="a11y_auto_subtitle">读取支付结果页，补上通知没发出来的情况</string>
+    <string name="a11y_permission">系统无障碍授权</string>
+    <string name="a11y_permission_on">已开启</string>
+    <string name="a11y_permission_pending">待确认</string>
+    <string name="a11y_permission_off">未开启</string>
+    <string name="a11y_permission_closed">已关闭</string>
+    <string name="a11y_open_settings">去开启</string>
+    <string name="a11y_reason_title">为什么用不了</string>
+    <string name="a11y_reason_master_off">系统「无障碍」总开关被关掉了。请到「设置-无障碍」重新打开，再回来开启小账本。</string>
+    <string name="a11y_reason_oem_current">当前手机（%1$s）可能在微信/支付宝打开时限制或关闭第三方无障碍服务。\n这是系统限制，不是小账本关的，也无法绕过。\n请改用「通知监听」或「截图记账」，不受影响。</string>
+    <string name="a11y_reason_oem_generic">部分安卓系统（如 vivo、OPPO、小米、荣耀等）可能在微信/支付宝打开时限制或关闭第三方无障碍服务。\n这是系统限制，不是小账本关的，也无法绕过。\n请改用「通知监听」或「截图记账」，不受影响。</string>
+    <string name="a11y_manual">查看说明</string>
+    <string name="a11y_privacy">只读界面文字，不点击、不输入、不截图；随时可关</string>
+    <string name="a11y_last_recognized">最近识别</string>
+    <string name="a11y_none">暂无</string>
+    <string name="a11y_consent_title">开启前请了解</string>
+    <string name="a11y_consent_message">开启后，小账本只读取微信、支付宝、云闪付的界面文字，用来识别支付结果页上的金额、商户和时间。\n\n· 不会点击、输入或滚动任何界面\n· 不截屏、不上传界面内容\n· 遇到支付密码、验证码页面立即跳过\n· 可随时在这里或系统设置中关闭，关闭后立即停止读取\n\n部分手机（如 vivo）可能拦截第三方无障碍服务，导致开启后仍收不到内容。</string>
+    <string name="a11y_consent_agree">我已了解，去开启</string>
+    <string name="a11y_consent_cancel">取消</string>
+    <string name="a11y_settings_missing">没有找到无障碍设置页，请手动到「设置-无障碍」中开启</string>
+    <string name="a11y_enable_first">请先在系统设置中允许「小账本」的无障碍服务</string>
 </resources>

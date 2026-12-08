@@ -148,6 +148,7 @@ public class BillListFragment extends Fragment {
         root.findViewById(R.id.btn_sort).setOnClickListener(v ->
                 SortSheet.show(requireContext(), prefs.getBillOrder(), order -> {
                     prefs.setBillOrder(order);
+                    com.jzteam.ledger.sync.SyncManager.get(requireContext()).requestSync();
                     tvSortLabel.setText(SortSheet.label(requireContext(), order));
                     refresh();
                 }));

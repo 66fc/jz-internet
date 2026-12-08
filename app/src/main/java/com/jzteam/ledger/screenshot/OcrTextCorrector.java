@@ -35,6 +35,13 @@ final class OcrTextCorrector {
                 .replace("支付时闻", "支付时间")
                 .replace("甘部方式", "付款方式")
                 .replace("订单全數", "订单金额")
+                // 深色主题 + 手写体下，平台名和常见字段的高频误读
+                .replace("料音电南南家", "抖音电商商家")
+                .replace("料音电商商家", "抖音电商商家")
+                .replace("抖首电商商家", "抖音电商商家")
+                .replace("交易详精", "交易详情")
+                .replace("清或区", "清城区")
+                .replace("深度本索", "深度求索")
                 .replace("海底撈火揚", "海底捞火锅")
                 .replace("海底捞火揚", "海底捞火锅")
                 .replace("撈", "捞")

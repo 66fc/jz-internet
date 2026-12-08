@@ -165,6 +165,51 @@ public class BillDetailParserTest {
     }
 
     @Test
+    public void pinduoduoAmountAppendedByFallbackOcr_isParsed() {
+        // 拼多多「先用后付」页：整页 OCR 漏掉顶部 -25.08，只认出了下面的字段。
+        // ScreenshotOcr 的金额区域复核会把 -25.08 补到最后一行，解析必须能接住。
+        ParsedTxn txn = parse(
+                "23:11", "©汐|ulO57%。", "<",
+                "拼多多", "服务", "交易详情", "先用后付",
+                "当前状态", "支付成功",
+                "支付时间", "2026年12月07日 16:46:25",
+                "商品", "先用后付",
+                "收单机构", "财付通支付科技有限公司",
+                "支付方式", "农业银行储蓄卡(9870)",
+                "交易单号", "4200003248202612073218643413",
+                "查看商家订单", "交易服务",
+                "对订单有疑惑", "发起群收款",
+                "在此商户的交易", "管理扣费服务",
+                "申请电子凭证", "本服务由财付通提供",
+                "-25.08");
+        assertEquals("amount=" + txn.amountFen + " evidence=" + txn.evidenceText(),
+                2508, txn.amountFen);
+        assertEquals("拼多多平台商户", txn.merchant);
+        assertEquals(Bill.KIND_NORMAL, txn.kind);
+    }
+
+    @Test
+    public void wechatRefundPageWithPaymentTime_isRefund() {
+        // 微信退款详情页同时有「退款记录」「已全额退款」和原支付的「支付时间」；
+        // 不能因为出现支付时间就把它当成原支付，否则截图会与付款账单合并，退款消失。
+        ParsedTxn txn = parse(
+                "23:10", "2.40 4G+", "全部账单",
+                "料音电南南家", "-13.99", "退款记录",
+                "已退款羊|3.99", "2026年12月8日 23:10:36",
+                "当前状态", "已全额退款",
+                "支付时间", "2026年12月8日 23:10:08",
+                "收单机构", "财付通支付科技有限公司",
+                "支付方式", "零钱",
+                "交易单号", "45000005002026I208|6838825|7",
+                "商户单号", "20010526120807O6034526999508",
+                "账单服务");
+        assertEquals("amount=" + txn.amountFen + " evidence=" + txn.evidenceText(),
+                1399, txn.amountFen);
+        assertEquals(Bill.KIND_REFUND, txn.kind);
+        assertEquals(Bill.TYPE_EXPENSE, txn.type);
+    }
+
+    @Test
     public void refundWithoutMerchant_isPending() {
         ParsedTxn txn = parse(
                 "09:54", "624", "5G", "删除", "退",

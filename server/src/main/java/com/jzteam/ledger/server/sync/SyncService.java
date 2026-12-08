@@ -2,6 +2,7 @@ package com.jzteam.ledger.server.sync;
 
 import com.jzteam.ledger.server.dto.BadgeDto;
 import com.jzteam.ledger.server.dto.BillDto;
+import com.jzteam.ledger.server.dto.BillSyncStatus;
 import com.jzteam.ledger.server.dto.BudgetDto;
 import com.jzteam.ledger.server.dto.CategoryDto;
 import com.jzteam.ledger.server.dto.ChallengeDto;
@@ -70,9 +71,19 @@ public class SyncService {
         long now = System.currentTimeMillis();
         long since = Math.max(0L, req == null ? 0L : req.since);
 
+        SyncResponse resp = new SyncResponse();
+        resp.serverTime = now;
+        boolean v2 = req != null && req.protocolVersion >= 2;
         if (req != null) {
             for (BillDto dto : req.bills) {
-                mergeBill(userId, dto, now);
+                BillSyncStatus status = mergeBill(userId, dto, now, v2);
+                resp.results.add(status);
+                if (BillSyncStatus.ACCEPTED.equals(status.status)) {
+                    resp.acceptedBillUuids.add(status.uuid);
+                } else if (BillSyncStatus.CONFLICT.equals(status.status)) {
+                    bills.findByUserIdAndUuid(userId, status.uuid).ifPresent(entity ->
+                            resp.conflicts.add(toDto(entity)));
+                }
             }
             for (CategoryDto dto : req.categories) {
                 mergeCategory(userId, dto, now);
@@ -101,22 +112,8 @@ public class SyncService {
             }
         }
 
-        SyncResponse resp = new SyncResponse();
-        resp.serverTime = now;
-
         for (BillEntity e : bills.findByUserIdAndUpdatedAtGreaterThanOrderByUpdatedAtAsc(userId, since)) {
-            BillDto dto = new BillDto();
-            dto.uuid = e.getUuid();
-            dto.type = e.getType();
-            dto.category = e.getCategory();
-            dto.amount = e.getAmount();
-            dto.date = e.getDate();
-            dto.note = e.getNote();
-            dto.extId = e.getExtId();
-            dto.createdAt = e.getCreatedAt();
-            dto.updatedAt = e.getUpdatedAt();
-            dto.deleted = e.isDeleted();
-            resp.bills.add(dto);
+            resp.bills.add(toDto(e));
         }
         for (CategoryEntity e : categories.findByUserIdAndUpdatedAtGreaterThanOrderByUpdatedAtAsc(userId, since)) {
             CategoryDto dto = new CategoryDto();
@@ -169,37 +166,119 @@ public class SyncService {
         return resp;
     }
 
-    private void mergeBill(Long userId, BillDto dto, long now) {
-        if (dto == null || dto.uuid == null || dto.uuid.isEmpty()) {
-            return;
+    /**
+     * 合并一条推送账单，并返回明确状态。
+     *
+     * <p>v2 客户端会带自动记账字段；v1 老客户端不带，服务端不能把已有行
+     * 的 source/kind/status 等覆盖成默认值，否则会把新客户端写进去的数据洗掉。</p>
+     */
+    private BillSyncStatus mergeBill(Long userId, BillDto dto, long now, boolean v2) {
+        if (dto == null || dto.uuid == null || dto.uuid.trim().isEmpty()) {
+            return BillSyncStatus.of("", BillSyncStatus.INVALID, "缺少 uuid", 0);
         }
+        String uuid = dto.uuid.trim();
+        if (uuid.length() > 40) {
+            return BillSyncStatus.of(uuid, BillSyncStatus.INVALID, "uuid 过长", 0);
+        }
+        if (dto.type != 0 && dto.type != 1) {
+            return BillSyncStatus.of(uuid, BillSyncStatus.INVALID, "type 非法", 0);
+        }
+        if (dto.amount < 0) {
+            return BillSyncStatus.of(uuid, BillSyncStatus.INVALID, "amount 不能为负", 0);
+        }
+        if (!dto.deleted && (dto.date == null || !dto.date.matches("\\d{4}-\\d{2}-\\d{2}"))) {
+            return BillSyncStatus.of(uuid, BillSyncStatus.INVALID, "date 格式非法", 0);
+        }
+        if (dto.category != null && dto.category.length() > 20) {
+            return BillSyncStatus.of(uuid, BillSyncStatus.INVALID, "category 过长", 0);
+        }
+        if (dto.note != null && dto.note.length() > 200) {
+            return BillSyncStatus.of(uuid, BillSyncStatus.INVALID, "note 过长", 0);
+        }
+        if (dto.extId != null && dto.extId.length() > 60) {
+            return BillSyncStatus.of(uuid, BillSyncStatus.INVALID, "extId 过长", 0);
+        }
+        if (dto.merchant != null && dto.merchant.length() > 100) {
+            return BillSyncStatus.of(uuid, BillSyncStatus.INVALID, "merchant 过长", 0);
+        }
+        if (dto.refundOf != null && dto.refundOf.length() > 64) {
+            return BillSyncStatus.of(uuid, BillSyncStatus.INVALID, "refundOf 过长", 0);
+        }
+        if (v2 && (dto.status < 0 || dto.status > 2)) {
+            return BillSyncStatus.of(uuid, BillSyncStatus.INVALID, "status 非法", 0);
+        }
+        if (v2 && (dto.recon < 0 || dto.recon > 3)) {
+            return BillSyncStatus.of(uuid, BillSyncStatus.INVALID, "recon 非法", 0);
+        }
+
         long updatedAt = clamp(dto.updatedAt, now);
-        BillEntity entity = bills.findByUserIdAndUuid(userId, dto.uuid).orElseGet(() -> {
+        BillEntity entity = bills.findByUserIdAndUuid(userId, uuid).orElseGet(() -> {
             BillEntity created = new BillEntity();
             created.setUserId(userId);
-            created.setUuid(dto.uuid);
+            created.setUuid(uuid);
             created.setCreatedAt(dto.createdAt > 0 ? dto.createdAt : now);
             return created;
         });
         // 本地版本不旧于服务端才覆盖，否则保留服务端（另一台设备更新过）
         if (entity.getId() != null && updatedAt < entity.getUpdatedAt()) {
-            return;
+            return BillSyncStatus.of(uuid, BillSyncStatus.CONFLICT,
+                    "服务端已有更新的版本", entity.getUpdatedAt());
         }
         entity.setType(dto.type);
         entity.setCategory(dto.category == null ? "其他" : dto.category);
         entity.setAmount(dto.amount);
-        entity.setDate(dto.date);
+        entity.setDate(dto.deleted ? "1970-01-01" : dto.date);
         entity.setNote(dto.note);
         entity.setExtId(dto.extId);
         entity.setUpdatedAt(updatedAt);
         entity.setDeleted(dto.deleted);
+        if (v2) {
+            entity.setSource(dto.source);
+            entity.setKind(dto.kind);
+            entity.setMerchant(dto.merchant);
+            entity.setTxnTime(dto.txnTime);
+            entity.setStatus(dto.status);
+            entity.setRecon(dto.recon);
+            entity.setRefundOf(dto.refundOf);
+            entity.setRefundedSum(dto.refundedSum);
+        }
         bills.save(entity);
+        return BillSyncStatus.of(uuid, BillSyncStatus.ACCEPTED, "", updatedAt);
+    }
+
+    private BillDto toDto(BillEntity e) {
+        BillDto dto = new BillDto();
+        dto.uuid = e.getUuid();
+        dto.type = e.getType();
+        dto.category = e.getCategory();
+        dto.amount = e.getAmount();
+        dto.date = e.getDate();
+        dto.note = e.getNote();
+        dto.extId = e.getExtId();
+        dto.createdAt = e.getCreatedAt();
+        dto.updatedAt = e.getUpdatedAt();
+        dto.deleted = e.isDeleted();
+        dto.source = e.getSource();
+        dto.kind = e.getKind();
+        dto.merchant = e.getMerchant();
+        dto.txnTime = e.getTxnTime();
+        dto.status = e.getStatus();
+        dto.recon = e.getRecon();
+        dto.refundOf = e.getRefundOf();
+        dto.refundedSum = e.getRefundedSum();
+        return dto;
     }
 
     private void mergeCategory(Long userId, CategoryDto dto, long now) {
-        if (dto == null || dto.name == null || dto.name.isEmpty()) {
+        if (dto == null || dto.name == null || dto.name.trim().isEmpty()) {
             return;
         }
+        String name = dto.name.trim();
+        if ((dto.type != 0 && dto.type != 1) || name.length() > 20
+                || name.indexOf('\n') >= 0 || name.indexOf('\r') >= 0) {
+            return;
+        }
+        dto.name = name;
         long updatedAt = clamp(dto.updatedAt, now);
         CategoryEntity entity = categories.findByUserIdAndTypeAndName(userId, dto.type, dto.name)
                 .orElseGet(() -> {
@@ -218,7 +297,8 @@ public class SyncService {
     }
 
     private void mergeBudget(Long userId, BudgetDto dto, long now) {
-        if (dto == null || dto.ym == null || dto.ym.isEmpty()) {
+        if (dto == null || dto.ym == null || !dto.ym.matches("\\d{4}-\\d{2}")
+                || dto.amount < 0) {
             return;
         }
         long updatedAt = clamp(dto.updatedAt, now);
@@ -237,9 +317,12 @@ public class SyncService {
     }
 
     private void mergeSetting(Long userId, SettingDto dto, long now) {
-        if (dto == null || dto.key == null || dto.key.isEmpty()) {
+        if (dto == null || dto.key == null || dto.key.trim().isEmpty()
+                || dto.key.length() > 40
+                || (dto.value != null && dto.value.length() > 200)) {
             return;
         }
+        dto.key = dto.key.trim();
         long updatedAt = clamp(dto.updatedAt, now);
         SettingEntity entity = settings.findByUserIdAndSettingKey(userId, dto.key).orElseGet(() -> {
             SettingEntity created = new SettingEntity();

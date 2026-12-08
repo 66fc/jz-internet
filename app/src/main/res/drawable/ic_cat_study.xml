@@ -8,14 +8,14 @@
     android:viewportHeight="24">
     <path
         android:fillColor="@android:color/transparent"
-        android:pathData="M12 6.6C10.2 5.1 7.6 4.6 4.4 5v12.8c3.2-.4 5.8.1 7.6 1.6"
+        android:pathData="M12 6.6C10.2 5.1 7.6 4.6 4.4 5v12.8c3.2-0.4 5.8 0.1 7.6 1.6"
         android:strokeColor="@android:color/white"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"
         android:strokeWidth="1.6" />
     <path
         android:fillColor="@android:color/transparent"
-        android:pathData="M12 6.6c1.8-1.5 4.4-2 7.6-1.6v12.8c-3.2-.4-5.8.1-7.6 1.6"
+        android:pathData="M12 6.6c1.8-1.5 4.4-2 7.6-1.6v12.8c-3.2-0.4-5.8 0.1-7.6 1.6"
         android:strokeColor="@android:color/white"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"

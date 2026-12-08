@@ -17,6 +17,8 @@ public class Bill {
     public static final int SOURCE_IMPORT = 2;
     /** 来源：支付截图本机 OCR 识别 */
     public static final int SOURCE_SCREENSHOT = 3;
+    /** 来源：无障碍读屏（用户单独开启后，读取支付结果页文字） */
+    public static final int SOURCE_A11Y = 4;
 
     /**
      * 交易性质。
@@ -101,9 +103,9 @@ public class Bill {
         return type == TYPE_EXPENSE;
     }
 
-    /** 是否是自动来源（通知 / 截图）：两者可以互相去重，但不与手工、导入自动合并 */
+    /** 是否是自动来源（通知 / 截图 / 无障碍）：可以互相去重，但不与手工、导入自动合并 */
     public static boolean isAutoSource(int source) {
-        return source == SOURCE_NOTIFY || source == SOURCE_SCREENSHOT;
+        return source == SOURCE_NOTIFY || source == SOURCE_SCREENSHOT || source == SOURCE_A11Y;
     }
 
     /** 转账 / 红包 / 收款：属于资金往来，默认不计入消费统计 */

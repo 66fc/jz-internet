@@ -21,21 +21,24 @@ import androidx.core.app.NotificationCompat;
 import com.jzteam.ledger.AutoAccountingActivity;
 import com.jzteam.ledger.BuildConfig;
 import com.jzteam.ledger.R;
+import com.jzteam.ledger.auto.NotificationMerger;
+import com.jzteam.ledger.auto.NotificationText;
 import com.jzteam.ledger.auto.NotifyRouter;
 import com.jzteam.ledger.auto.NotifySampleLog;
+import com.jzteam.ledger.auto.TextMasker;
 import com.jzteam.ledger.db.DbHelper;
 import com.jzteam.ledger.util.DbExecutor;
 import com.jzteam.ledger.util.MoneyUtil;
 import com.jzteam.ledger.util.Prefs;
 
 /**
- * 支付通知监听：读取微信 / 支付宝的支付通知，解析后自动入账。
+ * 支付通知监听：读取微信 / 支付宝 / 云闪付的支付通知，解析后自动入账。
  *
  * <p>职责边界很窄，只有三件事：</p>
  * <ol>
- *   <li>只处理 com.tencent.mm 与 com.eg.android.AlipayGphone 两个包名；</li>
+ *   <li>只处理 {@link NotifyRouter#supportsPackage(String)} 允许的三个包名；</li>
  *   <li>把通知里可能带正文的字段拼成一段文本（不写盘、不上传）；</li>
- *   <li>扔给 {@link NotifyRouter} 在后台线程处理，结果只用于决定要不要发提醒。</li>
+ *   <li>交给 {@link NotificationMerger} 合并去抖后，再扔给 {@link NotifyRouter} 在后台线程处理。</li>
  * </ol>
  *
  * <p>解析、去重、分类、退款关联全在 auto 包里，本类不含任何业务规则，
@@ -48,9 +51,6 @@ import com.jzteam.ledger.util.Prefs;
 public class PayNotificationService extends NotificationListenerService {
 
     private static final String TAG = "PayNotify";
-
-    private static final String PKG_WECHAT = "com.tencent.mm";
-    private static final String PKG_ALIPAY = "com.eg.android.AlipayGphone";
 
     /** 待确认提醒：需要用户处理，用高优先级渠道 */
     private static final String CHANNEL_ID = "pay_capture";
@@ -125,15 +125,16 @@ public class PayNotificationService extends NotificationListenerService {
             return;
         }
         String pkg = sbn.getPackageName();
-        if (!PKG_WECHAT.equals(pkg) && !PKG_ALIPAY.equals(pkg)) {
+        // 未授权来源连正文都不读：目的性过滤优先，避免把无关通知先读出来再丢掉
+        if (!NotifyRouter.supportsPackage(pkg)) {
             return;
         }
         // 常驻通知与微信的 summary 通知不是单笔交易
         if (sbn.isOngoing() || (sbn.getNotification().flags & Notification.FLAG_GROUP_SUMMARY) != 0) {
             return;
         }
-        String title = collectTitle(sbn.getNotification());
-        String body = collectBody(sbn.getNotification());
+        String title = NotificationText.clean(collectTitle(sbn.getNotification()));
+        String body = NotificationText.clean(collectBody(sbn.getNotification()));
         if (title.isEmpty() && body.isEmpty()) {
             return;
         }
@@ -141,23 +142,27 @@ public class PayNotificationService extends NotificationListenerService {
         long postedAt = sbn.getPostTime() > 0 ? sbn.getPostTime() : System.currentTimeMillis();
 
         final Context app = ctx.getApplicationContext();
-        // 解析 + 落库都是数据库操作，必须离开主线程（onNotificationPosted 在主线程回调）
-        DbExecutor.io(() -> {
+        final Notification notification = sbn.getNotification();
+        // 先合并再解析：同一条通知在几百毫秒内可能被更新两三次（支付中 → 支付成功 → 补订单号），
+        // 直接处理会把中间态当交易。合并线程里等一个来源相关的小延迟，只处理最终版本。
+        NotificationMerger.get().submit(pkg, key, title, body, postedAt,
+                (p, k, mergedTitle, mergedBody, at) -> DbExecutor.io(() -> {
             // 采样放在这里而不是解析之后：样本要能反映「解析器实际读到什么」，
-            // 包括那些最终被判为非交易、被丢弃的通知
+            // 包括那些最终被判为非交易、被丢弃的通知。样本同样脱敏后再落文件。
             if (BuildConfig.DEBUG && new Prefs(app).isNotifySampleCapture()) {
-                NotifySampleLog.record(app, pkg, title, body, sbn.getNotification());
+                NotifySampleLog.record(app, p, TextMasker.mask(mergedTitle),
+                        TextMasker.mask(mergedBody), notification);
             }
             NotifyRouter.Result result;
             try {
-                result = router(app).handle(pkg, key, title, body, postedAt);
+                result = router(app).handle(p, k, mergedTitle, mergedBody, at);
             } catch (RuntimeException e) {
                 // 解析层的任何异常都不能让监听服务崩掉——崩了之后系统不会再绑定它
                 Log.e(TAG, "处理通知异常: " + e.getClass().getSimpleName());
                 return;
             }
             notifyResult(app, result);
-        });
+        }));
     }
 
     private static String collectTitle(Notification notification) {

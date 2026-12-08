@@ -1,9 +1,15 @@
 package com.jzteam.ledger;
 
 import android.Manifest;
+import android.accessibilityservice.AccessibilityServiceInfo;
+import android.content.ComponentName;
+import android.content.Context;
 import android.content.Intent;
 import android.content.res.ColorStateList;
+import android.graphics.Color;
 import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
+import android.view.accessibility.AccessibilityManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -16,12 +22,19 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import java.util.Locale;
+
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.NotificationManagerCompat;
 import androidx.core.content.ContextCompat;
 
+import com.google.android.material.bottomsheet.BottomSheetDialog;
+import com.google.android.material.button.MaterialButton;
 import com.google.android.material.switchmaterial.SwitchMaterial;
 
+import com.jzteam.ledger.accessibility.LedgerAccessibilityService;
+import com.jzteam.ledger.auto.AutoConfig;
 import com.jzteam.ledger.auto.NotifyEventStore;
 import com.jzteam.ledger.auto.NotifySampleLog;
 import com.jzteam.ledger.auto.WechatParser;
@@ -34,6 +47,7 @@ import com.jzteam.ledger.screenshot.ScreenshotProcessor;
 import com.jzteam.ledger.screenshot.ScreenshotRouter;
 import com.jzteam.ledger.service.PayNotificationService;
 import com.jzteam.ledger.service.ScreenshotWatcher;
+import com.jzteam.ledger.sync.SyncManager;
 import com.jzteam.ledger.util.Category;
 import com.jzteam.ledger.util.DbExecutor;
 import com.jzteam.ledger.util.MoneyUtil;
@@ -44,6 +58,7 @@ import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
@@ -79,6 +94,13 @@ public class AutoAccountingActivity extends AppCompatActivity {
     private TextView tvScreenshotLast;
     private boolean bindingScreenshotSwitch;
 
+    private SwitchMaterial swA11y;
+    private TextView tvA11yPermission;
+    private TextView tvA11yLast;
+    private LinearLayout llA11yReason;
+    private TextView tvA11yReason;
+    private boolean bindingA11ySwitch;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -103,6 +125,7 @@ public class AutoAccountingActivity extends AppCompatActivity {
         llPending = findViewById(R.id.ll_pending);
 
         bindScreenshotCard();
+        bindA11yCard();
         findViewById(R.id.btn_open_settings).setOnClickListener(v -> openListenerSettings());
         bindSampleBox();
     }
@@ -117,12 +140,14 @@ public class AutoAccountingActivity extends AppCompatActivity {
             }
             if (!checked) {
                 prefs.setScreenshotEnabled(false);
+                SyncManager.get(this).requestSync();
                 ScreenshotWatcher.stop(this);
                 refreshScreenshotCard();
                 return;
             }
             if (hasScreenshotPermission()) {
                 prefs.setScreenshotEnabled(true);
+                SyncManager.get(this).requestSync();
                 ScreenshotWatcher.start(this);
                 refreshScreenshotCard();
             } else {
@@ -156,10 +181,236 @@ public class AutoAccountingActivity extends AppCompatActivity {
         // 权限被系统回收后，开关不能继续显示为「开」
         if (enabled && !hasScreenshotPermission() && !hasPartialPhotoPermission()) {
             prefs.setScreenshotEnabled(false);
+            SyncManager.get(this).requestSync();
             ScreenshotWatcher.stop(this);
             bindingScreenshotSwitch = true;
             swScreenshot.setChecked(false);
             bindingScreenshotSwitch = false;
+        }
+    }
+
+    // ---------------- 无障碍读屏（默认关闭） ----------------
+
+    private void bindA11yCard() {
+        swA11y = findViewById(R.id.sw_a11y);
+        tvA11yPermission = findViewById(R.id.tv_a11y_permission);
+        tvA11yLast = findViewById(R.id.tv_a11y_last);
+        llA11yReason = findViewById(R.id.ll_a11y_reason);
+        tvA11yReason = findViewById(R.id.tv_a11y_reason);
+        swA11y.setOnCheckedChangeListener((button, checked) -> {
+            if (bindingA11ySwitch) {
+                return;
+            }
+            if (!checked) {
+                // 关掉就是立刻停：pref 先落false，服务下一次事件第一行就会返回；
+                // API 24+ 再把系统里的开关一起关掉，避免「App 关了系统还在跑」。
+                prefs.setA11yEnabled(false);
+                LedgerAccessibilityService.disableIfRunning();
+                refreshA11yCard();
+                return;
+            }
+            if (!prefs.hasA11yConsent()) {
+                // 没读过风险说明就不算同意：先弹说明，用户点「我已了解」才真正打开
+                showA11yConsentDialog();
+                return;
+            }
+            prefs.setA11yEnabled(true);
+            if (!isA11yServiceEnabled()) {
+                Toast.makeText(this, R.string.a11y_enable_first, Toast.LENGTH_SHORT).show();
+                openA11ySettings();
+            }
+            refreshA11yCard();
+        });
+        findViewById(R.id.tv_a11y_open).setOnClickListener(v -> openA11ySettings());
+        findViewById(R.id.tv_a11y_manual).setOnClickListener(v -> showA11yConsentDialog());
+        refreshA11yCard();
+    }
+
+    private void refreshA11yCard() {
+        if (swA11y == null) {
+            return;
+        }
+        boolean enabled = prefs.isA11yEnabled();
+        boolean running = LedgerAccessibilityService.isRunning();
+        boolean authorized = isA11yServiceEnabled();
+        // 系统授权才是「真的开着」。服务进程有时会残留在后台，但系统已经把它从
+        // 无障碍列表里移除（vivo 常见）；只看 isRunning 会误显示「已开启」。
+        // 只有「服务在跑 + 最近真的识别到过交易」才把运行标记当作有效授权，
+        // 兼容个别 ROM 读不到系统列表、但服务实际可用的情况。
+        boolean recentlyWorked = prefs.getA11yLastEventAt() > 0
+                && System.currentTimeMillis() - prefs.getA11yLastEventAt() < 10 * 60_000L;
+        boolean systemOn = authorized || (running && recentlyWorked);
+        boolean masterOn = isSystemA11yMasterEnabled();
+        bindingA11ySwitch = true;
+        swA11y.setChecked(enabled && systemOn);
+        bindingA11ySwitch = false;
+
+        if (systemOn && enabled) {
+            tvA11yPermission.setText(R.string.a11y_permission_on);
+            tvA11yPermission.setTextColor(getColorCompat(R.color.brand_primary));
+        } else if (systemOn) {
+            // 用户可能绕过 App 直接在系统设置里勾了「小账本」；这时系统权限已经给了，
+            // 但还差 App 内这一次确认，不能直接显示为已开启。
+            tvA11yPermission.setText(R.string.a11y_permission_pending);
+            tvA11yPermission.setTextColor(getColorCompat(R.color.brand_primary));
+        } else if (enabled) {
+            // 用户在 App 里开过，系统权限却没了：这不是「没开」，而是被系统关掉/拦截了。
+            // 状态必须说清楚，否则用户会以为自己没点到。
+            tvA11yPermission.setText(R.string.a11y_permission_closed);
+            tvA11yPermission.setTextColor(getColorCompat(R.color.expense_red));
+        } else {
+            tvA11yPermission.setText(R.string.a11y_permission_off);
+            tvA11yPermission.setTextColor(getColorCompat(R.color.expense_red));
+        }
+
+        // 只有「用户想开、系统却没授权」才解释原因；用户自己没开时不打扰。
+        String reason = enabled && !systemOn ? a11yUnavailableReason(masterOn, running) : null;
+        if (llA11yReason != null && tvA11yReason != null) {
+            if (reason == null || reason.isEmpty()) {
+                llA11yReason.setVisibility(View.GONE);
+            } else {
+                tvA11yReason.setText(reason);
+                llA11yReason.setVisibility(View.VISIBLE);
+            }
+        }
+
+        long last = prefs.getA11yLastPostedAt();
+        if (last <= 0) {
+            last = prefs.getA11yLastEventAt();
+        }
+        tvA11yLast.setText(last <= 0 ? getString(R.string.a11y_none) : formatTime(last));
+    }
+
+    /** 系统无障碍总开关是否打开。
+     *  {@link AccessibilityManager#isEnabled()} 在没有服务被勾选时也可能是 false，
+     *  会把手动打开总开关、但还没勾选小账本的情况误判成「总开关被关」；这里直接读
+     *  系统设置里的真实开关值，读不到再退回系统服务判断。 */
+    private boolean isSystemA11yMasterEnabled() {
+        try {
+            return Settings.Secure.getInt(getContentResolver(),
+                    Settings.Secure.ACCESSIBILITY_ENABLED, 0) == 1;
+        } catch (Exception ignored) {
+            AccessibilityManager am =
+                    (AccessibilityManager) getSystemService(Context.ACCESSIBILITY_SERVICE);
+            return am == null || am.isEnabled();
+        }
+    }
+
+    /**
+     * 无障碍用不了的原因。
+     * <p>
+     * 不是所有 ROM 都会拦截第三方无障碍，但国内常见品牌（vivo/iQOO、OPPO/realme、
+     * 小米/Redmi、华为/荣耀等）对后台服务限制更激进；这里按当前品牌给出更具体的说法，
+     * 识别不到品牌时用通用说明，避免只点名单一厂商。
+     */
+    private String a11yUnavailableReason(boolean masterOn, boolean running) {
+        // 总开关关掉、服务也没在跑：直接说总开关。
+        // 服务还在跑但系统授权没了，说明是被系统移除/拦截，优先按品牌解释。
+        if (!masterOn && !running) {
+            return getString(R.string.a11y_reason_master_off);
+        }
+        if (isKnownA11yRestrictiveOem()) {
+            String brand = a11yBrandName();
+            if (!brand.isEmpty()) {
+                return getString(R.string.a11y_reason_oem_current, brand);
+            }
+        }
+        return getString(R.string.a11y_reason_oem_generic);
+    }
+
+    private boolean isKnownA11yRestrictiveOem() {
+        String s = (Build.MANUFACTURER + " " + Build.BRAND).toLowerCase(Locale.ROOT);
+        return s.contains("vivo") || s.contains("iqoo") || s.contains("oppo")
+                || s.contains("realme") || s.contains("oneplus") || s.contains("xiaomi")
+                || s.contains("redmi") || s.contains("huawei") || s.contains("honor")
+                || s.contains("meizu");
+    }
+
+    /** 给用户看的品牌名，尽量用中文/官方写法；识别不到就返回系统原值 */
+    private String a11yBrandName() {
+        String raw = Build.MANUFACTURER;
+        if (raw == null || raw.trim().isEmpty()) {
+            raw = Build.BRAND;
+        }
+        if (raw == null) {
+            return "";
+        }
+        String s = raw.trim();
+        if (s.equalsIgnoreCase("vivo")) return "vivo";
+        if (s.equalsIgnoreCase("iqoo")) return "iQOO";
+        if (s.equalsIgnoreCase("oppo")) return "OPPO";
+        if (s.equalsIgnoreCase("realme")) return "realme";
+        if (s.equalsIgnoreCase("oneplus")) return "一加";
+        if (s.equalsIgnoreCase("xiaomi")) return "小米";
+        if (s.equalsIgnoreCase("redmi")) return "Redmi";
+        if (s.equalsIgnoreCase("honor")) return "荣耀";
+        if (s.equalsIgnoreCase("huawei")) return "华为";
+        if (s.equalsIgnoreCase("meizu")) return "魅族";
+        if (s.equalsIgnoreCase("samsung")) return "三星";
+        return s;
+    }
+
+    private void showA11yConsentDialog() {
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.a11y_consent_title)
+                .setMessage(R.string.a11y_consent_message)
+                .setNegativeButton(R.string.a11y_consent_cancel, (dialog, which) -> refreshA11yCard())
+                .setPositiveButton(R.string.a11y_consent_agree, (dialog, which) -> {
+                    prefs.setA11yConsent(true);
+                    prefs.setA11yEnabled(true);
+                    refreshA11yCard();
+                    if (!isA11yServiceEnabled()) {
+                        openA11ySettings();
+                    }
+                })
+                .show();
+    }
+
+    private void openA11ySettings() {
+        try {
+            startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
+        } catch (RuntimeException e) {
+            Toast.makeText(this, R.string.a11y_settings_missing, Toast.LENGTH_LONG).show();
+        }
+    }
+
+    /** 系统里「小账本」的无障碍开关是否真的开着；与 App 内开关是两个独立条件 */
+    private boolean isA11yServiceEnabled() {
+        try {
+            // 优先问 AccessibilityManager：vivo 等 ROM 会限制第三方读取 Secure 设置，
+            // 只靠 ENABLED_ACCESSIBILITY_SERVICES 会出现「系统已开、页面显示未开启」。
+            AccessibilityManager am = (AccessibilityManager) getSystemService(Context.ACCESSIBILITY_SERVICE);
+            if (am != null) {
+                List<AccessibilityServiceInfo> services =
+                        am.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK);
+                if (services != null) {
+                    String cls = LedgerAccessibilityService.class.getName();
+                    for (AccessibilityServiceInfo info : services) {
+                        ResolveInfo ri = info.getResolveInfo();
+                        if (ri == null || ri.serviceInfo == null) {
+                            continue;
+                        }
+                        ComponentName cn = new ComponentName(ri.serviceInfo.packageName, ri.serviceInfo.name);
+                        if (getPackageName().equals(cn.getPackageName()) && cls.equals(cn.getClassName())) {
+                            return true;
+                        }
+                    }
+                }
+            }
+        } catch (RuntimeException ignored) {
+            // 落到下面的设置读取兜底
+        }
+        try {
+            String enabled = Settings.Secure.getString(getContentResolver(),
+                    Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
+            if (enabled == null) {
+                return false;
+            }
+            String pkg = getPackageName();
+            return enabled.contains(pkg + "/" + LedgerAccessibilityService.class.getName())
+                    || enabled.contains(pkg + "/.accessibility.LedgerAccessibilityService");
+        } catch (RuntimeException e) {
+            return false;
         }
     }
 
@@ -173,7 +424,12 @@ public class AutoAccountingActivity extends AppCompatActivity {
         } else {
             permissions = new String[]{Manifest.permission.READ_EXTERNAL_STORAGE};
         }
-        requestPermissions(permissions, REQ_SCREENSHOT_PERMISSION);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            requestPermissions(permissions, REQ_SCREENSHOT_PERMISSION);
+        } else {
+            // API 21/22 的存储权限是安装时授予的，没有运行时弹窗；这里只刷新状态。
+            refreshScreenshotCard();
+        }
     }
 
     private boolean hasScreenshotPermission() {
@@ -232,6 +488,7 @@ public class AutoAccountingActivity extends AppCompatActivity {
         }
         boolean granted = hasScreenshotPermission() || hasPartialPhotoPermission();
         prefs.setScreenshotEnabled(granted);
+        SyncManager.get(this).requestSync();
         bindingScreenshotSwitch = true;
         swScreenshot.setChecked(granted);
         bindingScreenshotSwitch = false;
@@ -379,6 +636,7 @@ public class AutoAccountingActivity extends AppCompatActivity {
 
     private void refresh() {
         refreshScreenshotCard();
+        refreshA11yCard();
         boolean enabled = listenerEnabled();
         int onRes = enabled ? R.string.auto_status_on : R.string.auto_status_off;
         tvStateWechat.setText(onRes);
@@ -463,11 +721,27 @@ public class AutoAccountingActivity extends AppCompatActivity {
             // 原因单独一行：这一行决定用户点「确认」还是「忽略」，不能被金额/按钮挤掉
             TextView reasonView = row.findViewById(R.id.tv_reason);
             String reason = reasons.get(bill.syncUuid);
+            // 同金额候选 = 疑似重复。只有这一类才反转按钮顺序并给红色提醒；
+            // 其它原因（置信度不足、缺商户）仍按普通待确认处理。
+            boolean duplicate = reason != null && reason.contains("同金额");
             if (reason == null || reason.isEmpty()) {
                 reasonView.setVisibility(View.GONE);
             } else {
                 reasonView.setVisibility(View.VISIBLE);
                 reasonView.setText(getString(R.string.auto_pending_reason, reason));
+                reasonView.setTextColor(getColorCompat(duplicate
+                        ? R.color.expense_red : R.color.text_sub));
+            }
+
+            TextView repeatTag = row.findViewById(R.id.tv_repeat_tag);
+            TextView repeatDetail = row.findViewById(R.id.tv_repeat_detail);
+            LinearLayout dupActions = row.findViewById(R.id.ll_dup_actions);
+            repeatTag.setVisibility(duplicate ? View.VISIBLE : View.GONE);
+            dupActions.setVisibility(duplicate ? View.VISIBLE : View.GONE);
+            if (duplicate) {
+                repeatDetail.setOnClickListener(v -> showDuplicateDetail(bill));
+            } else {
+                repeatDetail.setOnClickListener(null);
             }
 
             TextView amount = row.findViewById(R.id.tv_amount);
@@ -475,11 +749,173 @@ public class AutoAccountingActivity extends AppCompatActivity {
             amount.setTextColor(getColorCompat(bill.isExpense()
                     ? R.color.expense_red : R.color.income_green));
 
-            row.findViewById(R.id.btn_confirm).setOnClickListener(v -> changeStatus(bill.id,
+            LinearLayout actions = row.findViewById(R.id.ll_actions);
+            final MaterialButton btnConfirm;
+            final MaterialButton btnIgnore;
+            if (duplicate) {
+                // 疑似重复：按钮移到下方独立一行，避免挤掉商户和时间；
+                // 忽略在前（黄底黑字），确认在后（红底黑字）。
+                actions.setVisibility(View.GONE);
+                btnIgnore = row.findViewById(R.id.btn_ignore_bottom);
+                btnConfirm = row.findViewById(R.id.btn_confirm_bottom);
+                styleOutline(btnIgnore, R.color.brand_primary);
+                styleSolid(btnConfirm, R.color.expense_red);
+            } else {
+                actions.setVisibility(View.VISIBLE);
+                btnConfirm = row.findViewById(R.id.btn_confirm);
+                btnIgnore = row.findViewById(R.id.btn_ignore);
+                actions.removeView(btnConfirm);
+                actions.addView(btnConfirm, 0);
+                styleText(btnConfirm, R.color.brand_primary);
+                styleText(btnIgnore, R.color.text_sub);
+            }
+
+            btnConfirm.setOnClickListener(v -> changeStatus(bill.id,
                     Bill.STATUS_CONFIRMED, R.string.auto_pending_confirmed));
-            row.findViewById(R.id.btn_ignore).setOnClickListener(v -> changeStatus(bill.id,
+            btnIgnore.setOnClickListener(v -> changeStatus(bill.id,
                     Bill.STATUS_IGNORED, R.string.auto_pending_ignored));
             llPending.addView(row);
+        }
+    }
+
+    /** 重复账单的实心按钮：红底，统一黑字 */
+    private void styleSolid(MaterialButton button, int bgColorRes) {
+        button.setBackgroundTintList(ColorStateList.valueOf(getColorCompat(bgColorRes)));
+        button.setTextColor(getColorCompat(R.color.pending_action_text));
+        button.setStrokeWidth(0);
+        button.setCornerRadius(dp(10));
+        button.setInsetTop(0);
+        button.setInsetBottom(0);
+        button.setPadding(dp(14), 0, dp(14), 0);
+    }
+
+    /** 重复账单的描边按钮：透明底、金色细边、金色文字 */
+    private void styleOutline(MaterialButton button, int colorRes) {
+        button.setBackgroundTintList(ColorStateList.valueOf(Color.argb(18, 232, 197, 106)));
+        button.setTextColor(getColorCompat(colorRes));
+        button.setStrokeWidth(dp(1));
+        button.setStrokeColor(ColorStateList.valueOf(getColorCompat(colorRes)));
+        button.setCornerRadius(dp(10));
+        button.setInsetTop(0);
+        button.setInsetBottom(0);
+        button.setPadding(dp(14), 0, dp(14), 0);
+    }
+
+    /** 普通待确认按钮：透明底，只留文字色 */
+    private void styleText(MaterialButton button, int textColorRes) {
+        button.setBackgroundTintList(ColorStateList.valueOf(Color.TRANSPARENT));
+        button.setTextColor(getColorCompat(textColorRes));
+        button.setStrokeWidth(0);
+        button.setCornerRadius(0);
+        button.setInsetTop(0);
+        button.setInsetBottom(0);
+        button.setPadding(dp(8), 0, dp(8), 0);
+    }
+
+    private int dp(int value) {
+        return Math.round(getResources().getDisplayMetrics().density * value);
+    }
+
+    /**
+     * 弹出「可能重复的账单」详情。
+     * <p>
+     * 待确认原因只记了「附近有 N 笔同金额交易」，没有存候选 id；这里按同样的
+     * 金额 + 商户 + 90 秒窗口重新查一遍，排除当前这笔自身，再展示给用户核对。
+     */
+    private void showDuplicateDetail(final Bill bill) {
+        final long txnTime = bill.txnTime > 0 ? bill.txnTime : bill.createdAt;
+        DbExecutor.io(() -> {
+            List<Bill> found = dao.findCandidates(bill.amount, null, txnTime,
+                    AutoConfig.MATCH_WINDOW_MS);
+            final List<Bill> candidates = new ArrayList<>();
+            if (found != null) {
+                for (Bill b : found) {
+                    if (b.id == bill.id) {
+                        continue;
+                    }
+                    if (b.kind == Bill.KIND_REFUND || b.type != bill.type) {
+                        continue;
+                    }
+                    if (bill.kind != Bill.KIND_NORMAL && b.kind != bill.kind) {
+                        continue;
+                    }
+                    candidates.add(b);
+                }
+            }
+            DbExecutor.main(() -> {
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
+                if (candidates.isEmpty()) {
+                    Toast.makeText(this, R.string.auto_pending_repeat_empty,
+                            Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                showDuplicateSheet(candidates);
+            });
+        });
+    }
+
+    private void showDuplicateSheet(List<Bill> candidates) {
+        View content = getLayoutInflater().inflate(R.layout.sheet_duplicate_detail, null);
+        TextView sub = content.findViewById(R.id.tv_duplicate_sub);
+        sub.setText(getString(R.string.auto_pending_repeat_sheet_sub, candidates.size()));
+
+        LinearLayout list = content.findViewById(R.id.ll_duplicate_candidates);
+        for (Bill b : candidates) {
+            View row = getLayoutInflater().inflate(R.layout.item_duplicate_candidate, list, false);
+
+            TextView title = row.findViewById(R.id.tv_candidate_title);
+            String titleText = b.merchant != null && !b.merchant.isEmpty()
+                    ? b.merchant
+                    : (b.note != null && !b.note.isEmpty()
+                    ? b.note : getString(R.string.auto_pending_repeat_unknown_merchant));
+            title.setText(titleText);
+
+            long t = b.txnTime > 0 ? b.txnTime : b.createdAt;
+            String time = formatTime(t);
+            String metaText = (b.category == null || b.category.isEmpty() ? "" : b.category + " · ")
+                    + time + " · " + getString(R.string.auto_pending_repeat_source,
+                    sourceLabel(b.source));
+            ((TextView) row.findViewById(R.id.tv_candidate_meta)).setText(metaText);
+
+            TextView amount = row.findViewById(R.id.tv_candidate_amount);
+            amount.setText(MoneyUtil.formatWithSign(b.amount, b.type));
+            amount.setTextColor(getColorCompat(b.isExpense()
+                    ? R.color.expense_red : R.color.income_green));
+
+            TextView status = row.findViewById(R.id.tv_candidate_status);
+            if (b.status == Bill.STATUS_CONFIRMED) {
+                status.setText(R.string.auto_pending_repeat_status_confirmed);
+                status.setTextColor(getColorCompat(R.color.income_green));
+            } else if (b.status == Bill.STATUS_PENDING) {
+                status.setText(R.string.auto_pending_repeat_status_pending);
+                status.setTextColor(getColorCompat(R.color.brand_primary));
+            } else {
+                status.setText(R.string.auto_pending_repeat_status_ignored);
+                status.setTextColor(getColorCompat(R.color.text_sub));
+            }
+            list.addView(row);
+        }
+
+        BottomSheetDialog dialog = new BottomSheetDialog(this);
+        dialog.setContentView(content);
+        content.findViewById(R.id.btn_duplicate_ok).setOnClickListener(v -> dialog.dismiss());
+        dialog.show();
+    }
+
+    private String sourceLabel(int source) {
+        switch (source) {
+            case Bill.SOURCE_NOTIFY:
+                return getString(R.string.auto_source_notify);
+            case Bill.SOURCE_SCREENSHOT:
+                return getString(R.string.auto_source_screenshot);
+            case Bill.SOURCE_IMPORT:
+                return getString(R.string.auto_source_import);
+            case Bill.SOURCE_A11Y:
+                return getString(R.string.auto_source_a11y);
+            default:
+                return getString(R.string.auto_source_manual);
         }
     }
 

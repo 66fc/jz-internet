@@ -32,6 +32,8 @@ import androidx.annotation.Nullable;
 public class DbHelper extends SQLiteOpenHelper {
 
     private static final String DB_NAME = "xiaozhangben.db";
+    private static final String DB_PREFIX = "xiaozhangben_";
+    /** v10：游戏化三表（打卡日 / 徽章 / 挑战）。分类、预算、设置的同步由 Prefs 承担，不再建影子表。 */
     private static final int DB_VERSION = 10;
 
     public static final String TABLE_BILL = "bill";
@@ -224,32 +226,6 @@ public class DbHelper extends SQLiteOpenHelper {
             "CREATE INDEX IF NOT EXISTS idx_bill_txn_time ON " + TABLE_BILL + "(" + COL_TXN_TIME + ")";
 
     // ---------------- v10：多实体云同步影子表 + 游戏化表 ----------------
-    /**
-     * 分类 / 预算 / 设置的同步影子表。
-     *
-     * 为什么是「影子表」而不是把 Prefs 搬进 SQLite：界面读写的仍是 Prefs，
-     * 影子表只补 Prefs 缺的两件事——「这一行最后改是什么时候」和「改了还没推」。
-     * 有了这两列，服务端那套「最后写入优先 + 增量回传」才玩得转。
-     */
-    public static final String TABLE_SYNC_CATEGORY = "sync_category";
-    public static final String COL_SC_TYPE = "type";
-    public static final String COL_SC_NAME = "name";
-    public static final String COL_SC_UPDATED_AT = "updated_at";
-    public static final String COL_SC_DIRTY = "dirty";
-    public static final String COL_SC_DELETED = "deleted";
-
-    public static final String TABLE_SYNC_BUDGET = "sync_budget";
-    public static final String COL_SB_YM = "ym";
-    public static final String COL_SB_AMOUNT = "amount";
-    public static final String COL_SB_UPDATED_AT = "updated_at";
-    public static final String COL_SB_DIRTY = "dirty";
-
-    public static final String TABLE_SYNC_SETTING = "sync_setting";
-    public static final String COL_SS_KEY = "key";
-    public static final String COL_SS_VALUE = "value";
-    public static final String COL_SS_UPDATED_AT = "updated_at";
-    public static final String COL_SS_DIRTY = "dirty";
-
     /** 打卡日：与账单解耦，删掉某天的账单不会让打卡消失 */
     public static final String TABLE_STREAK_DAY = "streak_day";
     public static final String COL_SD_DATE = "date";
@@ -275,29 +251,6 @@ public class DbHelper extends SQLiteOpenHelper {
     public static final String COL_CH_UPDATED_AT = "updated_at";
     public static final String COL_CH_DIRTY = "dirty";
     public static final String COL_CH_DELETED = "deleted";
-
-    private static final String SQL_CREATE_SYNC_CATEGORY =
-            "CREATE TABLE IF NOT EXISTS " + TABLE_SYNC_CATEGORY + " (" +
-                    COL_SC_TYPE + " INTEGER NOT NULL, " +
-                    COL_SC_NAME + " TEXT NOT NULL, " +
-                    COL_SC_UPDATED_AT + " INTEGER NOT NULL, " +
-                    COL_SC_DIRTY + " INTEGER NOT NULL DEFAULT 0, " +
-                    COL_SC_DELETED + " INTEGER NOT NULL DEFAULT 0, " +
-                    "PRIMARY KEY(" + COL_SC_TYPE + ", " + COL_SC_NAME + "))";
-
-    private static final String SQL_CREATE_SYNC_BUDGET =
-            "CREATE TABLE IF NOT EXISTS " + TABLE_SYNC_BUDGET + " (" +
-                    COL_SB_YM + " TEXT PRIMARY KEY, " +
-                    COL_SB_AMOUNT + " INTEGER NOT NULL, " +
-                    COL_SB_UPDATED_AT + " INTEGER NOT NULL, " +
-                    COL_SB_DIRTY + " INTEGER NOT NULL DEFAULT 0)";
-
-    private static final String SQL_CREATE_SYNC_SETTING =
-            "CREATE TABLE IF NOT EXISTS " + TABLE_SYNC_SETTING + " (" +
-                    COL_SS_KEY + " TEXT PRIMARY KEY, " +
-                    COL_SS_VALUE + " TEXT, " +
-                    COL_SS_UPDATED_AT + " INTEGER NOT NULL, " +
-                    COL_SS_DIRTY + " INTEGER NOT NULL DEFAULT 0)";
 
     private static final String SQL_CREATE_STREAK_DAY =
             "CREATE TABLE IF NOT EXISTS " + TABLE_STREAK_DAY + " (" +
@@ -326,19 +279,47 @@ public class DbHelper extends SQLiteOpenHelper {
                     COL_CH_DELETED + " INTEGER NOT NULL DEFAULT 0)";
 
     private static DbHelper instance;
-    /** 升级时要从 Prefs 播种影子表，需要 Context */
-    private final Context appContext;
+    /** 当前实例对应的数据库文件名；账号切换时用来判断是否需要关旧库、开新库。 */
+    private final String dbName;
 
+    /**
+     * 按当前登录账号返回独立的 SQLite 库。
+     *
+     * <p>旧版只有一个 xiaozhangben.db。升级后第一个登录的账号领取它，
+     * 其他账号使用 xiaozhangben_&lt;hash&gt;.db；这样 B 登录不会再看到 A 的账单。
+     * 作用域只依赖用户名，不依赖云端 userId：同一个账号先离线后联网仍是同一个库。</p>
+     */
     public static synchronized DbHelper get(Context context) {
-        if (instance == null) {
-            instance = new DbHelper(context.getApplicationContext());
+        Context app = context.getApplicationContext();
+        com.jzteam.ledger.util.Prefs prefs = new com.jzteam.ledger.util.Prefs(app);
+        String scope = prefs.getDbScopeKey();
+        if (scope.isEmpty()) {
+            // 未登录时不要碰旧库，避免退出后残留的界面或后台任务读到上一个账号的数据。
+            scope = "guest";
+        }
+        String primary = prefs.getPrimaryDbScope();
+        if (primary.isEmpty() && !"guest".equals(scope)
+                && !prefs.isLegacyLedgerOwnedByOther()) {
+            // 升级后第一次访问：当前账号接管旧库，存量账单不需要搬家。
+            // 如果旧库明确属于另一个账号，B 不能认领，直接走自己的分库。
+            prefs.claimPrimaryDbScope(scope);
+            primary = scope;
+        }
+        String name = scope.equals(primary)
+                ? DB_NAME
+                : DB_PREFIX + LedgerDbScope.shortHash(scope) + ".db";
+        if (instance == null || !name.equals(instance.dbName)) {
+            if (instance != null) {
+                instance.close();
+            }
+            instance = new DbHelper(app, name);
         }
         return instance;
     }
 
-    private DbHelper(@Nullable Context context) {
-        super(context, DB_NAME, null, DB_VERSION);
-        this.appContext = context == null ? null : context.getApplicationContext();
+    private DbHelper(@Nullable Context context, String dbName) {
+        super(context, dbName, null, DB_VERSION);
+        this.dbName = dbName;
     }
 
     /**
@@ -369,9 +350,6 @@ public class DbHelper extends SQLiteOpenHelper {
         db.execSQL(SQL_CREATE_MERCHANT_RULE);
         db.execSQL(SQL_CREATE_INDEX_BILL_STATUS);
         db.execSQL(SQL_CREATE_INDEX_BILL_TXN_TIME);
-        db.execSQL(SQL_CREATE_SYNC_CATEGORY);
-        db.execSQL(SQL_CREATE_SYNC_BUDGET);
-        db.execSQL(SQL_CREATE_SYNC_SETTING);
         db.execSQL(SQL_CREATE_STREAK_DAY);
         db.execSQL(SQL_CREATE_BADGE);
         db.execSQL(SQL_CREATE_CHALLENGE);
@@ -476,98 +454,11 @@ public class DbHelper extends SQLiteOpenHelper {
             db.execSQL(SQL_CREATE_INDEX_BILL_TXN_TIME);
         }
         if (oldVersion < 10) {
-            db.execSQL(SQL_CREATE_SYNC_CATEGORY);
-            db.execSQL(SQL_CREATE_SYNC_BUDGET);
-            db.execSQL(SQL_CREATE_SYNC_SETTING);
+            // v2.1 游戏化三表。分类 / 预算 / 设置的同步改由 Prefs 自己带时间戳完成，
+            // 不再需要影子表，也就没有播种这一步。
             db.execSQL(SQL_CREATE_STREAK_DAY);
             db.execSQL(SQL_CREATE_BADGE);
             db.execSQL(SQL_CREATE_CHALLENGE);
-            seedSyncShadow(db);
-        }
-    }
-
-    /**
-     * v10 首次升级：把 Prefs 里已有的预算 / 自定义分类 / 白名单设置播种进影子表。
-     *
-     * 全部标脏（dirty=1）：老设备升级前这些值从没上过云，播种后第一次同步就会整批推上去。
-     * 只在影子表为空时播种，避免重复升级把远端刚落库的值又覆盖成旧的。
-     */
-    private void seedSyncShadow(SQLiteDatabase db) {
-        if (appContext == null) {
-            return;
-        }
-        if (hasRows(db, TABLE_SYNC_CATEGORY) || hasRows(db, TABLE_SYNC_BUDGET)
-                || hasRows(db, TABLE_SYNC_SETTING)) {
-            return;
-        }
-        android.content.SharedPreferences sp =
-                appContext.getSharedPreferences(com.jzteam.ledger.util.Prefs.FILE, Context.MODE_PRIVATE);
-        long now = System.currentTimeMillis();
-
-        for (java.util.Map.Entry<String, ?> entry : sp.getAll().entrySet()) {
-            String key = entry.getKey();
-            Object value = entry.getValue();
-            if (key == null || value == null
-                    || !key.startsWith(com.jzteam.ledger.util.Prefs.KEY_BUDGET_PREFIX)
-                    || !(value instanceof Long)) {
-                continue;
-            }
-            String ym = key.substring(com.jzteam.ledger.util.Prefs.KEY_BUDGET_PREFIX.length());
-            if (ym.isEmpty()) {
-                continue;
-            }
-            android.content.ContentValues cv = new android.content.ContentValues();
-            cv.put(COL_SB_YM, ym);
-            cv.put(COL_SB_AMOUNT, (Long) value);
-            cv.put(COL_SB_UPDATED_AT, now);
-            cv.put(COL_SB_DIRTY, 1);
-            db.insertWithOnConflict(TABLE_SYNC_BUDGET, null, cv, SQLiteDatabase.CONFLICT_REPLACE);
-        }
-
-        for (int type = 0; type <= 1; type++) {
-            String raw = sp.getString(com.jzteam.ledger.util.Prefs.KEY_CUSTOM_PREFIX + type, "");
-            if (raw == null || raw.isEmpty()) {
-                continue;
-            }
-            for (String name : raw.split("\n")) {
-                String trimmed = name.trim();
-                if (trimmed.isEmpty()
-                        || com.jzteam.ledger.util.Prefs.checkCategoryName(trimmed) != null) {
-                    continue;
-                }
-                android.content.ContentValues cv = new android.content.ContentValues();
-                cv.put(COL_SC_TYPE, type);
-                cv.put(COL_SC_NAME, trimmed);
-                cv.put(COL_SC_UPDATED_AT, now);
-                cv.put(COL_SC_DIRTY, 1);
-                cv.put(COL_SC_DELETED, 0);
-                db.insertWithOnConflict(TABLE_SYNC_CATEGORY, null, cv, SQLiteDatabase.CONFLICT_REPLACE);
-            }
-        }
-
-        for (String key : com.jzteam.ledger.util.Prefs.SYNCED_SETTING_KEYS) {
-            if (!sp.contains(key)) {
-                continue;
-            }
-            String value = com.jzteam.ledger.util.Prefs.stringifySetting(sp, key);
-            if (value == null) {
-                continue;
-            }
-            android.content.ContentValues cv = new android.content.ContentValues();
-            cv.put(COL_SS_KEY, key);
-            cv.put(COL_SS_VALUE, value);
-            cv.put(COL_SS_UPDATED_AT, now);
-            cv.put(COL_SS_DIRTY, 1);
-            db.insertWithOnConflict(TABLE_SYNC_SETTING, null, cv, SQLiteDatabase.CONFLICT_REPLACE);
-        }
-    }
-
-    private boolean hasRows(SQLiteDatabase db, String table) {
-        Cursor cursor = db.rawQuery("SELECT 1 FROM " + table + " LIMIT 1", null);
-        try {
-            return cursor.moveToFirst();
-        } finally {
-            cursor.close();
         }
     }
 

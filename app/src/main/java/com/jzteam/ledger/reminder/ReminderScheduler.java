@@ -7,6 +7,7 @@ import android.content.Intent;
 import android.os.Build;
 import android.util.Log;
 
+import com.jzteam.ledger.sync.SyncManager;
 import com.jzteam.ledger.util.Prefs;
 
 import java.util.Calendar;
@@ -51,12 +52,14 @@ public final class ReminderScheduler {
     /** 打开提醒：写 Prefs + 立刻排闹钟，返回是否用上了「精确闹钟」 */
     public static boolean setReminder(Context context, int hour, int minute) {
         new Prefs(context).setReminder(true, hour, minute);
+        SyncManager.get(context).requestSync();
         return scheduleDaily(context, hour, minute);
     }
 
     /** 关闭提醒：清开关 + 取消闹钟。三步都要做，缺一步都会留下幽灵闹钟 */
     public static void disable(Context context) {
         new Prefs(context).setReminderEnabled(false);
+        SyncManager.get(context).requestSync();
         cancel(context);
     }
 

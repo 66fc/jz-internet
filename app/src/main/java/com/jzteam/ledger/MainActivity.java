@@ -181,6 +181,10 @@ public class MainActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
 
         prefs = new Prefs(this);
+        if (!prefs.canAccessLocalLedger()) {
+            showLedgerOwnerBlocked();
+            return;
+        }
         Category.refresh(this);
         // 开机/升级后闹钟会丢，进应用时按 Prefs 恢复一次（幂等）
         ReminderScheduler.applyFromPrefs(this);
@@ -359,6 +363,7 @@ public class MainActivity extends AppCompatActivity {
         swJob.setChecked(prefs.isMonthlyJobEnabled());
         swJob.setOnCheckedChangeListener((button, checked) -> {
             prefs.setMonthlyJobEnabled(checked);
+            SyncManager.get(this).requestSync();
             if (checked) {
                 StatsJobScheduler.scheduleMonthly(this);
                 Toast.makeText(this, R.string.stats_service_scheduled, Toast.LENGTH_SHORT).show();
@@ -394,6 +399,25 @@ public class MainActivity extends AppCompatActivity {
     protected void onSaveInstanceState(@NonNull Bundle outState) {
         super.onSaveInstanceState(outState);
         outState.putInt("section", currentSection);
+    }
+
+    /**
+     * 本机账本已经属于另一个云账号：不能继续加载账单，否则 B 能直接看到 A 的数据。
+     * 退出当前账号并回到登录页，只允许原账号重新登录。
+     */
+    private void showLedgerOwnerBlocked() {
+        prefs.logout();
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.ledger_owner_blocked_title)
+                .setMessage(R.string.ledger_owner_blocked_message)
+                .setCancelable(false)
+                .setPositiveButton(android.R.string.ok, (dialog, which) -> {
+                    Intent intent = new Intent(this, LoginActivity.class);
+                    intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+                    startActivity(intent);
+                    finish();
+                })
+                .show();
     }
 
     /**
@@ -1051,6 +1075,19 @@ public class MainActivity extends AppCompatActivity {
                 R.string.account_logout_yes, true, () -> {
                     // 令牌要在 prefs.logout() 清掉之前取出来
                     final String token = prefs.getCloudToken();
+                    // 退出登录必须把每日提醒与月度统计 Job 一起停掉：
+                    // 闹钟只认 isReminderEnabled()，不认登录态——不取消的话，
+                    // 之后每天仍会把「本月还剩 ¥xxx」推到锁屏通知栏，
+                    // 多用户共用设备时等于泄露账单金额，而且此时点通知也进不去首页。
+                    // 注意顺序：先写当前账号的 Prefs，再 logout；分账号后 logout 会切到 guest。
+                    ReminderScheduler.disable(this);
+                    // Job 同理；开关也一起关掉，否则重新登录后 UI 显示「已开启」
+                    // 而 Job 早已被取消，状态对不上
+                    prefs.setMonthlyJobEnabled(false);
+                    SyncManager.get(this).requestSync();
+                    StatsJobScheduler.cancel(this);
+                    // 云同步的周期任务也要停：没令牌时它每次都会立刻失败，白唤醒
+                    SyncJobScheduler.cancel(this);
                     prefs.logout();
                     // 顺带把服务端这条令牌作废：只删本地的话，令牌还能用满 30 天。
                     // 异步执行，失败也不拦退出流程。
@@ -1060,17 +1097,6 @@ public class MainActivity extends AppCompatActivity {
                                         com.jzteam.ledger.net.AuthClient.DEFAULT_BASE_URL)
                                         .logout(token)).start();
                     }
-                    // 退出登录必须把每日提醒与月度统计 Job 一起停掉：
-                    // 闹钟只认 isReminderEnabled()，不认登录态——不取消的话，
-                    // 之后每天仍会把「本月还剩 ¥xxx」推到锁屏通知栏，
-                    // 多用户共用设备时等于泄露账单金额，而且此时点通知也进不去首页。
-                    ReminderScheduler.disable(this);
-                    // Job 同理；开关也一起关掉，否则重新登录后 UI 显示「已开启」
-                    // 而 Job 早已被取消，状态对不上
-                    prefs.setMonthlyJobEnabled(false);
-                    StatsJobScheduler.cancel(this);
-                    // 云同步的周期任务也要停：没令牌时它每次都会立刻失败，白唤醒
-                    SyncJobScheduler.cancel(this);
                     Intent intent = new Intent(MainActivity.this, LoginActivity.class);
                     intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
                     startActivity(intent);
@@ -1886,6 +1912,7 @@ public class MainActivity extends AppCompatActivity {
         view.findViewById(R.id.btn_cat_bills_sort).setOnClickListener(v ->
                 SortSheet.show(this, prefs.getBillOrder(), order -> {
                     prefs.setBillOrder(order);
+                    SyncManager.get(this).requestSync();
                     sortLabel.setText(SortSheet.label(this, order));
                     // 首页两个列表也跟随同一个排序
                     refreshAll();
@@ -2050,6 +2077,7 @@ public class MainActivity extends AppCompatActivity {
 
         view.findViewById(R.id.btn_budget_clear).setOnClickListener(v -> {
             prefs.setBudget(currentMonth, 0L);
+            SyncManager.get(this).requestSync();
             Toast.makeText(this, R.string.budget_cleared_toast, Toast.LENGTH_SHORT).show();
             dialog.dismiss();
             refreshAll();
@@ -2063,6 +2091,7 @@ public class MainActivity extends AppCompatActivity {
                 return;
             }
             prefs.setBudget(currentMonth, fen);
+            SyncManager.get(this).requestSync();
             Toast.makeText(this, R.string.budget_saved_toast, Toast.LENGTH_SHORT).show();
             dialog.dismiss();
             refreshAll();

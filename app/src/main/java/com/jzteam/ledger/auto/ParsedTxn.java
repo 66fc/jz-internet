@@ -35,6 +35,13 @@ public class ParsedTxn {
     public int kind = Bill.KIND_NORMAL;
     /** 交易时间（毫秒）；通知自带时间优先，否则用通知到达时间 */
     public long txnTime;
+    /**
+     * 交易时间是否为推断值。
+     * <p>
+     * true 表示通知里没写时间，txnTime 实际是「通知到达时间」。去重层必须知道这件事：
+     * 推断时间参与指纹会让同一笔交易的两次推送因为到达时刻不同而永远判不出重复。
+     */
+    public boolean timeInferred = true;
     /** 官方订单号 / 凭证号，拿得到就去重与对账优先用它 */
     public String orderNo;
 
