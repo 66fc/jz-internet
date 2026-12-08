@@ -16,9 +16,15 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -29,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.jzteam.ledger.AddBillActivity
 import com.jzteam.ledger.db.Bill
@@ -38,6 +45,8 @@ import com.jzteam.ledger.ui.city.CityPickerActivity
 import com.jzteam.ledger.ui.mood.MascotBrain
 import com.jzteam.ledger.ui.theme.LedgerTheme
 import com.jzteam.ledger.util.Category
+import com.jzteam.ledger.util.DateUtil
+import com.jzteam.ledger.util.Prefs
 import java.util.concurrent.Executors
 
 /**
@@ -51,6 +60,8 @@ class HomeActivity : ComponentActivity() {
     private val io = Executors.newSingleThreadExecutor()
     private var state by mutableStateOf<HomeUiState?>(null)
     private var showChallengeDialog by mutableStateOf(false)
+    private var showBudgetDialog by mutableStateOf(false)
+    private var showBadgeDialog by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -68,6 +79,8 @@ class HomeActivity : ComponentActivity() {
                         // 其余 Tab 还在旧版 XML 里，先回主界面，阶段 2 后续把主界面也换成 Compose
                         onNavClick = { finish() },
                         onChallengeClick = { showChallengeDialog = true },
+                        onBudgetClick = { showBudgetDialog = true },
+                        onBadgeClick = { showBadgeDialog = true },
                         onDismissCelebration = { state = current.copy(celebration = null) }
                     )
                     if (showChallengeDialog) {
@@ -76,6 +89,19 @@ class HomeActivity : ComponentActivity() {
                             onDismiss = { showChallengeDialog = false },
                             onCreate = { code, title, target -> createChallenge(code, title, target) },
                             onGiveUp = { uuid -> giveUp(uuid) }
+                        )
+                    }
+                    if (showBudgetDialog) {
+                        BudgetDialog(
+                            currentCents = current.budgetCents,
+                            onDismiss = { showBudgetDialog = false },
+                            onSave = { cents -> saveBudget(cents) }
+                        )
+                    }
+                    if (showBadgeDialog) {
+                        BadgeDialog(
+                            earnedCodes = current.badgeCodes,
+                            onDismiss = { showBadgeDialog = false }
                         )
                     }
                 }
@@ -122,6 +148,19 @@ class HomeActivity : ComponentActivity() {
             SyncManager.get(applicationContext).requestSync()
             val loaded = HomeRepository(applicationContext).load()
             runOnUiThread { state = loaded }
+        }
+    }
+
+    /** 预算跟着 Prefs 走，云同步会把这一项一起推上去 */
+    private fun saveBudget(cents: Long) {
+        io.execute {
+            Prefs(applicationContext).setBudget(DateUtil.currentMonth(), cents)
+            SyncManager.get(applicationContext).requestSync()
+            val loaded = HomeRepository(applicationContext).load()
+            runOnUiThread {
+                state = loaded
+                say(if (cents > 0L) "预算设好了，茶杯满上～" else "预算已清空")
+            }
         }
     }
 }
@@ -274,6 +313,145 @@ private fun ChipRow(labels: List<String>, selected: Int, onSelect: (Int) -> Unit
                     },
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                 )
+            }
+        }
+    }
+}
+
+/** 预算弹层：点场景里的茶杯进来改本月预算 */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun BudgetDialog(
+    currentCents: Long,
+    onDismiss: () -> Unit,
+    onSave: (Long) -> Unit
+) {
+    var text by remember {
+        mutableStateOf(if (currentCents > 0L) (currentCents / 100).toString() else "")
+    }
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            shape = RoundedCornerShape(24.dp),
+            color = MaterialTheme.colorScheme.surface
+        ) {
+            Column(modifier = Modifier.padding(20.dp).fillMaxWidth()) {
+                Text(text = "本月预算", style = MaterialTheme.typography.titleLarge)
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = "桌上那只茶杯的水位就是这个月的额度",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(12.dp))
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { input -> text = input.filter { it.isDigit() || it == '.' } },
+                    label = { Text("金额（元）") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(Modifier.height(16.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    Text(
+                        text = "取消",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.clickable { onDismiss() }
+                    )
+                    Text(
+                        text = "　保存",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.clickable {
+                            val yuan = text.toDoubleOrNull() ?: 0.0
+                            onSave((yuan * 100).toLong())
+                            onDismiss()
+                        }
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** 徽章墙：点场景里的贴纸进来，12 枚徽章的达成情况 */
+@Composable
+private fun BadgeDialog(
+    earnedCodes: List<String>,
+    onDismiss: () -> Unit
+) {
+    val all = remember { GamifyEngine.allBadges() }
+    val earnedCount = all.count { earnedCodes.contains(it.code) }
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            shape = RoundedCornerShape(24.dp),
+            color = MaterialTheme.colorScheme.surface
+        ) {
+            Column(modifier = Modifier.padding(20.dp).fillMaxWidth()) {
+                Text(text = "徽章", style = MaterialTheme.typography.titleLarge)
+                Text(
+                    text = "已达成 " + earnedCount + " / " + all.size,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(10.dp))
+                // 列表自己滚，标题和按钮留在外面
+                Column(
+                    modifier = Modifier
+                        .heightIn(max = 340.dp)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    all.forEach { info ->
+                        val has = earnedCodes.contains(info.code)
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(text = badgeEmoji(info.code), fontSize = 18.sp)
+                            Spacer(Modifier.width(10.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = info.name,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = if (has) {
+                                        MaterialTheme.colorScheme.onSurface
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    }
+                                )
+                                Text(
+                                    text = info.desc,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Text(
+                                text = if (has) "已达成" else "未达成",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (has) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                }
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    Text(
+                        text = "知道了",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.clickable { onDismiss() }
+                    )
+                }
             }
         }
     }

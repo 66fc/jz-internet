@@ -97,9 +97,12 @@ class HomeRepository(private val context: Context) {
                 icon = categoryIcon(bill.category)            )
         }
 
+        // 徽章：庆祝与头图贴纸共用这一份，按达成时间倒序
+        val badgeCodes = game.queryBadges(true)
+            .sortedByDescending { it.achievedAt }
+            .map { it.code }
         // 庆祝：阶段涨了 / 徽章多了才放，放完把游标推上去，保证只庆祝一次
-        val badgeCount = game.queryBadges(true).size
-        val celebration = buildCelebration(prefs, game, stage, badgeCount, today)
+        val celebration = buildCelebration(prefs, badgeCodes, stage, today)
 
         // 小满主动冒泡：每天最多 2 次，关掉开关后不再主动说话
         val talkEnabled = prefs.isMascotTalkEnabled
@@ -134,7 +137,8 @@ class HomeRepository(private val context: Context) {
             celebration = celebration,
             cityLabel = prefs.weatherCityName ?: "",
             billCount = billCount,
-            nextStageCount = GamifyEngine.nextStageCount(stage)
+            nextStageCount = GamifyEngine.nextStageCount(stage),
+            badgeCodes = badgeCodes
         )
     }
 
@@ -152,11 +156,11 @@ class HomeRepository(private val context: Context) {
 
     private fun buildCelebration(
         prefs: Prefs,
-        game: GameDao,
+        badgeCodes: List<String>,
         stage: Int,
-        badgeCount: Int,
         today: String
     ): CelebrationUi? {
+        val badgeCount = badgeCodes.size
         val lastStage = prefs.lastSeenStage
         val lastBadges = prefs.lastSeenBadgeCount
         val stageUp = stage > lastStage
@@ -168,10 +172,7 @@ class HomeRepository(private val context: Context) {
             return null
         }
         val names = if (newBadges > 0) {
-            game.queryBadges(true)
-                .sortedByDescending { it.achievedAt }
-                .take(newBadges)
-                .map { GamifyEngine.badgeName(it.code) }
+            badgeCodes.take(newBadges).map { GamifyEngine.badgeName(it) }
         } else {
             emptyList()
         }

@@ -12,12 +12,15 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -39,22 +42,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jzteam.ledger.R
-import com.jzteam.ledger.ui.mood.BehaviorMood
+import com.jzteam.ledger.gamify.GamifyEngine
 import com.jzteam.ledger.ui.mood.MascotPose
 import com.jzteam.ledger.ui.mood.Mood
 import com.jzteam.ledger.ui.mood.MoodEngine
@@ -99,7 +102,9 @@ data class HomeUiState(
     val celebration: CelebrationUi? = null,
     val cityLabel: String = "",
     val billCount: Long = 0L,
-    val nextStageCount: Long = -1L
+    val nextStageCount: Long = -1L,
+    /** 已获得的徽章 code，按达成时间倒序；成长阶段（stage_n）也算在内 */
+    val badgeCodes: List<String> = emptyList()
 ) {
     /** 预算使用率；预算为 0 时按 0 处理，避免除零 */
     val budgetRatio: Double
@@ -114,6 +119,9 @@ private fun formatYuan(cents: Long): String {
     return sign + "¥" + (value / 100) + "." + (value % 100).toString().padStart(2, '0')
 }
 
+/** 场景图比例 4:3（1080x810）；场景里所有叠层都按这个比例取分数定位 */
+private const val SCENE_ASPECT = 1080f / 810f
+
 /**
  * 头图选择：超支强制下雨（行为优先），其次才是真实天气与时段。
  * P0 只有晨/昏/夜/雨四张，白天暂用晨图，P1 补齐后再细分。
@@ -125,25 +133,56 @@ private fun heroRes(mood: Mood): Int = when {
     else -> R.drawable.hero_morning
 }
 
-private fun mascotRes(pose: MascotPose): Int = when (pose) {
-    MascotPose.HAPPY -> R.drawable.mascot_happy
-    MascotPose.REMIND -> R.drawable.mascot_remind
-    MascotPose.SLEEP -> R.drawable.mascot_sleep
-    MascotPose.CHEER -> R.drawable.mascot_cheer
+/** 场景里的小满用透明底抠图，站在账本上 */
+private fun mascotCutRes(pose: MascotPose): Int = when (pose) {
+    MascotPose.HAPPY -> R.drawable.mascot_happy_cut
+    MascotPose.REMIND -> R.drawable.mascot_remind_cut
+    MascotPose.SLEEP -> R.drawable.mascot_sleep_cut
+    MascotPose.CHEER -> R.drawable.mascot_cheer_cut
 }
 
-private fun stageRes(stage: Int): Int = when (stage.coerceIn(1, 4)) {
-    1 -> R.drawable.stage_1_sprout
-    2 -> R.drawable.stage_2_leaf
-    3 -> R.drawable.stage_3_flower
-    else -> R.drawable.stage_4_fruit
+/** 成长阶段 = 窗台盆栽：芽 / 叶 / 花 / 果 */
+private fun plantRes(stage: Int): Int = when (stage.coerceIn(1, 4)) {
+    1 -> R.drawable.plant_1
+    2 -> R.drawable.plant_2
+    3 -> R.drawable.plant_3
+    else -> R.drawable.plant_4
 }
 
-private fun stageName(stage: Int): String = when (stage.coerceIn(1, 4)) {
-    1 -> "萌芽"
-    2 -> "长叶"
-    3 -> "开花"
-    else -> "结果"
+/** 预算 = 桌上茶杯的水位：空杯 / 少 / 半 / 满 / 溢出；没设预算就是空杯 */
+private fun cupRes(budgetCents: Long, ratio: Double): Int = when {
+    budgetCents <= 0L -> R.drawable.cup_1
+    ratio > 1.0 -> R.drawable.cup_5
+    ratio >= 0.75 -> R.drawable.cup_4
+    ratio >= 0.45 -> R.drawable.cup_3
+    ratio > 0.0 -> R.drawable.cup_2
+    else -> R.drawable.cup_1
+}
+
+private fun budgetTag(state: HomeUiState): String = when {
+    state.budgetCents <= 0L -> "设个预算 ›"
+    state.budgetRatio > 1.0 -> "超支 " + formatYuan(state.expenseCents - state.budgetCents)
+    else -> "预算 " + (state.budgetRatio * 100).toInt() + "%"
+}
+
+private fun plantTag(state: HomeUiState): String =
+    "连续 " + state.streakDays + " 天 · 第 " + state.stage + " 阶段"
+
+/** 徽章贴纸上的图形，与旧页面的 emoji 图标语言保持一致 */
+internal fun badgeEmoji(code: String): String = when (code) {
+    GamifyEngine.BADGE_FIRST_BILL -> "🧾"
+    GamifyEngine.BADGE_STREAK_7 -> "📅"
+    GamifyEngine.BADGE_STREAK_30 -> "🌙"
+    GamifyEngine.BADGE_STREAK_100 -> "💯"
+    GamifyEngine.BADGE_BUDGET_KEPT -> "🎯"
+    GamifyEngine.BADGE_CATEGORY_MASTER -> "🗂"
+    GamifyEngine.BADGE_FIRST_SCREENSHOT -> "📸"
+    GamifyEngine.BADGE_EARLY_BIRD -> "🌅"
+    GamifyEngine.BADGE_NIGHT_OWL -> "🦉"
+    GamifyEngine.BADGE_FIRST_INCOME -> "💰"
+    GamifyEngine.BADGE_FIRST_IMPORT -> "📥"
+    GamifyEngine.BADGE_CHALLENGE_FIRST -> "🏅"
+    else -> "🏅"
 }
 
 @Composable
@@ -155,6 +194,8 @@ fun HomeScreen(
     onMascotClick: () -> Unit = {},
     onNavClick: (Int) -> Unit = {},
     onChallengeClick: () -> Unit = {},
+    onBudgetClick: () -> Unit = {},
+    onBadgeClick: () -> Unit = {},
     onDismissCelebration: () -> Unit = {}
 ) {
     val spacing = LocalSpacing.current
@@ -170,15 +211,15 @@ fun HomeScreen(
             Spacer(Modifier.height(12.dp))
             GreetingRow(state, mood)
             Spacer(Modifier.height(spacing.card))
-            HeroCard(state, mood, onCityClick)
-            Spacer(Modifier.height(spacing.card))
-            MascotBubble(state, onMascotClick)
-            Spacer(Modifier.height(spacing.card))
-            BudgetCard(state)
-            Spacer(Modifier.height(spacing.card))
-            StreakCard(state)
-            Spacer(Modifier.height(spacing.card))
-            ChallengeCard(state.challenges, onChallengeClick)
+            SceneHero(
+                state = state,
+                mood = mood,
+                onCityClick = onCityClick,
+                onMascotClick = onMascotClick,
+                onBudgetClick = onBudgetClick,
+                onChallengeClick = onChallengeClick,
+                onBadgeClick = onBadgeClick
+            )
             Spacer(Modifier.height(16.dp))
             if (state.bills.isEmpty()) {
                 EmptyBills()
@@ -227,9 +268,34 @@ private fun GreetingRow(state: HomeUiState, mood: Mood) {
     }
 }
 
+/**
+ * 情境头图：三个模块直接画进场景里，首页不再堆卡片。
+ *
+ * - 预算 = 桌上茶杯的水位（空 / 少 / 半 / 满 / 溢出）
+ * - 成长 = 窗台盆栽（芽 / 叶 / 花 / 果）
+ * - 小满站在账本上说话，气泡就在它头顶
+ * - 挑战便利贴贴在右下角，徽章贴纸贴在桌布左下角
+ *
+ * 点击行为沿用原来的入口：茶杯进预算设置，盆栽与小满进小满互动，
+ * 便利贴开挑战弹层，徽章开徽章墙。
+ */
 @Composable
-private fun HeroCard(state: HomeUiState, mood: Mood, onCityClick: () -> Unit) {
+private fun SceneHero(
+    state: HomeUiState,
+    mood: Mood,
+    onCityClick: () -> Unit,
+    onMascotClick: () -> Unit,
+    onBudgetClick: () -> Unit,
+    onChallengeClick: () -> Unit,
+    onBadgeClick: () -> Unit
+) {
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    // 深色模式不另出图：同一套图压暗，避免两套资源
+    val dim = if (dark) {
+        ColorFilter.colorMatrix(ColorMatrix().apply { setToScale(0.72f, 0.72f, 0.72f, 1f) })
+    } else {
+        null
+    }
     Surface(
         shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.surface,
@@ -237,19 +303,101 @@ private fun HeroCard(state: HomeUiState, mood: Mood, onCityClick: () -> Unit) {
         modifier = Modifier.fillMaxWidth()
     ) {
         Column {
-            Box {
+            BoxWithConstraints(
+                modifier = Modifier.fillMaxWidth().aspectRatio(SCENE_ASPECT)
+            ) {
+                val boxW = maxWidth
+                val boxH = maxHeight
+
                 Image(
                     painter = painterResource(heroRes(mood)),
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxWidth().height(150.dp),
-                    // 深色模式不另出图：同一张图压暗，避免两套资源
-                    colorFilter = if (dark) {
-                        ColorFilter.colorMatrix(ColorMatrix().apply { setToScale(0.72f, 0.72f, 0.72f, 1f) })
-                    } else {
-                        null
-                    }
+                    modifier = Modifier.fillMaxSize(),
+                    colorFilter = dim
                 )
+
+                // 盆栽在窗台上，离镜头远，先画；茶杯在桌上，后画压住它
+                SceneSprite(
+                    res = plantRes(state.stage),
+                    label = "小满成长",
+                    boxW = boxW,
+                    boxH = boxH,
+                    widthFraction = 0.13f,
+                    centerX = 0.66f,
+                    baseY = 0.60f,
+                    colorFilter = dim,
+                    onClick = onMascotClick
+                )
+                SceneTag(
+                    text = plantTag(state),
+                    boxW = boxW,
+                    boxH = boxH,
+                    centerX = 0.40f,
+                    topY = 0.34f,
+                    maxWidthFraction = 0.46f,
+                    onClick = onMascotClick
+                )
+
+                SceneSprite(
+                    res = cupRes(state.budgetCents, state.budgetRatio),
+                    label = "本月预算",
+                    boxW = boxW,
+                    boxH = boxH,
+                    widthFraction = 0.145f,
+                    centerX = 0.56f,
+                    baseY = 0.74f,
+                    colorFilter = dim,
+                    onClick = onBudgetClick
+                )
+                SceneTag(
+                    text = budgetTag(state),
+                    boxW = boxW,
+                    boxH = boxH,
+                    centerX = 0.56f,
+                    topY = 0.77f,
+                    maxWidthFraction = 0.30f,
+                    onClick = onBudgetClick
+                )
+
+                SceneSprite(
+                    res = mascotCutRes(state.mascotPose),
+                    label = "小满",
+                    boxW = boxW,
+                    boxH = boxH,
+                    widthFraction = 0.17f,
+                    centerX = 0.26f,
+                    baseY = 0.74f,
+                    colorFilter = dim,
+                    onClick = onMascotClick
+                )
+                if (state.mascotLine.isNotBlank()) {
+                    SceneBubble(
+                        text = state.mascotLine,
+                        boxW = boxW,
+                        boxH = boxH,
+                        leftFraction = 0.03f,
+                        topFraction = 0.03f,
+                        widthFraction = 0.50f,
+                        tailFraction = 0.42f,
+                        onClick = onMascotClick
+                    )
+                }
+
+                SceneBadges(
+                    codes = state.badgeCodes,
+                    boxW = boxW,
+                    boxH = boxH,
+                    onClick = onBadgeClick
+                )
+
+                SceneNote(
+                    challenges = state.challenges,
+                    boxW = boxW,
+                    boxH = boxH,
+                    onClick = onChallengeClick
+                )
+
                 // 城市入口：天气是手动选的，点这里去换城市
                 Surface(
                     shape = RoundedCornerShape(999.dp),
@@ -302,267 +450,257 @@ private fun SummaryCell(label: String, value: String, valueColor: Color) {
 }
 
 /**
- * 小满冒泡：关掉开关或今天已经说完两句时整块隐藏。
- * 连点 5 次触发彩蛋（叶子抖动 + 一句话）。
+ * 场景里的一个物件：按宽度分数取尺寸，底边对齐 baseY、水平居中于 centerX。
+ * 点按区域比图大一圈，小物件也点得中。
  */
 @Composable
-private fun MascotBubble(state: HomeUiState, onMascotClick: () -> Unit) {
-    if (state.mascotLine.isBlank()) {
-        return
-    }
-    var taps by remember { mutableStateOf(0) }
-    Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surface,
-        shadowElevation = 4.dp,
-        modifier = Modifier.fillMaxWidth()
+private fun SceneSprite(
+    res: Int,
+    label: String,
+    boxW: Dp,
+    boxH: Dp,
+    widthFraction: Float,
+    centerX: Float,
+    baseY: Float,
+    colorFilter: ColorFilter?,
+    onClick: () -> Unit
+) {
+    val painter = painterResource(res)
+    val intrinsic = painter.intrinsicSize
+    val aspect = if (intrinsic.width > 0f) intrinsic.height / intrinsic.width else 1f
+    val width = boxW * widthFraction
+    val height = width * aspect
+    val hitW = width + 18.dp
+    val hitH = height + 18.dp
+    Box(
+        modifier = Modifier
+            .offset(x = boxW * centerX - hitW / 2, y = boxH * baseY - hitH)
+            .size(width = hitW, height = hitH)
+            .clickable { onClick() },
+        contentAlignment = Alignment.BottomCenter
     ) {
-        Row(
-            modifier = Modifier
-                .padding(12.dp)
-                .clickable {
-                    taps += 1
-                    if (taps >= 5) {
-                        taps = 0
-                        onMascotClick()
-                    }
-                },
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Image(
-                painter = painterResource(mascotRes(state.mascotPose)),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .size(56.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(Color.White)
-                    .rotate(if (taps > 0) taps * 4f else 0f)
-            )
-            Spacer(Modifier.width(12.dp))
-            Text(
-                text = state.mascotLine,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
-}
-
-@Composable
-private fun BudgetCard(state: HomeUiState) {
-    val ratio = state.budgetRatio
-    val over = ratio > 1.0
-    Surface(
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surface,
-        shadowElevation = 4.dp,
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Row(
-            modifier = Modifier.padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            BudgetCup(
-                ratio = ratio.toFloat(),
-                over = over,
-                modifier = Modifier.size(width = 64.dp, height = 72.dp)
-            )
-            Spacer(Modifier.width(16.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = if (state.budgetCents > 0) {
-                        "本月预算 " + formatYuan(state.budgetCents)
-                    } else {
-                        "还没设预算"
-                    },
-                    style = MaterialTheme.typography.bodyLarge
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = when {
-                        state.budgetCents <= 0L -> "在「我的」里设一个吧"
-                        over -> "已超支 " + formatYuan(state.expenseCents - state.budgetCents)
-                        else -> "还剩 " + formatYuan(state.budgetCents - state.expenseCents)
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = if (over) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            Text(
-                text = (ratio * 100).toInt().toString() + "%",
-                fontSize = 18.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = if (over) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
-            )
-        }
-    }
-}
-
-/**
- * 预算水杯：水位 = 已用比例，超支时水从杯口溢出。
- * 水位用 400ms 缓动，遵守动效 token。
- */
-@Composable
-private fun BudgetCup(ratio: Float, over: Boolean, modifier: Modifier = Modifier) {
-    val level by animateFloatAsState(
-        targetValue = ratio.coerceIn(0f, 1f),
-        animationSpec = tween(durationMillis = 400)
-    )
-    val water = if (over) LedgerColors.Clay else LedgerColors.Sky
-    val wall = MaterialTheme.colorScheme.outline
-
-    Canvas(modifier = modifier) {
-        val cupWidth = size.width * 0.7f
-        val cupHeight = size.height * 0.72f
-        val left = (size.width - cupWidth) / 2f
-        val top = size.height - cupHeight
-        val radius = CornerRadius(12f, 12f)
-
-        val waterTop = top + cupHeight * (1f - level)
-        drawRoundRect(
-            color = water.copy(alpha = 0.85f),
-            topLeft = Offset(left, waterTop),
-            size = Size(cupWidth, cupHeight - (waterTop - top)),
-            cornerRadius = radius
+        Image(
+            painter = painter,
+            contentDescription = label,
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.width(width).height(height),
+            colorFilter = colorFilter
         )
-        drawRoundRect(
-            color = wall,
-            topLeft = Offset(left, top),
-            size = Size(cupWidth, cupHeight),
-            cornerRadius = radius,
-            style = Stroke(width = 3f)
-        )
-        if (over) {
-            // 溢出：杯口两侧各挂两滴水
-            val dropY = top - 6f
-            drawCircle(color = water, radius = 4f, center = Offset(left - 4f, dropY))
-            drawCircle(color = water, radius = 3f, center = Offset(left + cupWidth + 4f, dropY + 6f))
-            drawCircle(color = water, radius = 2.5f, center = Offset(left + cupWidth / 2f, dropY - 4f))
-        }
     }
 }
 
+/** 场景里的小标签：半透明胶囊，跟在物件旁边把数字说清楚 */
 @Composable
-private fun StreakCard(state: HomeUiState) {
-    Surface(
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surface,
-        shadowElevation = 4.dp,
-        modifier = Modifier.fillMaxWidth()
+private fun SceneTag(
+    text: String,
+    boxW: Dp,
+    boxH: Dp,
+    centerX: Float,
+    topY: Float,
+    maxWidthFraction: Float,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .offset(x = boxW * centerX - boxW * maxWidthFraction / 2, y = boxH * topY)
+            .width(boxW * maxWidthFraction),
+        contentAlignment = Alignment.TopCenter
     ) {
-        Row(
-            modifier = Modifier.padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
+        Surface(
+            shape = RoundedCornerShape(999.dp),
+            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.86f),
+            modifier = Modifier.clickable { onClick() }
         ) {
-            Image(
-                painter = painterResource(stageRes(state.stage)),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .size(56.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(Color.White)
-            )
-            Spacer(Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "连续记账 " + state.streakDays + " 天",
-                    style = MaterialTheme.typography.bodyLarge
-                )
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = "小满 · " + stageName(state.stage) + stageHint(state),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
             Text(
-                text = "第 " + state.stage + " 阶段",
+                text = text,
                 style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
             )
         }
     }
 }
 
-/** 距离下一阶段还差多少笔；已满级不显示 */
-private fun stageHint(state: HomeUiState): String {
-    if (state.nextStageCount <= 0L) {
-        return ""
+/** 小满的话：头顶的气泡，尾巴指向小满 */
+@Composable
+private fun SceneBubble(
+    text: String,
+    boxW: Dp,
+    boxH: Dp,
+    leftFraction: Float,
+    topFraction: Float,
+    widthFraction: Float,
+    tailFraction: Float,
+    onClick: () -> Unit
+) {
+    val bubbleColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)
+    Box(
+        modifier = Modifier
+            .offset(x = boxW * leftFraction, y = boxH * topFraction)
+            .width(boxW * widthFraction)
+    ) {
+        Surface(
+            shape = RoundedCornerShape(14.dp),
+            color = bubbleColor,
+            modifier = Modifier.clickable { onClick() }
+        ) {
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+            )
+        }
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .offset(x = boxW * widthFraction * tailFraction, y = 5.dp)
+                .size(10.dp)
+                .rotate(45f)
+                .background(bubbleColor)
+        )
     }
-    val remain = (state.nextStageCount - state.billCount).coerceAtLeast(0L)
-    return "，再记 " + remain + " 笔长大"
-
 }
 
+/** 徽章贴纸：最多贴三枚，多了给个 +N */
 @Composable
-private fun ChallengeCard(challenges: List<ChallengeUi>, onChallengeClick: () -> Unit) {
-    Surface(
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surface,
-        shadowElevation = 4.dp,
-        modifier = Modifier.fillMaxWidth()
+private fun SceneBadges(
+    codes: List<String>,
+    boxW: Dp,
+    boxH: Dp,
+    onClick: () -> Unit
+) {
+    val earned = codes.filterNot { it.startsWith("stage_") }
+    Box(
+        modifier = Modifier
+            .offset(x = boxW * 0.03f, y = boxH * 0.855f)
+            .clickable { onClick() }
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+        if (earned.isEmpty()) {
+            Surface(
+                shape = RoundedCornerShape(999.dp),
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.86f)
+            ) {
+                Text(
+                    text = "🏅 还没有徽章",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                )
+            }
+        } else {
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(text = "小挑战", style = MaterialTheme.typography.bodyLarge)
-                Text(
-                    text = if (challenges.isEmpty()) "立一个 ›" else "管理 ›",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.clickable { onChallengeClick() }
-                )
-            }
-            if (challenges.isEmpty()) {
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = "给自己立个小目标，比如「每天记 3 笔」",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            } else {
-                challenges.take(2).forEach { row ->
-                    Spacer(Modifier.height(10.dp))
-                    Column {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(text = row.title, style = MaterialTheme.typography.bodyMedium)
-                            Text(
-                                text = challengeValue(row, row.progress) + " / " +
-                                    challengeValue(row, row.target) + " " + row.unit,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        Spacer(Modifier.height(6.dp))
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(8.dp)
-                                .clip(RoundedCornerShape(4.dp))
-                                .background(MaterialTheme.colorScheme.surfaceVariant)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth(row.ratio)
-                                    .height(8.dp)
-                                    .clip(RoundedCornerShape(4.dp))
-                                    .background(
-                                        if (row.done) LedgerColors.Leaf else MaterialTheme.colorScheme.primary
-                                    )
-                            )
-                        }
+                earned.take(3).forEach { code ->
+                    Box(
+                        modifier = Modifier
+                            .size(24.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFFFFF3D6)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(text = badgeEmoji(code), fontSize = 13.sp)
+                    }
+                }
+                if (earned.size > 3) {
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.86f)
+                    ) {
+                        Text(
+                            text = "+" + (earned.size - 3),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                        )
                     }
                 }
             }
         }
+    }
+}
+
+/** 挑战便利贴：钉在场景右下角，写着当前挑战与进度 */
+@Composable
+private fun SceneNote(
+    challenges: List<ChallengeUi>,
+    boxW: Dp,
+    boxH: Dp,
+    onClick: () -> Unit
+) {
+    val first = challenges.firstOrNull()
+    // 便利贴是纸，深色下换一套暗纸色，不然会亮得刺眼
+    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val paper = if (dark) Color(0xFF3B3324) else Color(0xFFFFF6DC)
+    val titleInk = if (dark) Color(0xFFC9B88E) else Color(0xFF9A7B3F)
+    val ink = if (dark) Color(0xFFEDE3CC) else Color(0xFF4A3F33)
+    val subInk = if (dark) Color(0xFFB9AC93) else Color(0xFF8A7B66)
+    val track = if (dark) Color(0xFF54493A) else Color(0xFFEADFC4)
+    val pin = if (dark) Color(0xFFB5452F) else Color(0xFFD4503C)
+    Box(
+        modifier = Modifier
+            .offset(x = boxW * 0.715f, y = boxH * 0.66f)
+            .width(boxW * 0.265f)
+            .rotate(-3f)
+            .clip(RoundedCornerShape(6.dp))
+            .background(paper)
+            .clickable { onClick() }
+            .padding(horizontal = 8.dp, vertical = 7.dp)
+    ) {
+        Column {
+            Text(text = "小挑战", fontSize = 9.sp, color = titleInk)
+            Spacer(Modifier.height(2.dp))
+            if (first == null) {
+                Text(text = "立一个 ›", fontSize = 11.sp, color = ink)
+            } else {
+                Text(
+                    text = first.title,
+                    fontSize = 11.sp,
+                    color = ink,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(Modifier.height(4.dp))
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(4.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(track)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(first.ratio)
+                            .height(4.dp)
+                            .background(if (first.done) LedgerColors.Leaf else LedgerColors.Clay)
+                    )
+                }
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = challengeValue(first, first.progress) + " / " +
+                        challengeValue(first, first.target) + " " + first.unit,
+                    fontSize = 9.sp,
+                    color = subInk,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+        // 图钉
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .offset(y = (-3).dp)
+                .size(7.dp)
+                .clip(CircleShape)
+                .background(pin)
+        )
     }
 }
 
