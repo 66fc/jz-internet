@@ -12,4 +12,9 @@ public class SyncRequest {
     public List<CategoryDto> categories = new ArrayList<>();
     public List<BudgetDto> budgets = new ArrayList<>();
     public List<SettingDto> settings = new ArrayList<>();
+
+    // ---- v2.1 游戏化：老客户端不会带这三个字段，缺省即空列表 ----
+    public List<StreakDayDto> streakDays = new ArrayList<>();
+    public List<BadgeDto> badges = new ArrayList<>();
+    public List<ChallengeDto> challenges = new ArrayList<>();
 }

@@ -53,6 +53,15 @@ public class DateUtil {
         return MONTH.get().format(c.getTime());
     }
 
+    /** 在 yyyy-MM-dd 上加减天数，delta 可为负 */
+    public static String shiftDay(String day, int delta) {
+        Calendar c = Calendar.getInstance();
+        c.set(parseYear(day), parseMonth(day) - 1, parseDay(day), 0, 0, 0);
+        c.set(Calendar.MILLISECOND, 0);
+        c.add(Calendar.DAY_OF_MONTH, delta);
+        return DAY.get().format(c.getTime());
+    }
+
     /**
      * 展示用的格式化挪到了 {@link DateFormat}（要读 strings.xml，得有 Context）。
      * 这里只保留纯逻辑，保证本类不依赖 Android、能直接跑 JUnit。
@@ -71,6 +80,14 @@ public class DateUtil {
             return Integer.parseInt(ym.substring(5, 7));
         } catch (Exception e) {
             return Calendar.getInstance().get(Calendar.MONTH) + 1;
+        }
+    }
+
+    public static int parseDay(String day) {
+        try {
+            return Integer.parseInt(day.substring(8, 10));
+        } catch (Exception e) {
+            return Calendar.getInstance().get(Calendar.DAY_OF_MONTH);
         }
     }
 }

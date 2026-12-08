@@ -27,7 +27,8 @@ public class Prefs {
     private static final String KEY_SALT_SUFFIX = "_salt";
     private static final String KEY_HASH_SUFFIX = "_hash";
 
-    private static final String KEY_BUDGET_PREFIX = "budget_";
+    /** 预算按月份存：key = budget_2026-12。DbHelper 播种同步影子表时也要用，所以公开 */
+    public static final String KEY_BUDGET_PREFIX = "budget_";
 
     // ---------------- 云端账号（登录令牌由服务端签发） ----------------
     private static final String KEY_CLOUD_TOKEN = "cloud_token";
@@ -60,9 +61,12 @@ public class Prefs {
     }
 
     private final SharedPreferences sp;
+    /** 写设置时顺手把同步影子表标脏，需要 Context */
+    private final Context appContext;
 
     public Prefs(Context context) {
-        sp = context.getApplicationContext().getSharedPreferences(FILE, Context.MODE_PRIVATE);
+        this.appContext = context.getApplicationContext();
+        sp = appContext.getSharedPreferences(FILE, Context.MODE_PRIVATE);
     }
 
     // ---------------- 账号 ----------------
@@ -206,11 +210,13 @@ public class Prefs {
 
     public void setBudget(String ym, long fen) {
         sp.edit().putLong(KEY_BUDGET_PREFIX + ym, fen).apply();
+        new com.jzteam.ledger.db.MetaDao(appContext).markBudget(ym, fen);
     }
 
     // ---------------- 自定义分类 ----------------
 
-    private static final String KEY_CUSTOM_PREFIX = "custom_cat_";
+    /** 自定义分类：key = custom_cat_0（支出）/ custom_cat_1（收入），值用 \n 拼接 */
+    public static final String KEY_CUSTOM_PREFIX = "custom_cat_";
 
     /** 分类名长度上限，与 sheet_input.xml 的 android:maxLength 保持一致 */
     public static final int CATEGORY_NAME_MAX_LENGTH = 6;
@@ -284,6 +290,14 @@ public class Prefs {
             sb.append(s.trim());
         }
         sp.edit().putString(KEY_CUSTOM_PREFIX + type, sb.toString()).apply();
+        // 同步影子表按「整份列表」对账：新增的标脏，消失的打墓碑
+        java.util.List<String> written = new java.util.ArrayList<>();
+        for (String s : sb.toString().split("\n")) {
+            if (!s.isEmpty()) {
+                written.add(s);
+            }
+        }
+        new com.jzteam.ledger.db.MetaDao(appContext).syncCategoryList(type, written);
     }
 
     // ---------------- 外观 ----------------
@@ -311,10 +325,14 @@ public class Prefs {
                 .putInt(KEY_REMINDER_HOUR, hour)
                 .putInt(KEY_REMINDER_MINUTE, minute)
                 .apply();
+        markSetting(KEY_REMINDER_ENABLED, enabled ? "1" : "0");
+        markSetting(KEY_REMINDER_HOUR, String.valueOf(hour));
+        markSetting(KEY_REMINDER_MINUTE, String.valueOf(minute));
     }
 
     public void setReminderEnabled(boolean enabled) {
         sp.edit().putBoolean(KEY_REMINDER_ENABLED, enabled).apply();
+        markSetting(KEY_REMINDER_ENABLED, enabled ? "1" : "0");
     }
 
     // ---------------- 每月 1 号自动统计 ----------------
@@ -325,6 +343,7 @@ public class Prefs {
 
     public void setMonthlyJobEnabled(boolean enabled) {
         sp.edit().putBoolean(KEY_MONTHLY_JOB, enabled).apply();
+        markSetting(KEY_MONTHLY_JOB, enabled ? "1" : "0");
     }
 
     // ---------------- 通知监听 ----------------
@@ -336,7 +355,7 @@ public class Prefs {
 
     // ---------------- 账单列表排序 ----------------
 
-    private static final String KEY_BILL_ORDER = "bill_order";
+    public static final String KEY_BILL_ORDER = "bill_order";
 
     /** 首页列表与分类账单共用的排序，默认日期倒序 */
     public int getBillOrder() {
@@ -345,6 +364,7 @@ public class Prefs {
 
     public void setBillOrder(int order) {
         sp.edit().putInt(KEY_BILL_ORDER, order).apply();
+        markSetting(KEY_BILL_ORDER, String.valueOf(order));
     }
 
     /**
@@ -373,7 +393,7 @@ public class Prefs {
 
     // ---------------- 截图记账 ----------------
 
-    private static final String KEY_SCREENSHOT_ENABLED = "screenshot_enabled";
+    public static final String KEY_SCREENSHOT_ENABLED = "screenshot_enabled";
     /**
      * 已经扫描到的相册最大 ID。只存这个游标，重启后接着扫新图，
      * 不再把最近一小时的历史截图全部重新 OCR 一遍。
@@ -387,6 +407,7 @@ public class Prefs {
 
     public void setScreenshotEnabled(boolean enabled) {
         sp.edit().putBoolean(KEY_SCREENSHOT_ENABLED, enabled).apply();
+        markSetting(KEY_SCREENSHOT_ENABLED, enabled ? "1" : "0");
     }
 
     /** 没有游标时返回 -1，表示下次启动需要补扫最近一段时间的截图 */
@@ -432,5 +453,222 @@ public class Prefs {
 
     public void setLastSyncError(String message) {
         sp.edit().putString(KEY_LAST_SYNC_ERROR, message == null ? "" : message).apply();
+    }
+
+    // ---------------- 天气城市（v2.1，跟着云同步走）----------------
+
+    /** 手动选定的城市名；不申请定位，所以由用户在设置页自己选 */
+    public static final String KEY_WEATHER_CITY_NAME = "weather_city_name";
+    public static final String KEY_WEATHER_CITY_LAT = "weather_city_lat";
+    public static final String KEY_WEATHER_CITY_LON = "weather_city_lon";
+
+    /** 「小满的话」总开关：关掉后首页不再主动冒泡（跟着云同步走） */
+    public static final String KEY_MASCOT_TALK = "mascot_talk";
+
+    /**
+     * 参与云同步的设置键白名单。
+     *
+     * 令牌、设备号、同步游标、账号哈希、截图扫描游标这些「本机状态」绝不能同步：
+     * 换设备同步过来会直接把人踢下线或让增量游标错乱。
+     */
+    public static final String[] SYNCED_SETTING_KEYS = {
+            KEY_REMINDER_ENABLED, KEY_REMINDER_HOUR, KEY_REMINDER_MINUTE,
+            KEY_MONTHLY_JOB, KEY_BILL_ORDER, KEY_SCREENSHOT_ENABLED,
+            KEY_WEATHER_CITY_NAME, KEY_WEATHER_CITY_LAT, KEY_WEATHER_CITY_LON,
+            KEY_MASCOT_TALK
+    };
+
+    private static final int KIND_BOOL = 0;
+    private static final int KIND_INT = 1;
+    private static final int KIND_STRING = 2;
+
+    public static boolean isSyncedSetting(String key) {
+        if (key == null) {
+            return false;
+        }
+        for (String k : SYNCED_SETTING_KEYS) {
+            if (k.equals(key)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static int settingKind(String key) {
+        switch (key) {
+            case KEY_REMINDER_ENABLED:
+            case KEY_MONTHLY_JOB:
+            case KEY_SCREENSHOT_ENABLED:
+            case KEY_MASCOT_TALK:
+                return KIND_BOOL;
+            case KEY_REMINDER_HOUR:
+            case KEY_REMINDER_MINUTE:
+            case KEY_BILL_ORDER:
+                return KIND_INT;
+            default:
+                return KIND_STRING;
+        }
+    }
+
+    /** 读出白名单设置并转成同步用的字符串；不在白名单里返回 null */
+    public static String stringifySetting(SharedPreferences sp, String key) {
+        if (sp == null || !isSyncedSetting(key)) {
+            return null;
+        }
+        int kind = settingKind(key);
+        if (kind == KIND_BOOL) {
+            return sp.getBoolean(key, false) ? "1" : "0";
+        }
+        if (kind == KIND_INT) {
+            return String.valueOf(sp.getInt(key, 0));
+        }
+        return sp.getString(key, "");
+    }
+
+    /**
+     * 落远端设置：直接写 SharedPreferences，不走 setter。
+     *
+     * setter 会顺手把行标脏，那样刚拉下来的值下一轮又被推回去，两台设备来回打乒乓。
+     */
+    public static void writeSettingRaw(SharedPreferences sp, String key, String value) {
+        if (sp == null || value == null || !isSyncedSetting(key)) {
+            return;
+        }
+        SharedPreferences.Editor editor = sp.edit();
+        int kind = settingKind(key);
+        if (kind == KIND_BOOL) {
+            editor.putBoolean(key, "1".equals(value) || "true".equalsIgnoreCase(value));
+        } else if (kind == KIND_INT) {
+            try {
+                editor.putInt(key, Integer.parseInt(value.trim()));
+            } catch (NumberFormatException e) {
+                return;
+            }
+        } else {
+            editor.putString(key, value);
+        }
+        editor.apply();
+    }
+
+    /** 本地改了白名单设置：标脏，等同步推上去 */
+    private void markSetting(String key, String value) {
+        if (!isSyncedSetting(key)) {
+            return;
+        }
+        new com.jzteam.ledger.db.MetaDao(appContext).markSetting(key, value);
+    }
+
+    /** 手动选定的城市名；没选过返回 null，界面据此引导用户去选 */
+    public String getWeatherCityName() {
+        return sp.getString(KEY_WEATHER_CITY_NAME, null);
+    }
+
+    public double getWeatherCityLat() {
+        return parseDouble(sp.getString(KEY_WEATHER_CITY_LAT, null));
+    }
+
+    public double getWeatherCityLon() {
+        return parseDouble(sp.getString(KEY_WEATHER_CITY_LON, null));
+    }
+
+    private static double parseDouble(String raw) {
+        if (raw == null || raw.trim().isEmpty()) {
+            return Double.NaN;
+        }
+        try {
+            return Double.parseDouble(raw.trim());
+        } catch (NumberFormatException e) {
+            return Double.NaN;
+        }
+    }
+
+    /** 用户在设置页选了城市：写本地 + 标脏，别的设备同步后也用这个城市 */
+    public void setWeatherCity(String name, double lat, double lon) {
+        String latText = String.valueOf(lat);
+        String lonText = String.valueOf(lon);
+        sp.edit()
+                .putString(KEY_WEATHER_CITY_NAME, name)
+                .putString(KEY_WEATHER_CITY_LAT, latText)
+                .putString(KEY_WEATHER_CITY_LON, lonText)
+                .apply();
+        markSetting(KEY_WEATHER_CITY_NAME, name);
+        markSetting(KEY_WEATHER_CITY_LAT, latText);
+        markSetting(KEY_WEATHER_CITY_LON, lonText);
+    }
+
+    // ---------------- v2.1：小满与天气缓存 ----------------
+
+    /** 「小满的话」默认开启；关掉后首页只保留被动响应，不再主动冒泡 */
+    public boolean isMascotTalkEnabled() {
+        return sp.getBoolean(KEY_MASCOT_TALK, true);
+    }
+
+    public void setMascotTalkEnabled(boolean enabled) {
+        sp.edit().putBoolean(KEY_MASCOT_TALK, enabled).apply();
+        markSetting(KEY_MASCOT_TALK, enabled ? "1" : "0");
+    }
+
+    // 天气缓存、庆祝游标、冒泡计数都是「本机此刻的状态」，故意不在同步白名单里：
+    // 换台设备同步过去只会把别人的缓存覆盖过来，没有任何意义。
+
+    private static final String KEY_WEATHER_CACHE_CODE = "weather_cache_code";
+    private static final String KEY_WEATHER_CACHE_TEMP = "weather_cache_temp";
+    private static final String KEY_WEATHER_CACHE_AT = "weather_cache_at";
+
+    public int getWeatherCacheCode() {
+        return sp.getInt(KEY_WEATHER_CACHE_CODE, -1);
+    }
+
+    public double getWeatherCacheTemp() {
+        return parseDouble(sp.getString(KEY_WEATHER_CACHE_TEMP, null));
+    }
+
+    public long getWeatherCacheAt() {
+        return sp.getLong(KEY_WEATHER_CACHE_AT, 0L);
+    }
+
+    public void setWeatherCache(int code, double temp, long fetchedAt) {
+        sp.edit()
+                .putInt(KEY_WEATHER_CACHE_CODE, code)
+                .putString(KEY_WEATHER_CACHE_TEMP, String.valueOf(temp))
+                .putLong(KEY_WEATHER_CACHE_AT, fetchedAt)
+                .apply();
+    }
+
+    private static final String KEY_LAST_SEEN_STAGE = "last_seen_stage";
+    private static final String KEY_LAST_SEEN_BADGES = "last_seen_badge_count";
+
+    /** 上次进首页时看到的成长阶段：涨了就在首页放庆祝动效 */
+    public int getLastSeenStage() {
+        return sp.getInt(KEY_LAST_SEEN_STAGE, 1);
+    }
+
+    public void setLastSeenStage(int stage) {
+        sp.edit().putInt(KEY_LAST_SEEN_STAGE, stage).apply();
+    }
+
+    /** 上次进首页时看到的徽章数：涨了就提示「拿到新徽章」 */
+    public int getLastSeenBadgeCount() {
+        return sp.getInt(KEY_LAST_SEEN_BADGES, 0);
+    }
+
+    public void setLastSeenBadgeCount(int count) {
+        sp.edit().putInt(KEY_LAST_SEEN_BADGES, count).apply();
+    }
+
+    private static final String KEY_BUBBLE_DAY = "mascot_bubble_day";
+    private static final String KEY_BUBBLE_COUNT = "mascot_bubble_count";
+
+    /** 今天已经主动冒泡几次（方案上限 2 次，跨天自动归零） */
+    public int getBubbleCountToday(String today) {
+        if (!today.equals(sp.getString(KEY_BUBBLE_DAY, ""))) {
+            return 0;
+        }
+        return sp.getInt(KEY_BUBBLE_COUNT, 0);
+    }
+
+    public void bumpBubbleCount(String today) {
+        int count = getBubbleCountToday(today) + 1;
+        sp.edit().putString(KEY_BUBBLE_DAY, today).putInt(KEY_BUBBLE_COUNT, count).apply();
     }
 }

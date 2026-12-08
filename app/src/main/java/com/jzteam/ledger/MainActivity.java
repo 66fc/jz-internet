@@ -316,6 +316,26 @@ public class MainActivity extends AppCompatActivity {
         profilePage.findViewById(R.id.row_profile_auto)
                 .setOnClickListener(v -> startActivity(
                         new Intent(MainActivity.this, AutoAccountingActivity.class)));
+        // 水彩版首页（真实数据）：阶段 2 起替换阶段 1 的样板
+        profilePage.findViewById(R.id.row_profile_ui_sample)
+                .setOnClickListener(v -> startActivity(
+                        new Intent(MainActivity.this,
+                                com.jzteam.ledger.ui.home.HomeActivity.class)));
+        // 天气城市：手动选，不申请定位；城市写进 settings，跟着云同步走
+        profilePage.findViewById(R.id.row_profile_weather_city)
+                .setOnClickListener(v -> startActivity(
+                        new Intent(MainActivity.this,
+                                com.jzteam.ledger.ui.city.CityPickerActivity.class)));
+        // 小满的话：关掉后首页不再主动冒泡（设置跟着云同步走）
+        profilePage.findViewById(R.id.row_profile_mascot)
+                .setOnClickListener(v -> {
+                    prefs.setMascotTalkEnabled(!prefs.isMascotTalkEnabled());
+                    com.jzteam.ledger.sync.SyncManager.get(this).requestSync();
+                    bindProfile();
+                    android.widget.Toast.makeText(this,
+                            prefs.isMascotTalkEnabled() ? "小满会继续和你说话" : "小满先安静一会儿",
+                            android.widget.Toast.LENGTH_SHORT).show();
+                });
         profilePage.findViewById(R.id.row_profile_privacy)
                 .setOnClickListener(v -> showPrivacyPolicy());
         profilePage.findViewById(R.id.row_profile_clear)
@@ -482,6 +502,17 @@ public class MainActivity extends AppCompatActivity {
         tvProfileCategoryCount.setText(customCount == 0
                 ? getString(R.string.category_builtin_only)
                 : getString(R.string.category_custom_count, customCount));
+
+        // 天气城市 / 小满的话：两行都是 v2.1 新增，控件可能还没 inflate 完，判空再写
+        TextView tvCity = profilePage.findViewById(R.id.tv_profile_city);
+        if (tvCity != null) {
+            String city = prefs.getWeatherCityName();
+            tvCity.setText(city == null || city.isEmpty() ? "未设置" : city);
+        }
+        TextView tvMascot = profilePage.findViewById(R.id.tv_profile_mascot);
+        if (tvMascot != null) {
+            tvMascot.setText(prefs.isMascotTalkEnabled() ? "开" : "关");
+        }
 
         boolean notifyOn = isNotificationListenerEnabled();
         tvProfileNotifyState.setText(notifyOn

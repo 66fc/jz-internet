@@ -12,4 +12,9 @@ public class SyncResponse {
     public List<CategoryDto> categories = new ArrayList<>();
     public List<BudgetDto> budgets = new ArrayList<>();
     public List<SettingDto> settings = new ArrayList<>();
+
+    // ---- v2.1 游戏化 ----
+    public List<StreakDayDto> streakDays = new ArrayList<>();
+    public List<BadgeDto> badges = new ArrayList<>();
+    public List<ChallengeDto> challenges = new ArrayList<>();
 }

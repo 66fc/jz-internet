@@ -721,7 +721,54 @@ public class AddBillActivity extends AppCompatActivity {
         Toast.makeText(this, R.string.add_toast_saved, Toast.LENGTH_SHORT).show();
         // 记完这一笔就把同步排上（1.5 秒防抖，连续记几笔只推一次）
         SyncManager.get(this).requestSync();
+        // 游戏化：打卡 / 成长阶段 / 徽章 / 挑战。里面有 DB 查询，放子线程；失败绝不能影响记账
+        final Bill savedBill = bill;
+        new Thread(() -> {
+            try {
+                com.jzteam.ledger.gamify.GamifyEngine.Result result =
+                        com.jzteam.ledger.gamify.GamifyEngine.onBillSaved(getApplicationContext(), savedBill);
+                if (!result.isEmpty()) {
+                    // 打卡、徽章、挑战都进了云同步，有新东西就再排一次
+                    SyncManager.get(getApplicationContext()).requestSync();
+                }
+                String tip = buildGamifyTip(result);
+                if (tip != null) {
+                    runOnUiThread(() -> Toast.makeText(getApplicationContext(), tip, Toast.LENGTH_SHORT).show());
+                }
+            } catch (Exception e) {
+                android.util.Log.w("AddBillActivity", "gamify failed: " + e);
+            }
+        }).start();
         finish();
+    }
+
+    /** 记完这一笔的游戏化反馈；没有新东西返回 null */
+    private String buildGamifyTip(com.jzteam.ledger.gamify.GamifyEngine.Result result) {
+        if (result.isEmpty()) {
+            return null;
+        }
+        StringBuilder sb = new StringBuilder();
+        if (result.newStage > 0) {
+            sb.append("小满长到「")
+                    .append(com.jzteam.ledger.gamify.GamifyEngine.stageName(result.newStage))
+                    .append("」啦");
+        }
+        for (String code : result.newBadges) {
+            if (sb.length() > 0) {
+                sb.append(" · ");
+            }
+            sb.append("新徽章：").append(com.jzteam.ledger.gamify.GamifyEngine.badgeName(code));
+        }
+        for (String title : result.completedChallenges) {
+            if (sb.length() > 0) {
+                sb.append(" · ");
+            }
+            sb.append("完成挑战「").append(title).append("」");
+        }
+        if (sb.length() == 0 && result.checkedIn) {
+            sb.append("今日打卡成功");
+        }
+        return sb.length() > 0 ? sb.toString() : null;
     }
 
     private void confirmDelete() {

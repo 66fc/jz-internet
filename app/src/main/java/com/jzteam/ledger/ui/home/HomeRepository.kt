@@ -1,0 +1,249 @@
+package com.jzteam.ledger.ui.home
+
+import android.content.Context
+import com.jzteam.ledger.db.Bill
+import com.jzteam.ledger.db.BillDao
+import com.jzteam.ledger.db.GameDao
+import com.jzteam.ledger.gamify.GamifyEngine
+import com.jzteam.ledger.net.WeatherFetcher
+import com.jzteam.ledger.ui.mood.MascotBrain
+import com.jzteam.ledger.ui.mood.MascotPose
+import com.jzteam.ledger.ui.mood.MoodEngine
+import com.jzteam.ledger.ui.mood.WeatherKind
+import com.jzteam.ledger.util.Category
+import com.jzteam.ledger.util.DateUtil
+import com.jzteam.ledger.util.Prefs
+import java.util.Calendar
+
+/** 首页挑战卡片的一行 */
+data class ChallengeUi(
+    val uuid: String,
+    val code: String,
+    val title: String,
+    val target: Long,
+    val progress: Long,
+    val unit: String,
+    val done: Boolean
+) {
+    val ratio: Float
+        get() = if (target <= 0L) 0f else (progress.toFloat() / target.toFloat()).coerceIn(0f, 1f)
+}
+
+/** 成长庆祝：阶段提升 / 新徽章时在首页放一次 */
+data class CelebrationUi(
+    val stage: Int,
+    val stageName: String,
+    val line: String,
+    val badges: List<String>
+)
+
+/**
+ * 首页真实数据源。
+ *
+ * 样板阶段用的是写死的假数据，这里换成真读：账单汇总来自 BillDao，
+ * 预算/城市/小满开关来自 Prefs，打卡与徽章来自 GameDao，天气来自 Open-Meteo。
+ *
+ * 所有方法都必须在子线程调用（DB 查询 + 天气请求）。
+ */
+class HomeRepository(private val context: Context) {
+
+    fun load(): HomeUiState {
+        val dao = BillDao(context)
+        val game = GameDao(context)
+        val prefs = Prefs(context)
+        val today = DateUtil.today()
+        val ym = DateUtil.currentMonth()
+        // 分类表（含用户自定义分类）要先刷新，否则图标会落回默认
+        Category.refresh(context)
+
+        val expense = dao.sumByMonth(ym, Bill.TYPE_EXPENSE)
+        val income = dao.sumByMonth(ym, Bill.TYPE_INCOME)
+        val budget = prefs.getBudget(ym)
+        val streak = game.currentStreak(today)
+        val stage = game.stage()
+        val billCount = dao.count().toLong()
+
+        // 天气：没选城市 / 没网 / 失败一律降级为「晴」，绝不影响记账
+        val snapshot = WeatherFetcher.load(context)
+        val weather = if (snapshot == null) WeatherKind.SUNNY else MoodEngine.weatherOf(snapshot.wmoCode)
+        val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+        val ratio = if (budget <= 0L) 0.0 else expense.toDouble() / budget.toDouble()
+        val mood = MoodEngine.of(hour, weather, ratio, streak)
+
+        // 挑战：先重算进度（跨天、换设备都要重算），再读出来展示
+        GamifyEngine.refreshChallenges(context)
+        val challenges = game.queryActiveChallenges().map { row ->
+            ChallengeUi(
+                uuid = row.uuid,
+                code = row.code,
+                title = row.title,
+                target = row.target,
+                progress = row.progress,
+                unit = GamifyEngine.challengeUnit(row.code),
+                done = row.status == GameDao.CHALLENGE_DONE
+            )
+        }
+
+        // 最近有账单的那一天：首页只展示一天，避免长列表
+        val monthExpense = dao.queryByMonth(ym, Bill.TYPE_EXPENSE).filter { it.countsInStats() }
+        val latestDate = monthExpense.mapNotNull { it.date }.maxOrNull()
+        val dayBills = if (latestDate == null) emptyList() else monthExpense.filter { it.date == latestDate }
+        val rows = dayBills.take(6).map { bill ->
+            BillRow(
+                category = bill.category ?: "未分类",
+                merchant = bill.merchant ?: bill.note ?: "",
+                source = sourceLabel(bill.source),
+                amountCents = bill.amount,
+                icon = categoryIcon(bill.category)            )
+        }
+
+        // 庆祝：阶段涨了 / 徽章多了才放，放完把游标推上去，保证只庆祝一次
+        val badgeCount = game.queryBadges(true).size
+        val celebration = buildCelebration(prefs, game, stage, badgeCount, today)
+
+        // 小满主动冒泡：每天最多 2 次，关掉开关后不再主动说话
+        val talkEnabled = prefs.isMascotTalkEnabled
+        var mascotLine = ""
+        var mascotPose = MascotPose.HAPPY
+        if (talkEnabled) {
+            val shown = prefs.getBubbleCountToday(today)
+            if (shown < 2) {
+                prefs.bumpBubbleCount(today)
+                val line = MascotBrain.line(mood, billCount, today.hashCode().toLong() + shown)
+                mascotLine = line.text
+                mascotPose = line.pose
+            }
+        }
+
+        return HomeUiState(
+            userName = prefs.username ?: "",
+            monthLabel = monthLabel(ym),
+            expenseCents = expense,
+            incomeCents = income,
+            budgetCents = budget,
+            streakDays = streak,
+            stage = stage,
+            mascotPose = mascotPose,
+            mascotLine = mascotLine,
+            hour = hour,
+            weather = weather,
+            dayLabel = dayLabel(latestDate, today),
+            dayTotalCents = dayBills.sumOf { it.amount },
+            bills = rows,
+            challenges = challenges,
+            celebration = celebration,
+            cityLabel = prefs.weatherCityName ?: "",
+            billCount = billCount,
+            nextStageCount = GamifyEngine.nextStageCount(stage)
+        )
+    }
+
+    /** 记一笔回来后用：只有小满被戳、或者挑战刚完成时才需要 */
+    fun refreshChallengesOnly(): List<ChallengeUi> {
+        val game = GameDao(context)
+        GamifyEngine.refreshChallenges(context)
+        return game.queryActiveChallenges().map { row ->
+            ChallengeUi(
+                row.uuid, row.code, row.title, row.target, row.progress,
+                GamifyEngine.challengeUnit(row.code), row.status == GameDao.CHALLENGE_DONE
+            )
+        }
+    }
+
+    private fun buildCelebration(
+        prefs: Prefs,
+        game: GameDao,
+        stage: Int,
+        badgeCount: Int,
+        today: String
+    ): CelebrationUi? {
+        val lastStage = prefs.lastSeenStage
+        val lastBadges = prefs.lastSeenBadgeCount
+        val stageUp = stage > lastStage
+        val newBadges = badgeCount - lastBadges
+        if (!stageUp && newBadges <= 0) {
+            // 首次进首页不庆祝，把游标对齐
+            prefs.lastSeenStage = stage
+            prefs.lastSeenBadgeCount = badgeCount
+            return null
+        }
+        val names = if (newBadges > 0) {
+            game.queryBadges(true)
+                .sortedByDescending { it.achievedAt }
+                .take(newBadges)
+                .map { GamifyEngine.badgeName(it.code) }
+        } else {
+            emptyList()
+        }
+        prefs.lastSeenStage = stage
+        prefs.lastSeenBadgeCount = badgeCount
+        val line = if (stageUp) {
+            MascotBrain.stageUp(today.hashCode().toLong()).text
+        } else {
+            MascotBrain.badge(today.hashCode().toLong()).text
+        }
+        return CelebrationUi(
+            stage = stage,
+            stageName = GamifyEngine.stageName(stage),
+            line = line,
+            badges = names
+        )
+    }
+
+    private fun monthLabel(ym: String): String {
+        val month = DateUtil.parseMonth(ym)
+        return month.toString() + "月"
+    }
+
+    private fun dayLabel(date: String?, today: String): String {
+        if (date == null) return ""
+        if (date == today) return "今天"
+        val yesterday = DateUtil.shiftDay(today, -1)
+        if (date == yesterday) return "昨天"
+        return try {
+            val month = date.substring(5, 7).trimStart('0')
+            val day = date.substring(8, 10).trimStart('0')
+            month + "月" + day + "日"
+        } catch (e: Exception) {
+            date
+        }
+    }
+
+    private fun sourceLabel(source: Int): String = when (source) {
+        Bill.SOURCE_NOTIFY -> "通知"
+        Bill.SOURCE_IMPORT -> "导入"
+        Bill.SOURCE_SCREENSHOT -> "截图"
+        else -> "手记"
+    }
+
+    /**
+     * 分类图标：优先用项目自带的分类 emoji（和记账页、统计页保持一致）；
+     * 自定义分类落不到就按关键字猜一个。
+     * 32 枚贴纸风图标包补齐后，这里整体换成 painterResource。
+     */
+    private fun categoryIcon(name: String?): String {
+        if (name.isNullOrBlank()) {
+            return "🧾"
+        }
+        val emoji = Category.emojiOf(Bill.TYPE_EXPENSE, name)
+        if (emoji.isNotBlank() && emoji != "📦") {
+            return emoji
+        }
+        val n = name
+        return when {
+            n.contains("餐") || n.contains("吃") || n.contains("奶茶") || n.contains("咖啡") -> "🍚"
+            n.contains("交通") || n.contains("车") || n.contains("地铁") || n.contains("公交") -> "🚌"
+            n.contains("购") || n.contains("买") || n.contains("超市") -> "🛍️"
+            n.contains("娱乐") || n.contains("游戏") || n.contains("电影") -> "🎮"
+            n.contains("居家") || n.contains("房租") || n.contains("水电") || n.contains("日用") -> "🏠"
+            n.contains("医") || n.contains("药") || n.contains("健康") -> "💊"
+            n.contains("学") || n.contains("书") || n.contains("教育") -> "📚"
+            n.contains("人") || n.contains("礼") || n.contains("红包") -> "🎁"
+            n.contains("旅") || n.contains("酒店") -> "✈️"
+            n.contains("宠") -> "🐾"
+            n.contains("数码") || n.contains("手机") || n.contains("话费") -> "📱"
+            n.contains("工资") || n.contains("收入") || n.contains("奖金") || n.contains("理财") -> "💰"
+            else -> "🧾"
+        }
+    }
+}

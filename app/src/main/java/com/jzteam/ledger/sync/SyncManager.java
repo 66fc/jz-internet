@@ -6,8 +6,11 @@ import android.os.Looper;
 import android.util.Log;
 
 import com.jzteam.ledger.db.BillDao;
+import com.jzteam.ledger.db.GameDao;
+import com.jzteam.ledger.db.MetaDao;
 import com.jzteam.ledger.net.AuthClient;
 import com.jzteam.ledger.net.SyncClient;
+import com.jzteam.ledger.util.Category;
 import com.jzteam.ledger.util.Prefs;
 
 import java.util.ArrayList;
@@ -139,18 +142,34 @@ public final class SyncManager {
         final String token = prefs.getCloudToken();
         final long since = prefs.getLastSync();
         final BillDao dao = new BillDao(app);
+        final MetaDao meta = new MetaDao(app);
+        final GameDao game = new GameDao(app);
 
         new Thread(() -> {
             Result r = new Result();
             try {
                 SyncClient client = new SyncClient(AuthClient.DEFAULT_BASE_URL);
-                SyncClient.SyncResult sr = client.sync(token, since, dao);
+                SyncClient.SyncResult sr = client.sync(token, since, dao, meta, game);
                 r.pushed = sr.pushed;
                 r.deleted = sr.deleted;
-                r.applied = dao.applyRemote(sr.remoteBills, new HashSet<>(sr.pushedUuids));
+                int applied = dao.applyRemote(sr.remoteBills, new HashSet<>(sr.pushedUuids));
+                int categoriesApplied = meta.applyRemoteCategories(sr.remoteCategories);
+                applied += categoriesApplied;
+                applied += meta.applyRemoteBudgets(sr.remoteBudgets);
+                applied += meta.applyRemoteSettings(sr.remoteSettings);
+                applied += game.applyRemoteStreakDays(sr.remoteStreakDays);
+                applied += game.applyRemoteBadges(sr.remoteBadges);
+                applied += game.applyRemoteChallenges(sr.remoteChallenges);
+                r.applied = applied;
                 // 只清本次真正推上去的那批；同步期间新改的行 updatedAt 更晚，留着脏标等下次
                 dao.clearDirty(sr.pushedUuids, beforeSync);
                 dao.clearTombstones(sr.tombstoneUuids);
+                meta.clearDirtyBefore(beforeSync);
+                game.clearDirtyBefore(beforeSync);
+                if (categoriesApplied > 0) {
+                    // 自定义分类被别的设备改了：重建内存快照，否则界面还按旧分类渲染
+                    Category.refresh(app);
+                }
                 prefs.setLastSync(sr.serverTime);
                 prefs.setLastSyncAt(System.currentTimeMillis());
                 prefs.setLastSyncError("");

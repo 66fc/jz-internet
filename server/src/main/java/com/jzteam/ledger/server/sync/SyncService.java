@@ -1,19 +1,28 @@
 package com.jzteam.ledger.server.sync;
 
+import com.jzteam.ledger.server.dto.BadgeDto;
 import com.jzteam.ledger.server.dto.BillDto;
 import com.jzteam.ledger.server.dto.BudgetDto;
 import com.jzteam.ledger.server.dto.CategoryDto;
+import com.jzteam.ledger.server.dto.ChallengeDto;
 import com.jzteam.ledger.server.dto.SettingDto;
+import com.jzteam.ledger.server.dto.StreakDayDto;
 import com.jzteam.ledger.server.dto.SyncRequest;
 import com.jzteam.ledger.server.dto.SyncResponse;
+import com.jzteam.ledger.server.entity.BadgeEntity;
 import com.jzteam.ledger.server.entity.BillEntity;
 import com.jzteam.ledger.server.entity.BudgetEntity;
 import com.jzteam.ledger.server.entity.CategoryEntity;
+import com.jzteam.ledger.server.entity.ChallengeEntity;
 import com.jzteam.ledger.server.entity.SettingEntity;
+import com.jzteam.ledger.server.entity.StreakDayEntity;
+import com.jzteam.ledger.server.repo.BadgeRepository;
 import com.jzteam.ledger.server.repo.BillRepository;
 import com.jzteam.ledger.server.repo.BudgetRepository;
 import com.jzteam.ledger.server.repo.CategoryRepository;
+import com.jzteam.ledger.server.repo.ChallengeRepository;
 import com.jzteam.ledger.server.repo.SettingRepository;
+import com.jzteam.ledger.server.repo.StreakDayRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -28,6 +37,9 @@ import org.springframework.transaction.annotation.Transactional;
  *
  * 时钟防漂移：客户端的 updatedAt 一律被夹到 <= 服务端当前时间，
  * 否则客户端时钟快几秒就会让这几秒的数据永远同步不到别的设备。
+ *
+ * v2.1 起多了游戏化三类（打卡日 / 徽章 / 挑战）。老客户端不带这些字段，
+ * 缺省是空列表，服务端照常回传空数组，老客户端解析时直接忽略。
  */
 @Service
 public class SyncService {
@@ -36,13 +48,21 @@ public class SyncService {
     private final CategoryRepository categories;
     private final BudgetRepository budgets;
     private final SettingRepository settings;
+    private final StreakDayRepository streakDays;
+    private final BadgeRepository badges;
+    private final ChallengeRepository challenges;
 
     public SyncService(BillRepository bills, CategoryRepository categories,
-                       BudgetRepository budgets, SettingRepository settings) {
+                       BudgetRepository budgets, SettingRepository settings,
+                       StreakDayRepository streakDays, BadgeRepository badges,
+                       ChallengeRepository challenges) {
         this.bills = bills;
         this.categories = categories;
         this.budgets = budgets;
         this.settings = settings;
+        this.streakDays = streakDays;
+        this.badges = badges;
+        this.challenges = challenges;
     }
 
     @Transactional
@@ -62,6 +82,22 @@ public class SyncService {
             }
             for (SettingDto dto : req.settings) {
                 mergeSetting(userId, dto, now);
+            }
+            // 新字段做空值保护：老客户端可能显式传 null
+            if (req.streakDays != null) {
+                for (StreakDayDto dto : req.streakDays) {
+                    mergeStreakDay(userId, dto, now);
+                }
+            }
+            if (req.badges != null) {
+                for (BadgeDto dto : req.badges) {
+                    mergeBadge(userId, dto, now);
+                }
+            }
+            if (req.challenges != null) {
+                for (ChallengeDto dto : req.challenges) {
+                    mergeChallenge(userId, dto, now);
+                }
             }
         }
 
@@ -103,6 +139,32 @@ public class SyncService {
             dto.value = e.getSettingValue();
             dto.updatedAt = e.getUpdatedAt();
             resp.settings.add(dto);
+        }
+        for (StreakDayEntity e : streakDays.findByUserIdAndUpdatedAtGreaterThanOrderByUpdatedAtAsc(userId, since)) {
+            StreakDayDto dto = new StreakDayDto();
+            dto.date = e.getDate();
+            dto.updatedAt = e.getUpdatedAt();
+            resp.streakDays.add(dto);
+        }
+        for (BadgeEntity e : badges.findByUserIdAndUpdatedAtGreaterThanOrderByUpdatedAtAsc(userId, since)) {
+            BadgeDto dto = new BadgeDto();
+            dto.code = e.getCode();
+            dto.achievedAt = e.getAchievedAt();
+            dto.updatedAt = e.getUpdatedAt();
+            resp.badges.add(dto);
+        }
+        for (ChallengeEntity e : challenges.findByUserIdAndUpdatedAtGreaterThanOrderByUpdatedAtAsc(userId, since)) {
+            ChallengeDto dto = new ChallengeDto();
+            dto.uuid = e.getUuid();
+            dto.code = e.getCode();
+            dto.title = e.getTitle();
+            dto.target = e.getTarget();
+            dto.progress = e.getProgress();
+            dto.status = e.getStatus();
+            dto.createdAt = e.getCreatedAt();
+            dto.updatedAt = e.getUpdatedAt();
+            dto.deleted = e.isDeleted();
+            resp.challenges.add(dto);
         }
         return resp;
     }
@@ -191,6 +253,80 @@ public class SyncService {
         entity.setSettingValue(dto.value);
         entity.setUpdatedAt(updatedAt);
         settings.save(entity);
+    }
+
+    /** 打卡日：只增不删，谁先到都算 */
+    private void mergeStreakDay(Long userId, StreakDayDto dto, long now) {
+        if (dto == null || dto.date == null || dto.date.isEmpty()) {
+            return;
+        }
+        long updatedAt = clamp(dto.updatedAt, now);
+        StreakDayEntity entity = streakDays.findByUserIdAndDate(userId, dto.date)
+                .orElseGet(() -> {
+                    StreakDayEntity created = new StreakDayEntity();
+                    created.setUserId(userId);
+                    created.setDate(dto.date);
+                    return created;
+                });
+        if (entity.getId() != null && updatedAt < entity.getUpdatedAt()) {
+            return;
+        }
+        entity.setUpdatedAt(updatedAt);
+        streakDays.save(entity);
+    }
+
+    /**
+     * 徽章：达成时间取「最早的那个」。
+     * 两台设备各自达成同枚徽章时，谁先达成谁说了算，晚到的不会把时间改晚。
+     */
+    private void mergeBadge(Long userId, BadgeDto dto, long now) {
+        if (dto == null || dto.code == null || dto.code.isEmpty()) {
+            return;
+        }
+        long updatedAt = clamp(dto.updatedAt, now);
+        BadgeEntity entity = badges.findByUserIdAndCode(userId, dto.code)
+                .orElseGet(() -> {
+                    BadgeEntity created = new BadgeEntity();
+                    created.setUserId(userId);
+                    created.setCode(dto.code);
+                    created.setAchievedAt(now);
+                    return created;
+                });
+        if (entity.getId() != null && updatedAt < entity.getUpdatedAt()) {
+            return;
+        }
+        long incoming = dto.achievedAt > 0 ? dto.achievedAt : now;
+        long current = entity.getAchievedAt();
+        entity.setAchievedAt(current > 0 ? Math.min(current, incoming) : incoming);
+        entity.setUpdatedAt(updatedAt);
+        badges.save(entity);
+    }
+
+    /** 挑战：规则同账单，uuid 做业务唯一键，删除打墓碑 */
+    private void mergeChallenge(Long userId, ChallengeDto dto, long now) {
+        if (dto == null || dto.uuid == null || dto.uuid.isEmpty()) {
+            return;
+        }
+        long updatedAt = clamp(dto.updatedAt, now);
+        ChallengeEntity entity = challenges.findByUserIdAndUuid(userId, dto.uuid)
+                .orElseGet(() -> {
+                    ChallengeEntity created = new ChallengeEntity();
+                    created.setUserId(userId);
+                    created.setUuid(dto.uuid);
+                    created.setCreatedAt(dto.createdAt > 0 ? dto.createdAt : now);
+                    return created;
+                });
+        if (entity.getId() != null && updatedAt < entity.getUpdatedAt()) {
+            return;
+        }
+        entity.setCode(dto.code == null ? "" : dto.code);
+        entity.setTitle(dto.title);
+        entity.setTarget(dto.target);
+        entity.setProgress(dto.progress);
+        entity.setStatus(dto.status);
+        entity.setUpdatedAt(updatedAt);
+        entity.setDeleted(dto.deleted);
+        challenges.save(entity);
     }
 
     private long clamp(long updatedAt, long now) {

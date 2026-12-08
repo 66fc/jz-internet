@@ -4,6 +4,8 @@ import android.util.Log;
 
 import com.jzteam.ledger.db.Bill;
 import com.jzteam.ledger.db.BillDao;
+import com.jzteam.ledger.db.GameDao;
+import com.jzteam.ledger.db.MetaDao;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -27,8 +29,12 @@ import java.util.List;
  *   <li>POST /api/auth/register  {username,password} → {userId,token,expiresAt}</li>
  *   <li>POST /api/auth/login     {username,password} → {userId,token,expiresAt}</li>
  *   <li>POST /api/sync  头 Authorization: Bearer &lt;token&gt;
- *       请求 {since,bills:[...]} → 响应 {serverTime,bills:[...]}</li>
+ *       请求 {since,bills,categories,budgets,settings,streakDays,badges,challenges}
+ *       → 响应 {serverTime, 同名字段}</li>
  * </ul>
+ *
+ * <p>v2.1 起不再只同步账单：分类 / 预算 / 设置走 {@link MetaDao} 的影子表，
+ * 游戏化三表走 {@link GameDao}。老服务端不认新字段也无所谓——多传的空数组会被忽略。
  *
  * <p>本类只做网络与 JSON，不碰 UI、不碰 SharedPreferences。所有方法都是同步阻塞的，
  * 调用方必须在子线程执行；成功后再切回主线程刷 UI。
@@ -60,7 +66,7 @@ public final class SyncClient {
         public long expiresAt;
     }
 
-    /** 同步结果：推上去多少、拉回来多少、新的 since、以及拉回的账单实体 */
+    /** 同步结果：推上去多少、拉回来多少、新的 since、以及拉回的各类实体 */
     public static class SyncResult {
         public int pushed;
         public int pulled;
@@ -68,6 +74,12 @@ public final class SyncClient {
         public int deleted;
         public long serverTime;
         public List<Bill> remoteBills = new ArrayList<>();
+        public List<MetaDao.CategoryRow> remoteCategories = new ArrayList<>();
+        public List<MetaDao.BudgetRow> remoteBudgets = new ArrayList<>();
+        public List<MetaDao.SettingRow> remoteSettings = new ArrayList<>();
+        public List<GameDao.StreakRow> remoteStreakDays = new ArrayList<>();
+        public List<GameDao.BadgeRow> remoteBadges = new ArrayList<>();
+        public List<GameDao.ChallengeRow> remoteChallenges = new ArrayList<>();
         /** 本次实际推上去的 UUID，调用方据此精确清脏标 */
         public List<String> pushedUuids = new ArrayList<>();
         /** 本次推上去的墓碑 UUID，推成功后清掉 */
@@ -88,8 +100,7 @@ public final class SyncClient {
         }
 
         public SyncException(String message, int status) {
-            super(message);
-            this.status = status;
+            this(message, status, null);
         }
 
         public SyncException(String message, int status, Throwable cause) {
@@ -157,16 +168,20 @@ public final class SyncClient {
     }
 
     /**
-     * 一次请求完成推 + 拉：先把本地脏账单推上去，再把 since 之后的变化拉回来。
+     * 一次请求完成推 + 拉：先把本地脏数据推上去，再把 since 之后的变化拉回来。
      *
      * @param token  登录令牌
      * @param since  上次同步的 serverTime，首次传 0
-     * @param dao    用来读脏数据；拉取结果由调用方落库（本类不写库，便于事务控制）
+     * @param dao    账单；拉取结果由调用方落库（本类不写库，便于事务控制）
+     * @param meta   分类 / 预算 / 设置的影子表
+     * @param game   游戏化三表
      */
-    public SyncResult sync(String token, long since, BillDao dao) throws SyncException {
+    public SyncResult sync(String token, long since, BillDao dao, MetaDao meta, GameDao game)
+            throws SyncException {
         // 首次同步（since=0）全量推：老库的账单是 DB v6 迁移前建的，dirty 默认 0，
         // 若只推脏数据会导致历史账单永远上不了云。之后的增量才按 dirty 推。
-        List<Bill> dirty = since == 0 ? dao.queryAll() : dao.queryDirty();
+        boolean pushAll = since == 0;
+        List<Bill> dirty = pushAll ? dao.queryAll() : dao.queryDirty();
         List<String> tombstones = dao.queryTombstones();
         JSONArray bills = new JSONArray();
         try {
@@ -201,12 +216,16 @@ public final class SyncClient {
                 o.put("deleted", true);
                 bills.put(o);
             }
+
             JSONObject req = new JSONObject();
             req.put("since", since);
             req.put("bills", bills);
-            req.put("categories", new JSONArray());
-            req.put("budgets", new JSONArray());
-            req.put("settings", new JSONArray());
+            req.put("categories", buildCategories(meta, pushAll));
+            req.put("budgets", buildBudgets(meta, pushAll));
+            req.put("settings", buildSettings(meta, pushAll));
+            req.put("streakDays", buildStreakDays(game, pushAll));
+            req.put("badges", buildBadges(game, pushAll));
+            req.put("challenges", buildChallenges(game, pushAll));
 
             String resp = request("/api/sync", req.toString(), token);
             JSONObject o = new JSONObject(resp);
@@ -219,7 +238,19 @@ public final class SyncClient {
             result.tombstoneUuids.addAll(tombstones);
             result.serverTime = o.optLong("serverTime", System.currentTimeMillis());
             result.remoteBills = parseBills(o.optJSONArray("bills"));
-            result.pulled = result.remoteBills.size();
+            result.remoteCategories = parseCategories(o.optJSONArray("categories"));
+            result.remoteBudgets = parseBudgets(o.optJSONArray("budgets"));
+            result.remoteSettings = parseSettings(o.optJSONArray("settings"));
+            result.remoteStreakDays = parseStreakDays(o.optJSONArray("streakDays"));
+            result.remoteBadges = parseBadges(o.optJSONArray("badges"));
+            result.remoteChallenges = parseChallenges(o.optJSONArray("challenges"));
+            result.pulled = result.remoteBills.size()
+                    + result.remoteCategories.size()
+                    + result.remoteBudgets.size()
+                    + result.remoteSettings.size()
+                    + result.remoteStreakDays.size()
+                    + result.remoteBadges.size()
+                    + result.remoteChallenges.size();
             return result;
         } catch (SyncException e) {
             throw e;
@@ -227,6 +258,88 @@ public final class SyncClient {
             throw new SyncException("同步数据解析失败", e);
         }
     }
+
+    // ---------------- 组请求体 ----------------
+
+    private static JSONArray buildCategories(MetaDao meta, boolean all) throws Exception {
+        JSONArray arr = new JSONArray();
+        for (MetaDao.CategoryRow r : meta.queryCategories(all)) {
+            JSONObject o = new JSONObject();
+            o.put("type", r.type);
+            o.put("name", r.name);
+            o.put("updatedAt", r.updatedAt);
+            o.put("deleted", r.deleted);
+            arr.put(o);
+        }
+        return arr;
+    }
+
+    private static JSONArray buildBudgets(MetaDao meta, boolean all) throws Exception {
+        JSONArray arr = new JSONArray();
+        for (MetaDao.BudgetRow r : meta.queryBudgets(all)) {
+            JSONObject o = new JSONObject();
+            o.put("ym", r.ym);
+            o.put("amount", r.amount);
+            o.put("updatedAt", r.updatedAt);
+            arr.put(o);
+        }
+        return arr;
+    }
+
+    private static JSONArray buildSettings(MetaDao meta, boolean all) throws Exception {
+        JSONArray arr = new JSONArray();
+        for (MetaDao.SettingRow r : meta.querySettings(all)) {
+            JSONObject o = new JSONObject();
+            o.put("key", r.key);
+            o.put("value", r.value == null ? JSONObject.NULL : r.value);
+            o.put("updatedAt", r.updatedAt);
+            arr.put(o);
+        }
+        return arr;
+    }
+
+    private static JSONArray buildStreakDays(GameDao game, boolean all) throws Exception {
+        JSONArray arr = new JSONArray();
+        for (GameDao.StreakRow r : game.queryStreakDays(all)) {
+            JSONObject o = new JSONObject();
+            o.put("date", r.date);
+            o.put("updatedAt", r.updatedAt);
+            arr.put(o);
+        }
+        return arr;
+    }
+
+    private static JSONArray buildBadges(GameDao game, boolean all) throws Exception {
+        JSONArray arr = new JSONArray();
+        for (GameDao.BadgeRow r : game.queryBadges(all)) {
+            JSONObject o = new JSONObject();
+            o.put("code", r.code);
+            o.put("achievedAt", r.achievedAt);
+            o.put("updatedAt", r.updatedAt);
+            arr.put(o);
+        }
+        return arr;
+    }
+
+    private static JSONArray buildChallenges(GameDao game, boolean all) throws Exception {
+        JSONArray arr = new JSONArray();
+        for (GameDao.ChallengeRow r : game.queryChallenges(all)) {
+            JSONObject o = new JSONObject();
+            o.put("uuid", r.uuid);
+            o.put("code", r.code);
+            o.put("title", r.title == null ? JSONObject.NULL : r.title);
+            o.put("target", r.target);
+            o.put("progress", r.progress);
+            o.put("status", r.status);
+            o.put("createdAt", r.createdAt);
+            o.put("updatedAt", r.updatedAt);
+            o.put("deleted", r.deleted);
+            arr.put(o);
+        }
+        return arr;
+    }
+
+    // ---------------- 解析响应 ----------------
 
     /** JSON 数组 → 账单实体，交给 BillDao.applyRemote 落库 */
     private static List<Bill> parseBills(JSONArray arr) {
@@ -257,6 +370,144 @@ public final class SyncClient {
                 list.add(b);
             } catch (Exception ignored) {
                 // 单条坏数据不拖垮整批
+            }
+        }
+        return list;
+    }
+
+    private static List<MetaDao.CategoryRow> parseCategories(JSONArray arr) {
+        List<MetaDao.CategoryRow> list = new ArrayList<>();
+        if (arr == null) {
+            return list;
+        }
+        for (int i = 0; i < arr.length(); i++) {
+            try {
+                JSONObject item = arr.getJSONObject(i);
+                MetaDao.CategoryRow r = new MetaDao.CategoryRow();
+                r.type = item.optInt("type", 0);
+                r.name = item.optString("name", "");
+                if (r.name.isEmpty()) {
+                    continue;
+                }
+                r.updatedAt = item.optLong("updatedAt", 0);
+                r.deleted = item.optBoolean("deleted", false);
+                list.add(r);
+            } catch (Exception ignored) {
+            }
+        }
+        return list;
+    }
+
+    private static List<MetaDao.BudgetRow> parseBudgets(JSONArray arr) {
+        List<MetaDao.BudgetRow> list = new ArrayList<>();
+        if (arr == null) {
+            return list;
+        }
+        for (int i = 0; i < arr.length(); i++) {
+            try {
+                JSONObject item = arr.getJSONObject(i);
+                MetaDao.BudgetRow r = new MetaDao.BudgetRow();
+                r.ym = item.optString("ym", "");
+                if (r.ym.isEmpty()) {
+                    continue;
+                }
+                r.amount = item.optLong("amount", 0);
+                r.updatedAt = item.optLong("updatedAt", 0);
+                list.add(r);
+            } catch (Exception ignored) {
+            }
+        }
+        return list;
+    }
+
+    private static List<MetaDao.SettingRow> parseSettings(JSONArray arr) {
+        List<MetaDao.SettingRow> list = new ArrayList<>();
+        if (arr == null) {
+            return list;
+        }
+        for (int i = 0; i < arr.length(); i++) {
+            try {
+                JSONObject item = arr.getJSONObject(i);
+                MetaDao.SettingRow r = new MetaDao.SettingRow();
+                r.key = item.optString("key", "");
+                if (r.key.isEmpty()) {
+                    continue;
+                }
+                r.value = item.isNull("value") ? null : item.optString("value", "");
+                r.updatedAt = item.optLong("updatedAt", 0);
+                list.add(r);
+            } catch (Exception ignored) {
+            }
+        }
+        return list;
+    }
+
+    private static List<GameDao.StreakRow> parseStreakDays(JSONArray arr) {
+        List<GameDao.StreakRow> list = new ArrayList<>();
+        if (arr == null) {
+            return list;
+        }
+        for (int i = 0; i < arr.length(); i++) {
+            try {
+                JSONObject item = arr.getJSONObject(i);
+                GameDao.StreakRow r = new GameDao.StreakRow();
+                r.date = item.optString("date", "");
+                if (r.date.isEmpty()) {
+                    continue;
+                }
+                r.updatedAt = item.optLong("updatedAt", 0);
+                list.add(r);
+            } catch (Exception ignored) {
+            }
+        }
+        return list;
+    }
+
+    private static List<GameDao.BadgeRow> parseBadges(JSONArray arr) {
+        List<GameDao.BadgeRow> list = new ArrayList<>();
+        if (arr == null) {
+            return list;
+        }
+        for (int i = 0; i < arr.length(); i++) {
+            try {
+                JSONObject item = arr.getJSONObject(i);
+                GameDao.BadgeRow r = new GameDao.BadgeRow();
+                r.code = item.optString("code", "");
+                if (r.code.isEmpty()) {
+                    continue;
+                }
+                r.achievedAt = item.optLong("achievedAt", 0);
+                r.updatedAt = item.optLong("updatedAt", 0);
+                list.add(r);
+            } catch (Exception ignored) {
+            }
+        }
+        return list;
+    }
+
+    private static List<GameDao.ChallengeRow> parseChallenges(JSONArray arr) {
+        List<GameDao.ChallengeRow> list = new ArrayList<>();
+        if (arr == null) {
+            return list;
+        }
+        for (int i = 0; i < arr.length(); i++) {
+            try {
+                JSONObject item = arr.getJSONObject(i);
+                GameDao.ChallengeRow r = new GameDao.ChallengeRow();
+                r.uuid = item.optString("uuid", "");
+                if (r.uuid.isEmpty()) {
+                    continue;
+                }
+                r.code = item.optString("code", "");
+                r.title = item.isNull("title") ? null : item.optString("title", "");
+                r.target = item.optLong("target", 0);
+                r.progress = item.optLong("progress", 0);
+                r.status = item.optInt("status", 0);
+                r.createdAt = item.optLong("createdAt", 0);
+                r.updatedAt = item.optLong("updatedAt", 0);
+                r.deleted = item.optBoolean("deleted", false);
+                list.add(r);
+            } catch (Exception ignored) {
             }
         }
         return list;

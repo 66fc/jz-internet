@@ -48,6 +48,24 @@
             android:name=".MainActivity"
             android:exported="false" />
 
+        <!-- 水彩版重构样板：新版首页（Compose），阶段 1 验收用 -->
+        <activity
+            android:name=".ui.home.HomeSampleActivity"
+            android:exported="false"
+            android:label="新版首页样板" />
+
+        <!-- 水彩版首页（真实数据）：阶段 2 起替换样板 -->
+        <activity
+            android:name=".ui.home.HomeActivity"
+            android:exported="false"
+            android:label="新版首页" />
+
+        <!-- 手动选城市：天气只影响首页头图与小满的话，不申请定位 -->
+        <activity
+            android:name=".ui.city.CityPickerActivity"
+            android:exported="false"
+            android:label="选择城市" />
+
         <activity
             android:name=".AddBillActivity"
             android:exported="false"

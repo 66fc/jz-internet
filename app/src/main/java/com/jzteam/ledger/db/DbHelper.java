@@ -21,6 +21,10 @@ import androidx.annotation.Nullable;
  * v8 补建删除墓碑表（v7 那一版漏建，已升到 v7 的设备必须在这里补上）；
  * v9 自动记账：bill 加来源/性质/商户/交易时间/状态/对账/退款关联 8 列，
  *    新增 notify_event（通知事件）与 merchant_rule（商户分类规则）两张表。
+ * v10 多实体云同步 + 游戏化：新增三张同步影子表（sync_category / sync_budget /
+ *    sync_setting，带 updated_at + dirty）与三张游戏化权威表（streak_day / badge /
+ *    challenge）。影子表只记「同步状态」，界面仍读 Prefs；升级时从 Prefs 播种并全部标脏，
+ *    保证老设备升级后第一次同步就能把预算、自定义分类、白名单设置推上云。
  * <p>
  * 注意：!17 与 !21 都动了 DB_VERSION，合入顺序上 !17 先合（v4）、!21 后合（v5）。
  * 本合流分支已把各段迁移逻辑都保留，v1→v9 一次升级到位。
@@ -28,7 +32,7 @@ import androidx.annotation.Nullable;
 public class DbHelper extends SQLiteOpenHelper {
 
     private static final String DB_NAME = "xiaozhangben.db";
-    private static final int DB_VERSION = 9;
+    private static final int DB_VERSION = 10;
 
     public static final String TABLE_BILL = "bill";
     public static final String COL_ID = "id";
@@ -219,7 +223,111 @@ public class DbHelper extends SQLiteOpenHelper {
     private static final String SQL_CREATE_INDEX_BILL_TXN_TIME =
             "CREATE INDEX IF NOT EXISTS idx_bill_txn_time ON " + TABLE_BILL + "(" + COL_TXN_TIME + ")";
 
+    // ---------------- v10：多实体云同步影子表 + 游戏化表 ----------------
+    /**
+     * 分类 / 预算 / 设置的同步影子表。
+     *
+     * 为什么是「影子表」而不是把 Prefs 搬进 SQLite：界面读写的仍是 Prefs，
+     * 影子表只补 Prefs 缺的两件事——「这一行最后改是什么时候」和「改了还没推」。
+     * 有了这两列，服务端那套「最后写入优先 + 增量回传」才玩得转。
+     */
+    public static final String TABLE_SYNC_CATEGORY = "sync_category";
+    public static final String COL_SC_TYPE = "type";
+    public static final String COL_SC_NAME = "name";
+    public static final String COL_SC_UPDATED_AT = "updated_at";
+    public static final String COL_SC_DIRTY = "dirty";
+    public static final String COL_SC_DELETED = "deleted";
+
+    public static final String TABLE_SYNC_BUDGET = "sync_budget";
+    public static final String COL_SB_YM = "ym";
+    public static final String COL_SB_AMOUNT = "amount";
+    public static final String COL_SB_UPDATED_AT = "updated_at";
+    public static final String COL_SB_DIRTY = "dirty";
+
+    public static final String TABLE_SYNC_SETTING = "sync_setting";
+    public static final String COL_SS_KEY = "key";
+    public static final String COL_SS_VALUE = "value";
+    public static final String COL_SS_UPDATED_AT = "updated_at";
+    public static final String COL_SS_DIRTY = "dirty";
+
+    /** 打卡日：与账单解耦，删掉某天的账单不会让打卡消失 */
+    public static final String TABLE_STREAK_DAY = "streak_day";
+    public static final String COL_SD_DATE = "date";
+    public static final String COL_SD_UPDATED_AT = "updated_at";
+    public static final String COL_SD_DIRTY = "dirty";
+
+    /** 徽章 / 成长阶段：只升不降 */
+    public static final String TABLE_BADGE = "badge";
+    public static final String COL_BG_CODE = "code";
+    public static final String COL_BG_ACHIEVED_AT = "achieved_at";
+    public static final String COL_BG_UPDATED_AT = "updated_at";
+    public static final String COL_BG_DIRTY = "dirty";
+
+    /** 挑战：uuid 做业务唯一键，删除打墓碑 */
+    public static final String TABLE_CHALLENGE = "challenge";
+    public static final String COL_CH_UUID = "uuid";
+    public static final String COL_CH_CODE = "code";
+    public static final String COL_CH_TITLE = "title";
+    public static final String COL_CH_TARGET = "target";
+    public static final String COL_CH_PROGRESS = "progress";
+    public static final String COL_CH_STATUS = "status";
+    public static final String COL_CH_CREATED_AT = "created_at";
+    public static final String COL_CH_UPDATED_AT = "updated_at";
+    public static final String COL_CH_DIRTY = "dirty";
+    public static final String COL_CH_DELETED = "deleted";
+
+    private static final String SQL_CREATE_SYNC_CATEGORY =
+            "CREATE TABLE IF NOT EXISTS " + TABLE_SYNC_CATEGORY + " (" +
+                    COL_SC_TYPE + " INTEGER NOT NULL, " +
+                    COL_SC_NAME + " TEXT NOT NULL, " +
+                    COL_SC_UPDATED_AT + " INTEGER NOT NULL, " +
+                    COL_SC_DIRTY + " INTEGER NOT NULL DEFAULT 0, " +
+                    COL_SC_DELETED + " INTEGER NOT NULL DEFAULT 0, " +
+                    "PRIMARY KEY(" + COL_SC_TYPE + ", " + COL_SC_NAME + "))";
+
+    private static final String SQL_CREATE_SYNC_BUDGET =
+            "CREATE TABLE IF NOT EXISTS " + TABLE_SYNC_BUDGET + " (" +
+                    COL_SB_YM + " TEXT PRIMARY KEY, " +
+                    COL_SB_AMOUNT + " INTEGER NOT NULL, " +
+                    COL_SB_UPDATED_AT + " INTEGER NOT NULL, " +
+                    COL_SB_DIRTY + " INTEGER NOT NULL DEFAULT 0)";
+
+    private static final String SQL_CREATE_SYNC_SETTING =
+            "CREATE TABLE IF NOT EXISTS " + TABLE_SYNC_SETTING + " (" +
+                    COL_SS_KEY + " TEXT PRIMARY KEY, " +
+                    COL_SS_VALUE + " TEXT, " +
+                    COL_SS_UPDATED_AT + " INTEGER NOT NULL, " +
+                    COL_SS_DIRTY + " INTEGER NOT NULL DEFAULT 0)";
+
+    private static final String SQL_CREATE_STREAK_DAY =
+            "CREATE TABLE IF NOT EXISTS " + TABLE_STREAK_DAY + " (" +
+                    COL_SD_DATE + " TEXT PRIMARY KEY, " +
+                    COL_SD_UPDATED_AT + " INTEGER NOT NULL, " +
+                    COL_SD_DIRTY + " INTEGER NOT NULL DEFAULT 0)";
+
+    private static final String SQL_CREATE_BADGE =
+            "CREATE TABLE IF NOT EXISTS " + TABLE_BADGE + " (" +
+                    COL_BG_CODE + " TEXT PRIMARY KEY, " +
+                    COL_BG_ACHIEVED_AT + " INTEGER NOT NULL, " +
+                    COL_BG_UPDATED_AT + " INTEGER NOT NULL, " +
+                    COL_BG_DIRTY + " INTEGER NOT NULL DEFAULT 0)";
+
+    private static final String SQL_CREATE_CHALLENGE =
+            "CREATE TABLE IF NOT EXISTS " + TABLE_CHALLENGE + " (" +
+                    COL_CH_UUID + " TEXT PRIMARY KEY, " +
+                    COL_CH_CODE + " TEXT NOT NULL, " +
+                    COL_CH_TITLE + " TEXT, " +
+                    COL_CH_TARGET + " INTEGER NOT NULL DEFAULT 0, " +
+                    COL_CH_PROGRESS + " INTEGER NOT NULL DEFAULT 0, " +
+                    COL_CH_STATUS + " INTEGER NOT NULL DEFAULT 0, " +
+                    COL_CH_CREATED_AT + " INTEGER NOT NULL, " +
+                    COL_CH_UPDATED_AT + " INTEGER NOT NULL, " +
+                    COL_CH_DIRTY + " INTEGER NOT NULL DEFAULT 0, " +
+                    COL_CH_DELETED + " INTEGER NOT NULL DEFAULT 0)";
+
     private static DbHelper instance;
+    /** 升级时要从 Prefs 播种影子表，需要 Context */
+    private final Context appContext;
 
     public static synchronized DbHelper get(Context context) {
         if (instance == null) {
@@ -230,6 +338,7 @@ public class DbHelper extends SQLiteOpenHelper {
 
     private DbHelper(@Nullable Context context) {
         super(context, DB_NAME, null, DB_VERSION);
+        this.appContext = context == null ? null : context.getApplicationContext();
     }
 
     /**
@@ -260,6 +369,12 @@ public class DbHelper extends SQLiteOpenHelper {
         db.execSQL(SQL_CREATE_MERCHANT_RULE);
         db.execSQL(SQL_CREATE_INDEX_BILL_STATUS);
         db.execSQL(SQL_CREATE_INDEX_BILL_TXN_TIME);
+        db.execSQL(SQL_CREATE_SYNC_CATEGORY);
+        db.execSQL(SQL_CREATE_SYNC_BUDGET);
+        db.execSQL(SQL_CREATE_SYNC_SETTING);
+        db.execSQL(SQL_CREATE_STREAK_DAY);
+        db.execSQL(SQL_CREATE_BADGE);
+        db.execSQL(SQL_CREATE_CHALLENGE);
     }
 
     @Override
@@ -359,6 +474,100 @@ public class DbHelper extends SQLiteOpenHelper {
             db.execSQL(SQL_CREATE_MERCHANT_RULE);
             db.execSQL(SQL_CREATE_INDEX_BILL_STATUS);
             db.execSQL(SQL_CREATE_INDEX_BILL_TXN_TIME);
+        }
+        if (oldVersion < 10) {
+            db.execSQL(SQL_CREATE_SYNC_CATEGORY);
+            db.execSQL(SQL_CREATE_SYNC_BUDGET);
+            db.execSQL(SQL_CREATE_SYNC_SETTING);
+            db.execSQL(SQL_CREATE_STREAK_DAY);
+            db.execSQL(SQL_CREATE_BADGE);
+            db.execSQL(SQL_CREATE_CHALLENGE);
+            seedSyncShadow(db);
+        }
+    }
+
+    /**
+     * v10 首次升级：把 Prefs 里已有的预算 / 自定义分类 / 白名单设置播种进影子表。
+     *
+     * 全部标脏（dirty=1）：老设备升级前这些值从没上过云，播种后第一次同步就会整批推上去。
+     * 只在影子表为空时播种，避免重复升级把远端刚落库的值又覆盖成旧的。
+     */
+    private void seedSyncShadow(SQLiteDatabase db) {
+        if (appContext == null) {
+            return;
+        }
+        if (hasRows(db, TABLE_SYNC_CATEGORY) || hasRows(db, TABLE_SYNC_BUDGET)
+                || hasRows(db, TABLE_SYNC_SETTING)) {
+            return;
+        }
+        android.content.SharedPreferences sp =
+                appContext.getSharedPreferences(com.jzteam.ledger.util.Prefs.FILE, Context.MODE_PRIVATE);
+        long now = System.currentTimeMillis();
+
+        for (java.util.Map.Entry<String, ?> entry : sp.getAll().entrySet()) {
+            String key = entry.getKey();
+            Object value = entry.getValue();
+            if (key == null || value == null
+                    || !key.startsWith(com.jzteam.ledger.util.Prefs.KEY_BUDGET_PREFIX)
+                    || !(value instanceof Long)) {
+                continue;
+            }
+            String ym = key.substring(com.jzteam.ledger.util.Prefs.KEY_BUDGET_PREFIX.length());
+            if (ym.isEmpty()) {
+                continue;
+            }
+            android.content.ContentValues cv = new android.content.ContentValues();
+            cv.put(COL_SB_YM, ym);
+            cv.put(COL_SB_AMOUNT, (Long) value);
+            cv.put(COL_SB_UPDATED_AT, now);
+            cv.put(COL_SB_DIRTY, 1);
+            db.insertWithOnConflict(TABLE_SYNC_BUDGET, null, cv, SQLiteDatabase.CONFLICT_REPLACE);
+        }
+
+        for (int type = 0; type <= 1; type++) {
+            String raw = sp.getString(com.jzteam.ledger.util.Prefs.KEY_CUSTOM_PREFIX + type, "");
+            if (raw == null || raw.isEmpty()) {
+                continue;
+            }
+            for (String name : raw.split("\n")) {
+                String trimmed = name.trim();
+                if (trimmed.isEmpty()
+                        || com.jzteam.ledger.util.Prefs.checkCategoryName(trimmed) != null) {
+                    continue;
+                }
+                android.content.ContentValues cv = new android.content.ContentValues();
+                cv.put(COL_SC_TYPE, type);
+                cv.put(COL_SC_NAME, trimmed);
+                cv.put(COL_SC_UPDATED_AT, now);
+                cv.put(COL_SC_DIRTY, 1);
+                cv.put(COL_SC_DELETED, 0);
+                db.insertWithOnConflict(TABLE_SYNC_CATEGORY, null, cv, SQLiteDatabase.CONFLICT_REPLACE);
+            }
+        }
+
+        for (String key : com.jzteam.ledger.util.Prefs.SYNCED_SETTING_KEYS) {
+            if (!sp.contains(key)) {
+                continue;
+            }
+            String value = com.jzteam.ledger.util.Prefs.stringifySetting(sp, key);
+            if (value == null) {
+                continue;
+            }
+            android.content.ContentValues cv = new android.content.ContentValues();
+            cv.put(COL_SS_KEY, key);
+            cv.put(COL_SS_VALUE, value);
+            cv.put(COL_SS_UPDATED_AT, now);
+            cv.put(COL_SS_DIRTY, 1);
+            db.insertWithOnConflict(TABLE_SYNC_SETTING, null, cv, SQLiteDatabase.CONFLICT_REPLACE);
+        }
+    }
+
+    private boolean hasRows(SQLiteDatabase db, String table) {
+        Cursor cursor = db.rawQuery("SELECT 1 FROM " + table + " LIMIT 1", null);
+        try {
+            return cursor.moveToFirst();
+        } finally {
+            cursor.close();
         }
     }
 
