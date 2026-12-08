@@ -53,6 +53,8 @@ public final class SyncManager {
         public int pushed;
         public int applied;
         public int deleted;
+        /** 分类/预算/设置实际变化的条数 */
+        public int configApplied;
         public boolean needRelogin;
         public String message = "";
     }
@@ -132,8 +134,8 @@ public final class SyncManager {
             finish(r);
             return;
         }
-        // 本地账本没有按用户分表，必须在发起网络请求前做账号归属校验。
-        // 这样 A 退出后 B 登录时，绝不会把 A 的本地账单批量上传到 B 的云端。
+        // 本地账本已按账号分库；这里仍校验当前账号与账本归属，
+        // 防止旧库/异常路径把 A 的账单上传到 B 的云端。
         if (!prefs.claimOrVerifyLedgerOwner(prefs.getCloudUserId(), prefs.getUsername())) {
             Result r = new Result();
             r.ok = false;
@@ -153,11 +155,32 @@ public final class SyncManager {
             Result r = new Result();
             try {
                 SyncClient client = new SyncClient(AuthClient.DEFAULT_BASE_URL);
-                SyncClient.SyncResult sr = client.sync(token, since, dao);
+                SyncClient.SyncResult sr = client.sync(token, since, dao, prefs);
                 r.pushed = sr.pushed;
                 r.deleted = sr.deleted;
                 r.applied = dao.applyRemote(sr.remoteBills, new HashSet<>(sr.pushedUuids),
                         new HashSet<>(sr.conflictUuids), beforeSync);
+                r.configApplied = prefs.applyRemoteCategories(sr.remoteCategories)
+                        + prefs.applyRemoteBudgets(sr.remoteBudgets)
+                        + prefs.applyRemoteSettings(sr.remoteSettings);
+                if (!sr.remoteCategories.isEmpty()) {
+                    com.jzteam.ledger.util.Category.refresh(app);
+                }
+                if (!sr.remoteSettings.isEmpty()) {
+                    com.jzteam.ledger.reminder.ReminderScheduler.applyFromPrefs(app);
+                    // 月度统计开关也是同步设置，远端改成开/关后要跟着排期或取消 Job。
+                    if (prefs.isMonthlyJobEnabled()) {
+                        com.jzteam.ledger.service.StatsJobScheduler.scheduleMonthly(app);
+                    } else {
+                        com.jzteam.ledger.service.StatsJobScheduler.cancel(app);
+                    }
+                    // 截图开关同步到本机后，监听器也要跟着启停；没有权限时 start 内部会保持关闭。
+                    if (prefs.isScreenshotEnabled()) {
+                        com.jzteam.ledger.service.ScreenshotWatcher.start(app);
+                    } else {
+                        com.jzteam.ledger.service.ScreenshotWatcher.stop(app);
+                    }
+                }
                 // 只清本次真正推上去的那批；同步期间新改的行 updatedAt 更晚，留着脏标等下次
                 dao.clearDirty(sr.pushedUuids, beforeSync);
                 dao.clearTombstones(sr.tombstoneUuids);
@@ -194,7 +217,7 @@ public final class SyncManager {
                 cb.onResult(result);
             }
             // 自动同步没有等待者，拉回了新数据要单独通知界面刷新
-            if (result.ok && result.applied > 0) {
+            if (result.ok && (result.applied > 0 || result.configApplied > 0)) {
                 for (Callback observer : new ArrayList<>(observers)) {
                     observer.onResult(result);
                 }

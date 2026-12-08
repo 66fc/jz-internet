@@ -29,6 +29,10 @@ public class PhoneRequest {
     @JsonProperty("password")
     public String password;
 
+    /** 已接入短信通道时使用；为空时走「用户名 + 手机号」兜底 */
+    @JsonProperty("code")
+    public String code;
+
     /**
      * 响应里永远不回传这些字段。
      * 用 @JsonIgnore 而不是不加注解——万一哪天有人把请求对象直接当响应返回，

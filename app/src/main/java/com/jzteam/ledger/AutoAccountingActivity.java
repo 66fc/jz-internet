@@ -34,6 +34,7 @@ import com.jzteam.ledger.screenshot.ScreenshotProcessor;
 import com.jzteam.ledger.screenshot.ScreenshotRouter;
 import com.jzteam.ledger.service.PayNotificationService;
 import com.jzteam.ledger.service.ScreenshotWatcher;
+import com.jzteam.ledger.sync.SyncManager;
 import com.jzteam.ledger.util.Category;
 import com.jzteam.ledger.util.DbExecutor;
 import com.jzteam.ledger.util.MoneyUtil;
@@ -117,12 +118,14 @@ public class AutoAccountingActivity extends AppCompatActivity {
             }
             if (!checked) {
                 prefs.setScreenshotEnabled(false);
+                SyncManager.get(this).requestSync();
                 ScreenshotWatcher.stop(this);
                 refreshScreenshotCard();
                 return;
             }
             if (hasScreenshotPermission()) {
                 prefs.setScreenshotEnabled(true);
+                SyncManager.get(this).requestSync();
                 ScreenshotWatcher.start(this);
                 refreshScreenshotCard();
             } else {
@@ -156,6 +159,7 @@ public class AutoAccountingActivity extends AppCompatActivity {
         // 权限被系统回收后，开关不能继续显示为「开」
         if (enabled && !hasScreenshotPermission() && !hasPartialPhotoPermission()) {
             prefs.setScreenshotEnabled(false);
+            SyncManager.get(this).requestSync();
             ScreenshotWatcher.stop(this);
             bindingScreenshotSwitch = true;
             swScreenshot.setChecked(false);
@@ -173,7 +177,12 @@ public class AutoAccountingActivity extends AppCompatActivity {
         } else {
             permissions = new String[]{Manifest.permission.READ_EXTERNAL_STORAGE};
         }
-        requestPermissions(permissions, REQ_SCREENSHOT_PERMISSION);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            requestPermissions(permissions, REQ_SCREENSHOT_PERMISSION);
+        } else {
+            // API 21/22 的存储权限是安装时授予的，没有运行时弹窗；这里只刷新状态。
+            refreshScreenshotCard();
+        }
     }
 
     private boolean hasScreenshotPermission() {
@@ -232,6 +241,7 @@ public class AutoAccountingActivity extends AppCompatActivity {
         }
         boolean granted = hasScreenshotPermission() || hasPartialPhotoPermission();
         prefs.setScreenshotEnabled(granted);
+        SyncManager.get(this).requestSync();
         bindingScreenshotSwitch = true;
         swScreenshot.setChecked(granted);
         bindingScreenshotSwitch = false;

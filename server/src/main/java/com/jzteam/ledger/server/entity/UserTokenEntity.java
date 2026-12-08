@@ -30,7 +30,7 @@ public class UserTokenEntity {
     @Column(name = "user_id", nullable = false)
     private Long userId;
 
-    /** 去掉横线的 UUID，32 位，全局唯一 */
+    /** 原始令牌的 SHA-256（64 位十六进制），库中不存可直接使用的明文令牌。 */
     @Column(nullable = false, unique = true, length = 64)
     private String token;
 

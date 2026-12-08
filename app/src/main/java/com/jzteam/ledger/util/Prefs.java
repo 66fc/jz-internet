@@ -3,21 +3,25 @@ package com.jzteam.ledger.util;
 import android.content.Context;
 import android.content.SharedPreferences;
 
+import com.jzteam.ledger.db.LedgerDbScope;
+
+import org.json.JSONObject;
+
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 
 /**
  * 轻量设置存储：本地账号、云端登录态、每月预算、每日提醒的开关与时间。
  * <p>
- * 账号不是「输入什么就当什么」：注册时把密码用随机盐做 SHA-256 存哈希，
- * 登录时算一遍比对，SharedPreferences 里永远不会出现明文密码。
- * <p>
- * 预算按月份分开存（key = budget_2026-12），切月份自动切换；
- * 月度统计结果也用同一个文件存，key 见 {@code StatsStore}（last_stats_2026-12）。
+ * 存储分两层：{@link #FILE} 只放登录注册信息、云端令牌、设备号和旧库归属；
+ * 预算、分类、设置、同步游标、统计快照在 {@link #dataPrefs(Context)} 返回的
+ * 账号文件里，按用户名隔离。这样同机 A/B 两个账号既不会共库，也不会共设置。
  */
 public class Prefs {
 
-    /** 文件名对外可见，StatsStore 复用同一个文件，避免出现两份配置 */
+    /** 全局文件名：只放账号注册、云端登录态、设备号和旧库归属，不放账单/设置数据 */
     public static final String FILE = "xiaozhangben_prefs";
 
     // ---------------- 本地账号 ----------------
@@ -39,6 +43,13 @@ public class Prefs {
     private static final String KEY_LEDGER_OWNER_NAME = "local_ledger_owner_name";
     /** 本机设备标识，服务端按它区分多设备，退出登录不清 */
     private static final String KEY_DEVICE_ID = "cloud_device_id";
+    /**
+     * 旧版单库（xiaozhangben.db）归属的本地账号作用域。
+     * 首次升级后由当前登录账号领取，之后其他账号使用独立的数据库文件。
+     */
+    private static final String KEY_DB_PRIMARY_SCOPE = "db_primary_scope";
+    /** 旧库归属人的作用域标记；只写全局，用来阻止其他账号认领旧库 */
+    private static final String KEY_LEGACY_OWNER_SCOPE = "legacy_owner_scope";
 
     // ---- 每日提醒（Notification + AlarmManager）----
     /** 提醒总开关 */
@@ -55,6 +66,17 @@ public class Prefs {
     public static final int DEFAULT_REMINDER_HOUR = 21;
     public static final int DEFAULT_REMINDER_MINUTE = 0;
 
+    /** 设置项的最后修改时间，云同步按 key 比较 */
+    private static final String KEY_SETTING_TS_PREFIX = "setting_ts_";
+    /**
+     * 需要跨设备同步的设置。设备相关状态（通知监听是否连上、截图扫描游标、
+     * 设备标识）故意不在里面，避免把某台手机的状态带到另一台。
+     */
+    private static final String[] SYNC_SETTING_KEYS = {
+            "reminder_enabled", "reminder_hour", "reminder_minute",
+            "bill_order", "screenshot_enabled", "monthly_stats_job"
+    };
+
     /** 注册 / 登录的结果，交给界面决定提示什么 */
     public enum Result {
         OK,
@@ -64,9 +86,176 @@ public class Prefs {
     }
 
     private final SharedPreferences sp;
+    private final SharedPreferences global;
+    private final Context appContext;
 
     public Prefs(Context context) {
-        sp = context.getApplicationContext().getSharedPreferences(FILE, Context.MODE_PRIVATE);
+        appContext = context.getApplicationContext();
+        global = appContext.getSharedPreferences(FILE, Context.MODE_PRIVATE);
+        sp = dataPrefs(appContext);
+    }
+
+    /**
+     * 账号数据文件：预算、分类、设置、同步游标、统计快照都按账号隔离。
+     * 登录注册信息、云端令牌、设备号和旧库归属仍放在全局文件里。
+     */
+    public static SharedPreferences dataPrefs(Context context) {
+        Context app = context.getApplicationContext();
+        SharedPreferences global = app.getSharedPreferences(FILE, Context.MODE_PRIVATE);
+        String username = global.getString(KEY_CURRENT_USER, "");
+        String scope = LedgerDbScope.keyFor(username);
+        String name = scope.isEmpty()
+                ? FILE + "_guest"
+                : FILE + "_" + LedgerDbScope.shortHash(scope);
+        SharedPreferences data = app.getSharedPreferences(name, Context.MODE_PRIVATE);
+        migrateLegacyData(global, data, scope);
+        return data;
+    }
+
+    /**
+     * 旧版所有数据都在全局文件里。升级后只迁移一次：把数据键搬到当前账号文件，
+     * 并从全局文件删掉，避免下一个账号登录时又看到上一个账号的数据。
+     */
+    private static void migrateLegacyData(SharedPreferences global,
+                                          SharedPreferences data,
+                                          String scope) {
+        if (scope == null || scope.isEmpty()) {
+            return;
+        }
+        SharedPreferences.Editor toData = data.edit();
+        SharedPreferences.Editor fromGlobal = global.edit();
+        String legacyOwnerName = global.getString(KEY_LEDGER_OWNER_NAME, "");
+        long legacyOwnerUid = global.getLong(KEY_LEDGER_OWNER_UID, 0L);
+        long currentCloudUid = global.getLong(KEY_CLOUD_UID, 0L);
+        // 旧库明确属于 A 时，只有 A 能继承旧设置；否则 B 首次登录会把
+        // A 的预算、分类、提醒一起搬进自己的账号文件。
+        if (!legacyOwnerName.isEmpty()
+                && !scope.equals(LedgerDbScope.keyFor(legacyOwnerName))) {
+            return;
+        }
+        // 只写过 uid、没有用户名的旧版本：只有当前在线账号的 uid 对得上才迁移。
+        if (legacyOwnerName.isEmpty() && legacyOwnerUid > 0L
+                && currentCloudUid != legacyOwnerUid) {
+            return;
+        }
+        boolean copyLegacyOwner = legacyOwnerUid > 0L && currentCloudUid == legacyOwnerUid;
+        if (!legacyOwnerName.isEmpty()) {
+            copyLegacyOwner = scope.equals(LedgerDbScope.keyFor(legacyOwnerName));
+        }
+        boolean moved = false;
+        for (java.util.Map.Entry<String, ?> entry : global.getAll().entrySet()) {
+            String key = entry.getKey();
+            if (!isDataKey(key)) {
+                continue;
+            }
+            // 旧库归属只搬给归属人自己。否则 A 退出后 B 首次登录，
+            // 会把 A 的旧库归属写到 B 的账号文件里。
+            if ((KEY_LEDGER_OWNER_UID.equals(key) || KEY_LEDGER_OWNER_NAME.equals(key))
+                    && !copyLegacyOwner) {
+                continue;
+            }
+            Object value = entry.getValue();
+            if (value instanceof String) {
+                toData.putString(key, (String) value);
+            } else if (value instanceof Integer) {
+                toData.putInt(key, (Integer) value);
+            } else if (value instanceof Long) {
+                toData.putLong(key, (Long) value);
+            } else if (value instanceof Boolean) {
+                toData.putBoolean(key, (Boolean) value);
+            } else if (value instanceof Float) {
+                toData.putFloat(key, (Float) value);
+            } else {
+                continue;
+            }
+            fromGlobal.remove(key);
+            moved = true;
+        }
+        if (moved) {
+            if (copyLegacyOwner) {
+                // 归属人自己拿到了 owner 字段；全局再留一个作用域标记，
+                // 后续 B 登录时 DbHelper 才知道旧库已经被 A 领走。
+                fromGlobal.putString(KEY_LEGACY_OWNER_SCOPE, scope);
+            }
+            toData.apply();
+            fromGlobal.apply();
+        }
+    }
+
+    private static boolean isDataKey(String key) {
+        if (key == null) {
+            return false;
+        }
+        return key.startsWith(KEY_BUDGET_PREFIX)
+                || key.startsWith(KEY_CUSTOM_PREFIX)
+                || key.startsWith(KEY_CAT_META_PREFIX)
+                || key.startsWith(KEY_SETTING_TS_PREFIX)
+                || key.startsWith("last_stats_")
+                || key.equals(KEY_REMINDER_ENABLED)
+                || key.equals(KEY_REMINDER_HOUR)
+                || key.equals(KEY_REMINDER_MINUTE)
+                || key.equals(KEY_MONTHLY_JOB)
+                || key.equals(KEY_LEDGER_OWNER_UID)
+                || key.equals(KEY_LEDGER_OWNER_NAME)
+                || key.equals("bill_order")
+                || key.equals("notify_listener_connected")
+                || key.equals("notify_sample_capture")
+                || key.startsWith("screenshot_")
+                || key.startsWith("cloud_last_sync");
+    }
+
+    // ---------------- 本地账本作用域 ----------------
+
+    /** 当前账号的稳定数据库作用域；未登录返回空串。 */
+    public String getDbScopeKey() {
+        return LedgerDbScope.keyFor(getUsername());
+    }
+
+    /** 旧版单库归属的作用域；空串表示还没有账号领取。 */
+    public String getPrimaryDbScope() {
+        return global.getString(KEY_DB_PRIMARY_SCOPE, "");
+    }
+
+    /**
+     * 旧版单库是否明确属于另一个账号。用于阻止 B 首次登录时把 A 的旧库认领走。
+     * 只认用户名；旧版本如果只写了 uid 没有用户名，无法可靠判断，仍按首次领取处理。
+     */
+    public boolean isLegacyLedgerOwnedByOther() {
+        String markedScope = global.getString(KEY_LEGACY_OWNER_SCOPE, "");
+        if (!markedScope.isEmpty()) {
+            return !markedScope.equals(getDbScopeKey());
+        }
+        String legacyOwner = global.getString(KEY_LEDGER_OWNER_NAME, "");
+        if (legacyOwner.isEmpty()) {
+            // 旧版本只写过 uid：在线时按 uid 判断；离线无法确认归属，
+            // 宁可让当前账号用自己的新库，也不要把旧库交出去。
+            long ownerUid = global.getLong(KEY_LEDGER_OWNER_UID, 0L);
+            return ownerUid > 0L && getCloudUserId() != ownerUid;
+        }
+        return !legacyOwner.equalsIgnoreCase(getUsername().trim());
+    }
+
+    /**
+     * 让当前账号领取旧版单库。已有归属时绝不覆盖；返回最终归属是否就是当前作用域。
+     */
+    public synchronized boolean claimPrimaryDbScope(String scope) {
+        if (scope == null || scope.isEmpty()) {
+            return false;
+        }
+        String current = getPrimaryDbScope();
+        if (current.isEmpty()) {
+            global.edit().putString(KEY_DB_PRIMARY_SCOPE, scope).apply();
+            return true;
+        }
+        return current.equals(scope);
+    }
+
+    /** 登录/注册成功后调用：第一个登录的账号接管旧库，后续账号各自建库。 */
+    private void ensureDbScope() {
+        String scope = getDbScopeKey();
+        if (!scope.isEmpty() && !isLegacyLedgerOwnedByOther()) {
+            claimPrimaryDbScope(scope);
+        }
     }
 
     // ---------------- 账号 ----------------
@@ -77,7 +266,7 @@ public class Prefs {
 
     /** 该用户名是否已注册（本机） */
     public boolean hasAccount(String username) {
-        return sp.contains(key(username, KEY_HASH_SUFFIX));
+        return global.contains(key(username, KEY_HASH_SUFFIX));
     }
 
     /**
@@ -89,11 +278,12 @@ public class Prefs {
         }
         String salt = PasswordUtils.newSalt();
         String hash = PasswordUtils.hash(password, salt);
-        sp.edit()
+        global.edit()
                 .putString(key(username, KEY_SALT_SUFFIX), salt)
                 .putString(key(username, KEY_HASH_SUFFIX), hash)
                 .putString(KEY_CURRENT_USER, username.trim())
                 .apply();
+        ensureDbScope();
         return Result.OK;
     }
 
@@ -107,22 +297,25 @@ public class Prefs {
         if (!hasAccount(username)) {
             return Result.NO_SUCH_USER;
         }
-        String salt = sp.getString(key(username, KEY_SALT_SUFFIX), null);
-        String hash = sp.getString(key(username, KEY_HASH_SUFFIX), null);
+        String salt = global.getString(key(username, KEY_SALT_SUFFIX), null);
+        String hash = global.getString(key(username, KEY_HASH_SUFFIX), null);
         PasswordUtils.Match match = PasswordUtils.verify(password, salt, hash);
         if (match == PasswordUtils.Match.FAIL) {
             return Result.WRONG_PASSWORD;
         }
-        SharedPreferences.Editor editor = sp.edit()
+        SharedPreferences.Editor editor = global.edit()
                 .putString(KEY_CURRENT_USER, username.trim())
                 // 能走到离线登录，说明云端令牌已经失效；必须清掉残留的 cloud uid，
                 // 否则 canAccessLocalLedger() 会把新登录的本地账号误认成上一个云账号。
                 .remove(KEY_CLOUD_TOKEN)
                 .remove(KEY_CLOUD_UID)
-                .remove(KEY_CLOUD_EXPIRES)
+                .remove(KEY_CLOUD_EXPIRES);
+        // 同步游标属于账号数据，清当前账号文件；不能拿旧账号的 since 继续拉。
+        sp.edit()
                 .remove(KEY_LAST_SYNC)
                 .remove(KEY_LAST_SYNC_AT)
-                .remove(KEY_LAST_SYNC_ERROR);
+                .remove(KEY_LAST_SYNC_ERROR)
+                .apply();
         if (match == PasswordUtils.Match.OK_LEGACY) {
             // 换新盐重算：旧盐已经随老哈希一起泄露过（如果泄露了的话），复用没有意义
             String newSalt = PasswordUtils.newSalt();
@@ -131,6 +324,7 @@ public class Prefs {
                             PasswordUtils.hash(password, newSalt));
         }
         editor.apply();
+        ensureDbScope();
         return Result.OK;
     }
 
@@ -148,18 +342,20 @@ public class Prefs {
 
     /** 当前登录用户名，未登录返回空串 */
     public String getUsername() {
-        return sp.getString(KEY_CURRENT_USER, "");
+        return global.getString(KEY_CURRENT_USER, "");
     }
 
     /** 退出登录：清登录态与云端令牌，账号与账单都保留 */
     public void logout() {
-        sp.edit()
+        global.edit()
                 .remove(KEY_CURRENT_USER)
                 .remove(KEY_CLOUD_TOKEN)
                 .remove(KEY_CLOUD_UID)
                 .remove(KEY_CLOUD_EXPIRES)
-                // since 是按账号算的增量游标，换账号后必须清掉，
-                // 否则新账号第一次同步只会拉到「旧账号游标之后」的数据
+                .apply();
+        // since 是按账号算的增量游标，换账号后必须清掉，
+        // 否则新账号第一次同步只会拉到「旧账号游标之后」的数据
+        sp.edit()
                 .remove(KEY_LAST_SYNC)
                 .remove(KEY_LAST_SYNC_AT)
                 .remove(KEY_LAST_SYNC_ERROR)
@@ -177,30 +373,49 @@ public class Prefs {
      * 退出登录不清它，否则同一台手机退出再登会被当成新设备。
      */
     public String getDeviceId() {
-        String id = sp.getString(KEY_DEVICE_ID, "");
+        String id = global.getString(KEY_DEVICE_ID, "");
         if (id == null || id.isEmpty()) {
             id = UUID.randomUUID().toString().replace("-", "");
-            sp.edit().putString(KEY_DEVICE_ID, id).apply();
+            global.edit().putString(KEY_DEVICE_ID, id).apply();
         }
         return id;
     }
 
     /** 云端登录/注册成功后落地：令牌 + 当前用户。令牌只存本机，不上传、不打日志 */
     public void saveCloudSession(long userId, String username, String token, long expiresAt) {
-        sp.edit()
+        String stored = SecureTokenStore.encrypt(appContext, token);
+        if (stored == null || stored.isEmpty()) {
+            // Keystore 不可用（极老设备/系统异常）时才退回明文，至少保证登录可用。
+            stored = token;
+        }
+        global.edit()
                 .putString(KEY_CURRENT_USER, username.trim())
-                .putString(KEY_CLOUD_TOKEN, token)
+                .putString(KEY_CLOUD_TOKEN, stored)
                 .putLong(KEY_CLOUD_UID, userId)
                 .putLong(KEY_CLOUD_EXPIRES, expiresAt)
                 .apply();
+        ensureDbScope();
     }
 
     public String getCloudToken() {
-        return sp.getString(KEY_CLOUD_TOKEN, "");
+        String stored = global.getString(KEY_CLOUD_TOKEN, "");
+        if (stored == null || stored.isEmpty()) {
+            return "";
+        }
+        if (SecureTokenStore.isEncrypted(stored)) {
+            String plain = SecureTokenStore.decrypt(appContext, stored);
+            return plain == null ? "" : plain;
+        }
+        // 升级前存的明文令牌：本次读出来继续用，同时尝试原地加密，避免一直留明文。
+        String encrypted = SecureTokenStore.encrypt(appContext, stored);
+        if (encrypted != null && !encrypted.isEmpty()) {
+            global.edit().putString(KEY_CLOUD_TOKEN, encrypted).apply();
+        }
+        return stored;
     }
 
     public long getCloudUserId() {
-        return sp.getLong(KEY_CLOUD_UID, 0L);
+        return global.getLong(KEY_CLOUD_UID, 0L);
     }
 
     /**
@@ -265,10 +480,13 @@ public class Prefs {
     /** 令牌存在且未过期；过期后需要联网重新登录换新令牌 */
     public boolean hasValidCloudToken() {
         return !getCloudToken().isEmpty()
-                && sp.getLong(KEY_CLOUD_EXPIRES, 0L) > System.currentTimeMillis();
+                && global.getLong(KEY_CLOUD_EXPIRES, 0L) > System.currentTimeMillis();
     }
 
     // ---------------- 预算 ----------------
+
+    /** 预算最后修改时间，云同步按月份比较 */
+    private static final String KEY_BUDGET_TS_PREFIX = "budget_ts_";
 
     /** 单位：分，未设置返回 0 */
     public long getBudget(String ym) {
@@ -276,12 +494,66 @@ public class Prefs {
     }
 
     public void setBudget(String ym, long fen) {
-        sp.edit().putLong(KEY_BUDGET_PREFIX + ym, fen).apply();
+        sp.edit()
+                .putLong(KEY_BUDGET_PREFIX + ym, fen)
+                .putLong(KEY_BUDGET_TS_PREFIX + ym, System.currentTimeMillis())
+                .apply();
+    }
+
+    public static final class BudgetEntry {
+        public String ym;
+        public long amount;
+        public long updatedAt;
+    }
+
+    /** 所有设置过的月份，包括 amount=0 的「已清除」预算。 */
+    public List<BudgetEntry> getBudgetSyncEntries() {
+        List<BudgetEntry> out = new ArrayList<>();
+        for (String key : sp.getAll().keySet()) {
+            if (!key.startsWith(KEY_BUDGET_PREFIX) || key.startsWith(KEY_BUDGET_TS_PREFIX)) {
+                continue;
+            }
+            String ym = key.substring(KEY_BUDGET_PREFIX.length());
+            if (ym.isEmpty()) {
+                continue;
+            }
+            BudgetEntry e = new BudgetEntry();
+            e.ym = ym;
+            e.amount = sp.getLong(key, 0L);
+            e.updatedAt = sp.getLong(KEY_BUDGET_TS_PREFIX + ym, 0L);
+            out.add(e);
+        }
+        return out;
+    }
+
+    /** 应用服务端预算；返回实际变化的条数。 */
+    public synchronized int applyRemoteBudgets(List<BudgetEntry> remote) {
+        if (remote == null || remote.isEmpty()) {
+            return 0;
+        }
+        int changed = 0;
+        for (BudgetEntry e : remote) {
+            if (e == null || e.ym == null || !e.ym.matches("\\d{4}-\\d{2}") || e.amount < 0) {
+                continue;
+            }
+            long localTs = sp.getLong(KEY_BUDGET_TS_PREFIX + e.ym, 0L);
+            if (e.updatedAt < localTs) {
+                continue;
+            }
+            sp.edit()
+                    .putLong(KEY_BUDGET_PREFIX + e.ym, e.amount)
+                    .putLong(KEY_BUDGET_TS_PREFIX + e.ym, e.updatedAt)
+                    .apply();
+            changed++;
+        }
+        return changed;
     }
 
     // ---------------- 自定义分类 ----------------
 
     private static final String KEY_CUSTOM_PREFIX = "custom_cat_";
+    /** 自定义分类的同步元数据：name -> {u:updatedAt,d:deleted} */
+    private static final String KEY_CAT_META_PREFIX = "cat_meta_";
 
     /** 分类名长度上限，与 sheet_input.xml 的 android:maxLength 保持一致 */
     public static final int CATEGORY_NAME_MAX_LENGTH = 6;
@@ -344,17 +616,158 @@ public class Prefs {
      * 下次读取就会把一个分类拆成两个」——存储格式本身没有转义能力。
      */
     public void setCustomCategories(int type, java.util.List<String> names) {
-        StringBuilder sb = new StringBuilder();
+        List<String> old = getCustomCategories(type);
+        List<String> next = cleanCategoryNames(names);
+        long now = System.currentTimeMillis();
+        JSONObject meta = readJson(KEY_CAT_META_PREFIX + type);
+        // 旧列表里没了的分类打墓碑；新列表里多出来的分类记新增时间。
+        // 改名会自然形成「旧名墓碑 + 新名新增」，服务端不需要专门的 rename 接口。
+        for (String name : old) {
+            if (!next.contains(name)) {
+                putCategoryMeta(meta, name, now, true);
+            }
+        }
+        for (String name : next) {
+            if (!old.contains(name)) {
+                putCategoryMeta(meta, name, now, false);
+            } else if (!meta.has(name)) {
+                putCategoryMeta(meta, name, 0L, false);
+            }
+        }
+        writeCustomCategoriesRaw(type, next);
+        sp.edit().putString(KEY_CAT_META_PREFIX + type, meta.toString()).apply();
+    }
+
+    /** 分类同步条目：既包括当前分类，也包括已删除的墓碑。 */
+    public static final class CategoryEntry {
+        public int type;
+        public String name;
+        public long updatedAt;
+        public boolean deleted;
+    }
+
+    /** 当前分类 + 墓碑，供同步客户端推送。 */
+    public List<CategoryEntry> getCategorySyncEntries() {
+        List<CategoryEntry> out = new ArrayList<>();
+        for (int type : new int[]{com.jzteam.ledger.db.Bill.TYPE_EXPENSE,
+                com.jzteam.ledger.db.Bill.TYPE_INCOME}) {
+            List<String> current = getCustomCategories(type);
+            JSONObject meta = readJson(KEY_CAT_META_PREFIX + type);
+            for (String name : current) {
+                JSONObject o = meta.optJSONObject(name);
+                CategoryEntry e = new CategoryEntry();
+                e.type = type;
+                e.name = name;
+                e.updatedAt = o == null ? 0L : o.optLong("u", 0L);
+                e.deleted = false;
+                out.add(e);
+            }
+            java.util.Iterator<String> keys = meta.keys();
+            while (keys.hasNext()) {
+                String name = keys.next();
+                if (current.contains(name)) {
+                    continue;
+                }
+                JSONObject o = meta.optJSONObject(name);
+                if (o == null || !o.optBoolean("d", false)) {
+                    continue;
+                }
+                CategoryEntry e = new CategoryEntry();
+                e.type = type;
+                e.name = name;
+                e.updatedAt = o.optLong("u", 0L);
+                e.deleted = true;
+                out.add(e);
+            }
+        }
+        return out;
+    }
+
+    /**
+     * 应用服务端分类。服务端删除的分类只从当前列表移除，不物理删历史账单；
+     * 返回实际变化的条数，供同步界面提示刷新。
+     */
+    public synchronized int applyRemoteCategories(List<CategoryEntry> remote) {
+        if (remote == null || remote.isEmpty()) {
+            return 0;
+        }
+        int changed = 0;
+        for (int type : new int[]{com.jzteam.ledger.db.Bill.TYPE_EXPENSE,
+                com.jzteam.ledger.db.Bill.TYPE_INCOME}) {
+            List<String> current = getCustomCategories(type);
+            JSONObject meta = readJson(KEY_CAT_META_PREFIX + type);
+            boolean dirty = false;
+            for (CategoryEntry e : remote) {
+                if (e == null || e.type != type || checkCategoryName(e.name) != null) {
+                    continue;
+                }
+                JSONObject local = meta.optJSONObject(e.name);
+                long localTs = local == null ? 0L : local.optLong("u", 0L);
+                if (e.updatedAt < localTs) {
+                    continue;
+                }
+                putCategoryMeta(meta, e.name, e.updatedAt, e.deleted);
+                if (e.deleted) {
+                    current.remove(e.name);
+                } else if (!current.contains(e.name)) {
+                    current.add(e.name);
+                }
+                changed++;
+                dirty = true;
+            }
+            if (dirty) {
+                writeCustomCategoriesRaw(type, current);
+                sp.edit().putString(KEY_CAT_META_PREFIX + type, meta.toString()).apply();
+            }
+        }
+        return changed;
+    }
+
+    private List<String> cleanCategoryNames(List<String> names) {
+        List<String> out = new ArrayList<>();
+        if (names == null) {
+            return out;
+        }
         for (String s : names) {
             if (s == null || checkCategoryName(s) != null) {
                 continue;
             }
+            String trimmed = s.trim();
+            if (!out.contains(trimmed)) {
+                out.add(trimmed);
+            }
+        }
+        return out;
+    }
+
+    private void writeCustomCategoriesRaw(int type, List<String> names) {
+        StringBuilder sb = new StringBuilder();
+        for (String s : names) {
             if (sb.length() > 0) {
                 sb.append('\n');
             }
-            sb.append(s.trim());
+            sb.append(s);
         }
         sp.edit().putString(KEY_CUSTOM_PREFIX + type, sb.toString()).apply();
+    }
+
+    private JSONObject readJson(String key) {
+        try {
+            String raw = sp.getString(key, "");
+            return raw == null || raw.isEmpty() ? new JSONObject() : new JSONObject(raw);
+        } catch (Exception e) {
+            return new JSONObject();
+        }
+    }
+
+    private void putCategoryMeta(JSONObject meta, String name, long updatedAt, boolean deleted) {
+        try {
+            JSONObject o = new JSONObject();
+            o.put("u", updatedAt);
+            o.put("d", deleted);
+            meta.put(name, o);
+        } catch (Exception ignored) {
+        }
     }
 
     // ---------------- 外观 ----------------
@@ -377,15 +790,23 @@ public class Prefs {
 
     /** 一次写入开关 + 时间，避免两次 apply 之间出现「开了但时间是旧的」的中间态 */
     public void setReminder(boolean enabled, int hour, int minute) {
+        long now = System.currentTimeMillis();
         sp.edit()
                 .putBoolean(KEY_REMINDER_ENABLED, enabled)
                 .putInt(KEY_REMINDER_HOUR, hour)
                 .putInt(KEY_REMINDER_MINUTE, minute)
+                .putLong(KEY_SETTING_TS_PREFIX + KEY_REMINDER_ENABLED, now)
+                .putLong(KEY_SETTING_TS_PREFIX + KEY_REMINDER_HOUR, now)
+                .putLong(KEY_SETTING_TS_PREFIX + KEY_REMINDER_MINUTE, now)
                 .apply();
     }
 
     public void setReminderEnabled(boolean enabled) {
-        sp.edit().putBoolean(KEY_REMINDER_ENABLED, enabled).apply();
+        long now = System.currentTimeMillis();
+        sp.edit()
+                .putBoolean(KEY_REMINDER_ENABLED, enabled)
+                .putLong(KEY_SETTING_TS_PREFIX + KEY_REMINDER_ENABLED, now)
+                .apply();
     }
 
     // ---------------- 每月 1 号自动统计 ----------------
@@ -395,7 +816,10 @@ public class Prefs {
     }
 
     public void setMonthlyJobEnabled(boolean enabled) {
-        sp.edit().putBoolean(KEY_MONTHLY_JOB, enabled).apply();
+        sp.edit()
+                .putBoolean(KEY_MONTHLY_JOB, enabled)
+                .putLong(KEY_SETTING_TS_PREFIX + KEY_MONTHLY_JOB, System.currentTimeMillis())
+                .apply();
     }
 
     // ---------------- 通知监听 ----------------
@@ -415,7 +839,10 @@ public class Prefs {
     }
 
     public void setBillOrder(int order) {
-        sp.edit().putInt(KEY_BILL_ORDER, order).apply();
+        sp.edit()
+                .putInt(KEY_BILL_ORDER, order)
+                .putLong(KEY_SETTING_TS_PREFIX + KEY_BILL_ORDER, System.currentTimeMillis())
+                .apply();
     }
 
     /**
@@ -457,7 +884,10 @@ public class Prefs {
     }
 
     public void setScreenshotEnabled(boolean enabled) {
-        sp.edit().putBoolean(KEY_SCREENSHOT_ENABLED, enabled).apply();
+        sp.edit()
+                .putBoolean(KEY_SCREENSHOT_ENABLED, enabled)
+                .putLong(KEY_SETTING_TS_PREFIX + KEY_SCREENSHOT_ENABLED, System.currentTimeMillis())
+                .apply();
     }
 
     /** 没有游标时返回 -1，表示下次启动需要补扫最近一段时间的截图 */
@@ -469,6 +899,110 @@ public class Prefs {
         if (mediaId >= 0) {
             sp.edit().putLong(KEY_SCREENSHOT_CURSOR, mediaId).apply();
         }
+    }
+
+    // ---------------- 设置同步 ----------------
+
+    public static final class SettingEntry {
+        public String key;
+        public String value;
+        public long updatedAt;
+    }
+
+    /** 只导出需要跨设备同步且本机确实设置过的 key，未设置时让服务端值胜出。 */
+    public List<SettingEntry> getSettingSyncEntries() {
+        List<SettingEntry> out = new ArrayList<>();
+        java.util.Map<String, ?> all = sp.getAll();
+        for (String key : SYNC_SETTING_KEYS) {
+            if (!all.containsKey(key)) {
+                continue;
+            }
+            Object raw = all.get(key);
+            SettingEntry e = new SettingEntry();
+            e.key = key;
+            if (raw instanceof Boolean) {
+                e.value = ((Boolean) raw) ? "1" : "0";
+            } else {
+                e.value = String.valueOf(raw);
+            }
+            e.updatedAt = sp.getLong(KEY_SETTING_TS_PREFIX + key, 0L);
+            out.add(e);
+        }
+        return out;
+    }
+
+    /** 应用服务端设置；返回实际变化的条数。 */
+    public synchronized int applyRemoteSettings(List<SettingEntry> remote) {
+        if (remote == null || remote.isEmpty()) {
+            return 0;
+        }
+        int changed = 0;
+        for (SettingEntry e : remote) {
+            if (e == null || !isSyncSettingKey(e.key)
+                    || e.value == null || e.value.length() > 200) {
+                continue;
+            }
+            long localTs = sp.getLong(KEY_SETTING_TS_PREFIX + e.key, 0L);
+            if (e.updatedAt < localTs) {
+                continue;
+            }
+            if (!applySettingRaw(e.key, e.value)) {
+                continue;
+            }
+            sp.edit().putLong(KEY_SETTING_TS_PREFIX + e.key, e.updatedAt).apply();
+            changed++;
+        }
+        return changed;
+    }
+
+    private boolean isSyncSettingKey(String key) {
+        if (key == null) {
+            return false;
+        }
+        for (String k : SYNC_SETTING_KEYS) {
+            if (k.equals(key)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean applySettingRaw(String key, String value) {
+        try {
+            switch (key) {
+                case "reminder_enabled":
+                case "screenshot_enabled":
+                case "monthly_stats_job":
+                    sp.edit().putBoolean(key, parseBool(value)).apply();
+                    return true;
+                case "reminder_hour": {
+                    int v = Integer.parseInt(value);
+                    if (v < 0 || v > 23) return false;
+                    sp.edit().putInt(key, v).apply();
+                    return true;
+                }
+                case "reminder_minute": {
+                    int v = Integer.parseInt(value);
+                    if (v < 0 || v > 59) return false;
+                    sp.edit().putInt(key, v).apply();
+                    return true;
+                }
+                case "bill_order": {
+                    int v = Integer.parseInt(value);
+                    if (v < 0 || v > 3) return false;
+                    sp.edit().putInt(key, v).apply();
+                    return true;
+                }
+                default:
+                    return false;
+            }
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private boolean parseBool(String value) {
+        return "1".equals(value) || "true".equalsIgnoreCase(value);
     }
 
     // ---------------- 云同步 ----------------

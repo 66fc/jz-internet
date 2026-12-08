@@ -208,9 +208,15 @@ public class SyncService {
     }
 
     private void mergeCategory(Long userId, CategoryDto dto, long now) {
-        if (dto == null || dto.name == null || dto.name.isEmpty()) {
+        if (dto == null || dto.name == null || dto.name.trim().isEmpty()) {
             return;
         }
+        String name = dto.name.trim();
+        if ((dto.type != 0 && dto.type != 1) || name.length() > 20
+                || name.indexOf('\n') >= 0 || name.indexOf('\r') >= 0) {
+            return;
+        }
+        dto.name = name;
         long updatedAt = clamp(dto.updatedAt, now);
         CategoryEntity entity = categories.findByUserIdAndTypeAndName(userId, dto.type, dto.name)
                 .orElseGet(() -> {
@@ -229,7 +235,8 @@ public class SyncService {
     }
 
     private void mergeBudget(Long userId, BudgetDto dto, long now) {
-        if (dto == null || dto.ym == null || dto.ym.isEmpty()) {
+        if (dto == null || dto.ym == null || !dto.ym.matches("\\d{4}-\\d{2}")
+                || dto.amount < 0) {
             return;
         }
         long updatedAt = clamp(dto.updatedAt, now);
@@ -248,9 +255,12 @@ public class SyncService {
     }
 
     private void mergeSetting(Long userId, SettingDto dto, long now) {
-        if (dto == null || dto.key == null || dto.key.isEmpty()) {
+        if (dto == null || dto.key == null || dto.key.trim().isEmpty()
+                || dto.key.length() > 40
+                || (dto.value != null && dto.value.length() > 200)) {
             return;
         }
+        dto.key = dto.key.trim();
         long updatedAt = clamp(dto.updatedAt, now);
         SettingEntity entity = settings.findByUserIdAndSettingKey(userId, dto.key).orElseGet(() -> {
             SettingEntity created = new SettingEntity();

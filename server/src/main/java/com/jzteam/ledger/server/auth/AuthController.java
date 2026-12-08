@@ -82,6 +82,16 @@ public class AuthController {
     }
 
     /**
+     * 请求短信验证码。未配置短信供应商时返回 503，客户端继续用手机号核对兜底。
+     * 按 IP 限流，防止被当成短信轰炸入口。
+     */
+    @PostMapping("/sms-code")
+    public Map<String, Object> smsCode(@RequestBody PhoneRequest req, HttpServletRequest http) {
+        rateLimiter.check("sms:ip:" + ClientIp.of(http), RateLimiter.AUTH_MAX_PER_MINUTE);
+        return authService.requestSmsCode(req);
+    }
+
+    /**
      * 未登录重置：用户名 + 注册手机号 + 新密码。
      * <p>
      * 这是整个账号体系里唯一一个「不带令牌也能改密码」的入口，

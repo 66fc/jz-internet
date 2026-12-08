@@ -4,6 +4,7 @@ import android.util.Log;
 
 import com.jzteam.ledger.db.Bill;
 import com.jzteam.ledger.db.BillDao;
+import com.jzteam.ledger.util.Prefs;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -77,6 +78,10 @@ public final class SyncClient {
         public List<String> tombstoneUuids = new ArrayList<>();
         /** 服务端逐条状态：ACCEPTED / CONFLICT / INVALID / REJECTED */
         public java.util.Map<String, String> statuses = new java.util.LinkedHashMap<>();
+        /** 服务端拉回的分类、预算、设置；由调用方应用到 Prefs */
+        public List<Prefs.CategoryEntry> remoteCategories = new ArrayList<>();
+        public List<Prefs.BudgetEntry> remoteBudgets = new ArrayList<>();
+        public List<Prefs.SettingEntry> remoteSettings = new ArrayList<>();
     }
 
     /** 网络异常 / 服务端返回错误，统一带一条能给用户看的消息 */
@@ -168,7 +173,7 @@ public final class SyncClient {
      * @param since  上次同步的 serverTime，首次传 0
      * @param dao    用来读脏数据；拉取结果由调用方落库（本类不写库，便于事务控制）
      */
-    public SyncResult sync(String token, long since, BillDao dao) throws SyncException {
+    public SyncResult sync(String token, long since, BillDao dao, Prefs prefs) throws SyncException {
         // 首次同步（since=0）全量推：老库的账单是 DB v6 迁移前建的，dirty 默认 0，
         // 若只推脏数据会导致历史账单永远上不了云。之后的增量才按 dirty 推。
         List<Bill> dirty = since == 0 ? dao.queryAll() : dao.queryDirty();
@@ -228,9 +233,35 @@ public final class SyncClient {
             req.put("protocolVersion", 2);
             req.put("since", since);
             req.put("bills", bills);
-            req.put("categories", new JSONArray());
-            req.put("budgets", new JSONArray());
-            req.put("settings", new JSONArray());
+
+            JSONArray categories = new JSONArray();
+            for (Prefs.CategoryEntry e : prefs.getCategorySyncEntries()) {
+                JSONObject o = new JSONObject();
+                o.put("type", e.type);
+                o.put("name", e.name);
+                o.put("updatedAt", e.updatedAt);
+                o.put("deleted", e.deleted);
+                categories.put(o);
+            }
+            JSONArray budgets = new JSONArray();
+            for (Prefs.BudgetEntry e : prefs.getBudgetSyncEntries()) {
+                JSONObject o = new JSONObject();
+                o.put("ym", e.ym);
+                o.put("amount", e.amount);
+                o.put("updatedAt", e.updatedAt);
+                budgets.put(o);
+            }
+            JSONArray settings = new JSONArray();
+            for (Prefs.SettingEntry e : prefs.getSettingSyncEntries()) {
+                JSONObject o = new JSONObject();
+                o.put("key", e.key);
+                o.put("value", e.value);
+                o.put("updatedAt", e.updatedAt);
+                settings.put(o);
+            }
+            req.put("categories", categories);
+            req.put("budgets", budgets);
+            req.put("settings", settings);
 
             String resp = request("/api/sync", req.toString(), token);
             JSONObject o = new JSONObject(resp);
@@ -269,6 +300,9 @@ public final class SyncClient {
             result.pushed = result.pushedUuids.size();
             result.deleted = result.tombstoneUuids.size();
             result.remoteBills = parseBills(o.optJSONArray("bills"));
+            result.remoteCategories = parseCategories(o.optJSONArray("categories"));
+            result.remoteBudgets = parseBudgets(o.optJSONArray("budgets"));
+            result.remoteSettings = parseSettings(o.optJSONArray("settings"));
             JSONArray conflicts = o.optJSONArray("conflicts");
             List<Bill> conflictBills = parseBills(conflicts);
             for (Bill b : conflictBills) {
@@ -334,7 +368,69 @@ public final class SyncClient {
         return list;
     }
 
-    /** 底层 HTTP：POST JSON，返回响应体字符串。异常统一转成 SyncException */
+    private static List<Prefs.CategoryEntry> parseCategories(JSONArray arr) {
+        List<Prefs.CategoryEntry> list = new ArrayList<>();
+        if (arr == null) {
+            return list;
+        }
+        for (int i = 0; i < arr.length(); i++) {
+            try {
+                JSONObject item = arr.getJSONObject(i);
+                Prefs.CategoryEntry e = new Prefs.CategoryEntry();
+                e.type = item.optInt("type", Bill.TYPE_EXPENSE);
+                e.name = item.optString("name", "");
+                e.updatedAt = item.optLong("updatedAt", 0L);
+                e.deleted = item.optBoolean("deleted", false);
+                if (!e.name.isEmpty()) {
+                    list.add(e);
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        return list;
+    }
+
+    private static List<Prefs.BudgetEntry> parseBudgets(JSONArray arr) {
+        List<Prefs.BudgetEntry> list = new ArrayList<>();
+        if (arr == null) {
+            return list;
+        }
+        for (int i = 0; i < arr.length(); i++) {
+            try {
+                JSONObject item = arr.getJSONObject(i);
+                Prefs.BudgetEntry e = new Prefs.BudgetEntry();
+                e.ym = item.optString("ym", "");
+                e.amount = item.optLong("amount", 0L);
+                e.updatedAt = item.optLong("updatedAt", 0L);
+                if (!e.ym.isEmpty()) {
+                    list.add(e);
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        return list;
+    }
+
+    private static List<Prefs.SettingEntry> parseSettings(JSONArray arr) {
+        List<Prefs.SettingEntry> list = new ArrayList<>();
+        if (arr == null) {
+            return list;
+        }
+        for (int i = 0; i < arr.length(); i++) {
+            try {
+                JSONObject item = arr.getJSONObject(i);
+                Prefs.SettingEntry e = new Prefs.SettingEntry();
+                e.key = item.optString("key", "");
+                e.value = item.optString("value", "");
+                e.updatedAt = item.optLong("updatedAt", 0L);
+                if (!e.key.isEmpty()) {
+                    list.add(e);
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        return list;
+    }
     private String request(String path, String body, String token) throws SyncException {
         HttpURLConnection conn = null;
         try {

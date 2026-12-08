@@ -16,6 +16,7 @@ import com.google.mlkit.vision.text.chinese.ChineseTextRecognizerOptions;
 
 import java.io.InputStream;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 
@@ -106,7 +107,7 @@ public class ScreenshotOcr implements AutoCloseable {
             }
         }
         if (!lines.isEmpty()) {
-            lines.sort(LINE_ORDER);
+            Collections.sort(lines, LINE_ORDER);
             StringBuilder sb = new StringBuilder();
             for (Text.Line line : lines) {
                 if (sb.length() > 0) {

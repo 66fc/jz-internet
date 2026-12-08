@@ -9,7 +9,8 @@ import com.jzteam.ledger.util.Prefs;
 /**
  * 月度统计结果的存取。
  * <p>
- * 存储位置：SharedPreferences（和登录信息、预算共用一个文件 xiaozhangben_prefs）。
+ * 存储位置：当前账号的 SharedPreferences 数据文件（由 {@link Prefs#dataPrefs} 按用户名隔离），
+ * 与预算、分类、设置共用，但不是全局登录文件。
  * key 约定：{@code last_stats_2026-12}，一个月一条，页面按当前月份去读。
  * 另外存一个 {@link #KEY_LATEST_YM} 指向最后一次写入的月份，方便「上次统计」这类展示。
  * <p>
@@ -38,8 +39,7 @@ public final class StatsStore {
     }
 
     private static SharedPreferences sp(Context context) {
-        return context.getApplicationContext()
-                .getSharedPreferences(Prefs.FILE, Context.MODE_PRIVATE);
+        return Prefs.dataPrefs(context);
     }
 
     /**

@@ -1079,7 +1079,7 @@
                         android:layout_gravity="center"
                         android:contentDescription="@null"
                         android:src="@drawable/ic_more_card_giftcard"
-                        android:tint="@color/gold" />
+                        app:tint="@color/gold" />
                 </FrameLayout>
 
                 <LinearLayout

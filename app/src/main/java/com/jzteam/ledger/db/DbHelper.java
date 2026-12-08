@@ -28,6 +28,7 @@ import androidx.annotation.Nullable;
 public class DbHelper extends SQLiteOpenHelper {
 
     private static final String DB_NAME = "xiaozhangben.db";
+    private static final String DB_PREFIX = "xiaozhangben_";
     private static final int DB_VERSION = 9;
 
     public static final String TABLE_BILL = "bill";
@@ -220,16 +221,47 @@ public class DbHelper extends SQLiteOpenHelper {
             "CREATE INDEX IF NOT EXISTS idx_bill_txn_time ON " + TABLE_BILL + "(" + COL_TXN_TIME + ")";
 
     private static DbHelper instance;
+    /** 当前实例对应的数据库文件名；账号切换时用来判断是否需要关旧库、开新库。 */
+    private final String dbName;
 
+    /**
+     * 按当前登录账号返回独立的 SQLite 库。
+     *
+     * <p>旧版只有一个 xiaozhangben.db。升级后第一个登录的账号领取它，
+     * 其他账号使用 xiaozhangben_&lt;hash&gt;.db；这样 B 登录不会再看到 A 的账单。
+     * 作用域只依赖用户名，不依赖云端 userId：同一个账号先离线后联网仍是同一个库。</p>
+     */
     public static synchronized DbHelper get(Context context) {
-        if (instance == null) {
-            instance = new DbHelper(context.getApplicationContext());
+        Context app = context.getApplicationContext();
+        com.jzteam.ledger.util.Prefs prefs = new com.jzteam.ledger.util.Prefs(app);
+        String scope = prefs.getDbScopeKey();
+        if (scope.isEmpty()) {
+            // 未登录时不要碰旧库，避免退出后残留的界面或后台任务读到上一个账号的数据。
+            scope = "guest";
+        }
+        String primary = prefs.getPrimaryDbScope();
+        if (primary.isEmpty() && !"guest".equals(scope)
+                && !prefs.isLegacyLedgerOwnedByOther()) {
+            // 升级后第一次访问：当前账号接管旧库，存量账单不需要搬家。
+            // 如果旧库明确属于另一个账号，B 不能认领，直接走自己的分库。
+            prefs.claimPrimaryDbScope(scope);
+            primary = scope;
+        }
+        String name = scope.equals(primary)
+                ? DB_NAME
+                : DB_PREFIX + LedgerDbScope.shortHash(scope) + ".db";
+        if (instance == null || !name.equals(instance.dbName)) {
+            if (instance != null) {
+                instance.close();
+            }
+            instance = new DbHelper(app, name);
         }
         return instance;
     }
 
-    private DbHelper(@Nullable Context context) {
-        super(context, DB_NAME, null, DB_VERSION);
+    private DbHelper(@Nullable Context context, String dbName) {
+        super(context, dbName, null, DB_VERSION);
+        this.dbName = dbName;
     }
 
     /**

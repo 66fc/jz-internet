@@ -216,7 +216,14 @@ final class BillDetailParser {
         }
 
         // 3. 金额和文字粘在一行：-13.80、抖音电商商家 -13.80
-        Matcher loose = AMOUNT_LOOSE.matcher(lines.isEmpty() ? "" : String.join("\n", lines));
+        StringBuilder joined = new StringBuilder();
+        for (String line : lines) {
+            if (joined.length() > 0) {
+                joined.append('\n');
+            }
+            joined.append(line);
+        }
+        Matcher loose = AMOUNT_LOOSE.matcher(joined.toString());
         BillAmount best = null;
         while (loose.find()) {
             String raw = loose.group(2);
