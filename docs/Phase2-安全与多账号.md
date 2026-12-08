@@ -2,7 +2,7 @@
 
 > 分支：`feature/optimization-phase2`  
 > 基线：`feature/sync-v2-fields` / `f9fdada`  
-> 提交：`747dff8 feat(phase2): isolate local accounts and harden sync/token`  
+> 提交：`747dff8 feat(phase2): isolate local accounts and harden sync/token`；真机测试 `861c718 test(device): verify local account isolation and keystore`  
 > 日期：2026-12-08  
 > 范围：A01 本地分库 + 账号级 Prefs、A09 分类/预算/设置同步、A11 服务端令牌哈希 + 客户端 Keystore、A10 短信验证接口与手机号兜底。
 
@@ -66,7 +66,8 @@
 | MySQL `migration-2.0.9.sql` | 旧 token 行删除、`app_user.token/token_expires` 置空 |
 | MySQL prod `ddl-auto=validate` | 服务端启动成功，`/api/health` 返回 ok |
 | MySQL Token 哈希 | 登录响应原始令牌 32 位；库中 `user_token.token` 为 64 位 SHA-256，PowerShell 复算一致 |
-| 干净补丁 | `security-fixes-review.patch` 已覆盖到 Phase 2（213908 bytes），在 `C:\Temp\jz-apply-phase2` 的干净 `main` 克隆上应用成功，服务端与 Android 均编译通过 |
+| 真机 vivo V2055A / Android 14 | 2.0.8 APK 安装、登录、进入首页成功；`cloud_token` 实测为 `v1:` Keystore 密文；`LocalAccountIsolationInstrumentedTest` 2/2 通过：A/B 账单与预算互不可见、令牌加密落盘 |
+| 干净补丁 | `security-fixes-review.patch` 已覆盖到 Phase 2，在 `C:\Temp\jz-apply-phase2` 的干净 `main` 克隆上应用成功，服务端与 Android 均编译通过 |
 
 ## 6. 部署顺序
 
