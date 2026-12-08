@@ -2,6 +2,7 @@
 
 > 分支：`feature/optimization-phase2`  
 > 基线：`feature/sync-v2-fields` / `f9fdada`  
+> 提交：`747dff8 feat(phase2): isolate local accounts and harden sync/token`  
 > 日期：2026-12-08  
 > 范围：A01 本地分库 + 账号级 Prefs、A09 分类/预算/设置同步、A11 服务端令牌哈希 + 客户端 Keystore、A10 短信验证接口与手机号兜底。
 
@@ -65,7 +66,7 @@
 | MySQL `migration-2.0.9.sql` | 旧 token 行删除、`app_user.token/token_expires` 置空 |
 | MySQL prod `ddl-auto=validate` | 服务端启动成功，`/api/health` 返回 ok |
 | MySQL Token 哈希 | 登录响应原始令牌 32 位；库中 `user_token.token` 为 64 位 SHA-256，PowerShell 复算一致 |
-| 干净补丁 | `security-fixes-review.patch` 仍只覆盖到 `f9fdada`，不包含 Phase 2 |
+| 干净补丁 | `security-fixes-review.patch` 已覆盖到 Phase 2（213722 bytes），在 `C:\Temp\jz-apply-phase2` 的干净 `main` 克隆上应用成功，服务端与 Android 均编译通过 |
 
 ## 6. 部署顺序
 
