@@ -35,6 +35,13 @@ public final class TxnKind {
             "交易成功", "收款", "到账", "退款", "转账", "红包", "账单支付"
     };
 
+    /** 失败/取消/处理中：这些文案里往往也带金额，但绝不能入账 */
+    private static final String[] FAILURE_WORDS = {
+            "支付失败", "付款失败", "交易失败", "扣款失败", "支付超时", "交易超时",
+            "交易关闭", "订单已取消", "已取消", "支付已取消", "退款中", "退款处理中",
+            "退款申请", "待支付", "等待支付"
+    };
+
     /**
      * 判断通知是不是一笔真实交易。
      * <p>
@@ -44,6 +51,12 @@ public final class TxnKind {
     public static boolean looksLikeTransaction(String text) {
         if (text == null || text.isEmpty()) {
             return false;
+        }
+        // 失败/取消/处理中优先：这类文案通常也带「支付」「金额」，先判否定再判肯定
+        for (String w : FAILURE_WORDS) {
+            if (text.contains(w)) {
+                return false;
+            }
         }
         boolean pay = false;
         for (String w : PAY_WORDS) {

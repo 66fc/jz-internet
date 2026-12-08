@@ -77,6 +77,15 @@ public class ScreenshotOcr implements AutoCloseable {
             // 会让识别线程踩到已释放内存，表现为「识别完截图后闪退」。
             Text text = Tasks.await(recognizer().process(image));
             String value = OcrTextCorrector.correct(flatten(text));
+            // ML Kit 偶尔会整行漏掉页面顶部的大号金额（拼多多「先用后付」页就是
+            // 「-25.08」整行没识别出来，后面的日期、订单号却都在）。金额是记账的
+            // 硬前提，缺了就裁顶部区域放大再识别一次，只把带小数的金额行补回去。
+            if (!hasDecimalAmount(value)) {
+                String amountLine = recognizeAmountRegion(bitmap);
+                if (!amountLine.isEmpty()) {
+                    value = value + "\n" + amountLine;
+                }
+            }
             Log.d(TAG, "ocr " + bitmap.getWidth() + "x" + bitmap.getHeight()
                     + " chars=" + value.length()
                     + " cost=" + (System.currentTimeMillis() - started) + "ms");
@@ -84,6 +93,61 @@ public class ScreenshotOcr implements AutoCloseable {
         } finally {
             bitmap.recycle();
         }
+    }
+
+    /**
+     * 整页识别里没有任何小数金额时，裁出页面上半部分放大再识别一次。
+     * 只补「带小数」的行，避免把日期、订单号、状态文字重复拼进正文。
+     */
+    private String recognizeAmountRegion(Bitmap source) {
+        int width = source.getWidth();
+        int height = source.getHeight();
+        int top = Math.round(height * 0.08f);
+        int bottom = Math.round(height * 0.62f);
+        if (width <= 0 || bottom <= top) {
+            return "";
+        }
+        Bitmap crop = null;
+        Bitmap scaled = null;
+        try {
+            crop = Bitmap.createBitmap(source, 0, top, width, bottom - top);
+            int targetWidth = Math.min(2160, crop.getWidth() * 2);
+            float scale = targetWidth / (float) crop.getWidth();
+            scaled = Bitmap.createScaledBitmap(crop, targetWidth,
+                    Math.max(1, Math.round(crop.getHeight() * scale)), true);
+            Text text = Tasks.await(recognizer().process(InputImage.fromBitmap(scaled, 0)));
+            String value = OcrTextCorrector.correct(flatten(text));
+            StringBuilder sb = new StringBuilder();
+            for (String raw : value.split("\n")) {
+                String line = raw.trim();
+                // 只收金额行：必须有小数点后 1~2 位，日期和时间不会被误收
+                if (!line.matches(".*\\d+[.．]\\d{1,2}.*")) {
+                    continue;
+                }
+                if (sb.indexOf(line) >= 0) {
+                    continue;
+                }
+                if (sb.length() > 0) {
+                    sb.append('\n');
+                }
+                sb.append(line);
+            }
+            return sb.toString();
+        } catch (Exception e) {
+            Log.w(TAG, "金额区域复核失败", e);
+            return "";
+        } finally {
+            if (scaled != null && scaled != crop) {
+                scaled.recycle();
+            }
+            if (crop != null) {
+                crop.recycle();
+            }
+        }
+    }
+
+    private static boolean hasDecimalAmount(String text) {
+        return text != null && text.matches("(?s).*\\d+[.．]\\d{2}.*");
     }
 
     /**

@@ -314,6 +314,13 @@ final class BillDetailParser {
         if (explicit != null) {
             return explicit;
         }
+        // 拼多多账单页顶部只写平台名，没有「商户全称」；OCR 也常把「拼多多」三个字
+        // 识别得断断续续。平台名本身就是这笔交易的对手方，直接归一成导入账用的名称。
+        for (String line : lines) {
+            if (line.contains("拼多多")) {
+                return "拼多多平台商户";
+            }
+        }
 
         // 抖音退款页经常把品牌写在「退款-品牌」标题里。
         if (amountLine >= 0) {
@@ -444,6 +451,13 @@ final class BillDetailParser {
     }
 
     private static int detectKind(String text, long fen) {
+        // 微信的退款详情页同时保留「支付时间」和「退款记录 / 已退款金额」，
+        // 不能用「有支付时间」否定退款；「退款记录」这类区块标题才是决定性证据。
+        boolean refundRecord = text.contains("退款记录") || text.contains("退款明细")
+                || text.contains("退款金额") || text.contains("退款单号");
+        if (refundRecord && !text.contains("退款失败")) {
+            return Bill.KIND_REFUND;
+        }
         boolean refundDetail = text.contains("退款成功")
                 && (text.contains("退款时间") || text.contains("创建时间")
                 || text.contains("退款方式"))

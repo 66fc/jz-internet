@@ -890,6 +890,57 @@ public class Prefs {
                 .apply();
     }
 
+    // ---------------- 无障碍读屏（默认关闭，需用户单独同意） ----------------
+
+    /** 用户是否已经读过风险说明并明确同意开启无障碍通道 */
+    private static final String KEY_A11Y_CONSENTED = "a11y_consented";
+    /** 用户是否保持开启；系统授权是另一个条件，两者都满足才读取 */
+    private static final String KEY_A11Y_ENABLED = "a11y_enabled";
+    private static final String KEY_A11Y_LAST_EVENT = "a11y_last_event_at";
+    private static final String KEY_A11Y_LAST_POSTED = "a11y_last_posted_at";
+
+    /**
+     * 无障碍通道开关，默认关闭。
+     * <p>
+     * 这里存的是「用户意愿」，不等于真的在跑：服务每次收到事件还要检查
+     * 系统无障碍授权是否仍然存在。任何一边关掉，都必须立刻停止读取。
+     */
+    public boolean isA11yEnabled() {
+        return sp.getBoolean(KEY_A11Y_ENABLED, false);
+    }
+
+    public void setA11yEnabled(boolean enabled) {
+        sp.edit()
+                .putBoolean(KEY_A11Y_ENABLED, enabled)
+                .putLong(KEY_SETTING_TS_PREFIX + KEY_A11Y_ENABLED, System.currentTimeMillis())
+                .apply();
+    }
+
+    public boolean hasA11yConsent() {
+        return sp.getBoolean(KEY_A11Y_CONSENTED, false);
+    }
+
+    public void setA11yConsent(boolean consented) {
+        sp.edit().putBoolean(KEY_A11Y_CONSENTED, consented).apply();
+    }
+
+    /** 最近一次读到支付结果页的时间（不代表入账成功） */
+    public void markA11yEvent() {
+        sp.edit().putLong(KEY_A11Y_LAST_EVENT, System.currentTimeMillis()).apply();
+    }
+
+    public long getA11yLastEventAt() {
+        return sp.getLong(KEY_A11Y_LAST_EVENT, 0L);
+    }
+
+    public void markA11yPosted() {
+        sp.edit().putLong(KEY_A11Y_LAST_POSTED, System.currentTimeMillis()).apply();
+    }
+
+    public long getA11yLastPostedAt() {
+        return sp.getLong(KEY_A11Y_LAST_POSTED, 0L);
+    }
+
     /** 没有游标时返回 -1，表示下次启动需要补扫最近一段时间的截图 */
     public long getScreenshotLastMaxId() {
         return sp.getLong(KEY_SCREENSHOT_CURSOR, -1L);

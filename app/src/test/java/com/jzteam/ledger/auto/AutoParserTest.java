@@ -236,6 +236,17 @@ public class AutoParserTest {
     }
 
     @Test
+    public void notificationText_stripsMessageCountPrefix() {
+        // 微信多条消息会把「[2条]」拼在正文前，这不是交易内容，不能落进备注
+        assertEquals("微信支付: 已支付¥0.01", NotificationText.clean("[2条]微信支付: 已支付¥0.01"));
+        assertEquals("支付宝：你已成功付款56.80元", NotificationText.clean("【99+条】支付宝：你已成功付款56.80元"));
+        assertEquals("微信支付: 已支付¥0.01", NotificationText.clean("[2条] [3条] 微信支付: 已支付¥0.01"));
+        assertEquals("微信支付: 已支付¥0.01", NotificationText.clean("2条: 微信支付: 已支付¥0.01"));
+        assertEquals("普通消息", NotificationText.clean("普通消息"));
+        assertEquals("", NotificationText.clean(null));
+    }
+
+    @Test
     public void dayOf_usesTxnTime() {
         // 2026-12-06 00:30 GMT+8 的交易，日期必须是 12-06 而不是插入当天
         long millis = 1_765_043_000_000L;

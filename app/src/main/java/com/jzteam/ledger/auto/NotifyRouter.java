@@ -4,6 +4,7 @@ import android.content.Context;
 
 import com.jzteam.ledger.db.Bill;
 import com.jzteam.ledger.db.DbHelper;
+import com.jzteam.ledger.util.Prefs;
 
 import java.nio.charset.Charset;
 import java.security.MessageDigest;
@@ -20,14 +21,31 @@ public class NotifyRouter {
 
     private final NotifyEventStore events;
     private final AutoPoster poster;
+    private final DedupeGate dedupe;
+    private final Context context;
     private final List<NotificationParser> parsers = new ArrayList<>();
 
     public NotifyRouter(Context context) {
-        this.events = new NotifyEventStore(context);
-        this.poster = new AutoPoster(context);
+        this.context = context.getApplicationContext();
+        this.events = new NotifyEventStore(this.context);
+        this.poster = new AutoPoster(this.context);
+        this.dedupe = new DedupeGate();
         // 新增渠道只需在这里注册一个适配器，其余流程不用改
         parsers.add(new WechatParser());
         parsers.add(new AlipayParser());
+        parsers.add(new UnionpayParser());
+    }
+
+    /**
+     * 采集层用的包名白名单。
+     * <p>
+     * 做成静态方法是为了让监听服务在<b>读正文之前</b>就能判定要不要处理：
+     * 未授权的来源连 title/text 都不提取，而不是「先读出来再丢掉」。
+     */
+    public static boolean supportsPackage(String pkg) {
+        return WechatParser.PKG.equals(pkg)
+                || AlipayParser.PKG.equals(pkg)
+                || UnionpayParser.PKG.equals(pkg);
     }
 
     /** 处理结果，供服务层决定要不要弹提醒 */
@@ -89,8 +107,11 @@ public class NotifyRouter {
         // 这时不能再记一笔。必须在插入本次事件之前查，否则查到的就是刚插入的这条。
         NotifyEventStore.Event prev = events.latestByKey(key);
 
-        // 落事件再解析：解析失败也要留痕，否则用户只会看到「没反应」
-        long eventId = events.insert(pkg, key, finger, safeTitle, safeText,
+        // 落事件再解析：解析失败也要留痕，否则用户只会看到「没反应」。
+        // 入库的 title/text 先脱敏：订单号、手机号、卡号留在库里没有任何诊断价值，
+        // 却会随备份/导出扩散；解析仍然用原文，否则金额与商户规则会被星号打断。
+        long eventId = events.insert(pkg, key, finger,
+                TextMasker.mask(safeTitle), TextMasker.mask(safeText),
                 0, Bill.KIND_NORMAL, 0, postedAt, postedAt,
                 0, null, null);
         if (eventId <= 0) {
@@ -131,6 +152,17 @@ public class NotifyRouter {
             return result;
         }
 
+        // 第二、三层去重：短窗口（时间缺失）+ 指纹窗口。
+        // 放在候选匹配之前，避免两条一模一样的推送各自生成一条待确认。
+        DedupeGate.Decision gate = dedupe.check(txn, scope());
+        if (gate.duplicate) {
+            events.finish(eventId, DbHelper.NE_STATE_DROPPED, null, "重复通知：" + gate.reason);
+            result.duplicate = true;
+            result.dropped = true;
+            result.reason = gate.reason;
+            return result;
+        }
+
         AutoPoster.Result posted = poster.post(txn);
         events.finish(eventId, posted.state, posted.billUuid, posted.reason);
         // 真正落了一笔账才通知界面：解析失败 / 丢弃的不用刷
@@ -143,6 +175,19 @@ public class NotifyRouter {
         result.billUuid = posted.billUuid;
         result.reason = posted.reason;
         return result;
+    }
+
+    /**
+     * 当前账号作用域：参与去重指纹，避免切换账号后的第一笔同名同额交易被误判重复。
+     * 取不到账号（未登录/首次启动）时返回空串，等价于不区分账号。
+     */
+    private String scope() {
+        try {
+            String name = new Prefs(context).getUsername();
+            return name == null ? "" : name.trim().toLowerCase();
+        } catch (RuntimeException e) {
+            return "";
+        }
     }
 
     /**

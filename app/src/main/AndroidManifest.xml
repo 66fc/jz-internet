@@ -81,6 +81,23 @@
             </intent-filter>
         </service>
 
+        <!--
+          无障碍读屏：默认关闭，必须由用户在自动记账页单独同意并去系统设置授权。
+          只订阅微信/支付宝/云闪付的窗口变化，只读文字，不做点击/输入/截图。
+        -->
+        <service
+            android:name=".accessibility.LedgerAccessibilityService"
+            android:exported="true"
+            android:label="@string/a11y_service_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/accessibility_service_config" />
+        </service>
+
         <!-- started service：后台算月度统计，不对外暴露 -->
         <service
             android:name=".service.StatsService"
