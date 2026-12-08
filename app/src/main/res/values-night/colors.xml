@@ -70,4 +70,22 @@
     <color name="badge_notify_fg">@color/gold</color>
     <color name="badge_theme">#221F18</color>
     <color name="badge_theme_fg">@color/gold</color>
+
+    <!-- v2.1 水彩规范 · 夜间：纸白转夜空蓝，主色提亮保证对比 -->
+    <color name="v21_page">#121417</color>
+    <color name="v21_card">#1B1F24</color>
+    <color name="v21_card_stroke">#2A3038</color>
+    <color name="v21_text_main">#EDE9E2</color>
+    <color name="v21_text_sub">#98A1AB</color>
+    <color name="v21_divider">#262C34</color>
+    <color name="v21_brand">#7FB8DC</color>
+    <color name="v21_brand_soft">#267FB8DC</color>
+    <color name="v21_on_brand">#10202C</color>
+    <color name="v21_expense">#EE9A80</color>
+    <color name="v21_income">#7FD3A8</color>
+    <color name="v21_icon_plate">#1E2630</color>
+    <color name="v21_warning_bg">#2A1A15</color>
+    <color name="v21_warning_stroke">#5A2E24</color>
+    <color name="v21_tag_bg">#2B1B17</color>
+    <color name="v21_tag_stroke">#6B3A2E</color>
 </resources>

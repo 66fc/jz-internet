@@ -98,4 +98,26 @@
     <color name="white">#FFFFFFFF</color>
     <color name="ic_launcher_background">#0B0B0C</color>
     <color name="gold_ink">#3A2708</color>
+
+    <!-- ============================================================
+         v2.1 水彩规范（自动记账 / 待确认 / 疑似重复 等新页面用）
+         与 ui/theme/Theme.kt 的 LedgerColors 同源：天空蓝主色、陶土红支出、叶绿收入。
+         旧页面仍读上面的金库 token，等阶段 2 统一重做后再合并两套。
+         ============================================================ -->
+    <color name="v21_page">#FCF8EF</color>          <!-- 纸白页面底 -->
+    <color name="v21_card">#FFFFFF</color>          <!-- 卡片：白底 + 发丝描边，不用阴影 -->
+    <color name="v21_card_stroke">#EDE4D3</color>
+    <color name="v21_text_main">#2F2A26</color>     <!-- 暖墨正文，白底对比 > 12:1 -->
+    <color name="v21_text_sub">#857A6E</color>      <!-- 次级文字，白底对比 > 4.5:1 -->
+    <color name="v21_divider">#EFE7D8</color>
+    <color name="v21_brand">#3F86B0</color>         <!-- 天空蓝加深一档，白底可读 -->
+    <color name="v21_brand_soft">#1A3F86B0</color>
+    <color name="v21_on_brand">#FFFFFF</color>
+    <color name="v21_expense">#D4503C</color>       <!-- 支出：陶土红加深 -->
+    <color name="v21_income">#2E8F56</color>        <!-- 收入：叶绿加深 -->
+    <color name="v21_icon_plate">#EEF4F8</color>     <!-- 图标底板：极浅蓝，不上色 -->
+    <color name="v21_warning_bg">#FDF1EC</color>
+    <color name="v21_warning_stroke">#F1C7B8</color>
+    <color name="v21_tag_bg">#FBEAE4</color>
+    <color name="v21_tag_stroke">#E7B5A5</color>
 </resources>

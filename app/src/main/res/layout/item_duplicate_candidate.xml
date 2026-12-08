@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- v2.1 疑似重复候选行：与待确认行同一套规范——图标底板纯色、金额右对齐等宽、状态用语义色 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
@@ -11,14 +12,14 @@
     <FrameLayout
         android:layout_width="40dp"
         android:layout_height="40dp"
-        android:background="@drawable/bg_row_badge">
+        android:background="@drawable/bg_v21_row_badge">
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="center"
             android:text="¥"
-            android:textColor="@color/brand_primary"
+            android:textColor="@color/v21_brand"
             android:textSize="16sp" />
     </FrameLayout>
 
@@ -35,7 +36,7 @@
             android:layout_height="wrap_content"
             android:ellipsize="end"
             android:maxLines="1"
-            android:textColor="@color/text_main"
+            android:textColor="@color/v21_text_main"
             android:textSize="14sp"
             tools:text="微信支付：已支付 ¥13.99" />
 
@@ -46,7 +47,7 @@
             android:layout_marginTop="2dp"
             android:ellipsize="end"
             android:maxLines="1"
-            android:textColor="@color/text_sub"
+            android:textColor="@color/v21_text_sub"
             android:textSize="11.5sp"
             tools:text="12-08 23:10 · 通知来源" />
     </LinearLayout>
@@ -63,7 +64,8 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:fontFamily="sans-serif-medium"
-            android:textColor="@color/expense_red"
+            android:fontFeatureSettings="tnum"
+            android:textColor="@color/v21_expense"
             android:textSize="14sp"
             tools:text="-¥13.99" />
 
@@ -72,7 +74,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
-            android:textColor="@color/income_green"
+            android:textColor="@color/v21_text_sub"
             android:textSize="11sp"
             tools:text="已确认" />
     </LinearLayout>

@@ -165,13 +165,13 @@ public class AutoAccountingActivity extends AppCompatActivity {
 
         if (hasScreenshotPermission()) {
             tvScreenshotPermission.setText(R.string.screenshot_permission_allowed);
-            tvScreenshotPermission.setTextColor(getColorCompat(R.color.brand_primary));
+            tvScreenshotPermission.setTextColor(getColorCompat(R.color.v21_brand));
         } else if (hasPartialPhotoPermission()) {
             tvScreenshotPermission.setText(R.string.screenshot_permission_partial);
-            tvScreenshotPermission.setTextColor(getColorCompat(R.color.brand_accent));
+            tvScreenshotPermission.setTextColor(getColorCompat(R.color.v21_text_main));
         } else {
             tvScreenshotPermission.setText(R.string.screenshot_permission_denied);
-            tvScreenshotPermission.setTextColor(getColorCompat(R.color.expense_red));
+            tvScreenshotPermission.setTextColor(getColorCompat(R.color.v21_expense));
         }
 
         long last = events.lastReceivedAt(ScreenshotPayParser.PKG);
@@ -247,20 +247,20 @@ public class AutoAccountingActivity extends AppCompatActivity {
 
         if (systemOn && enabled) {
             tvA11yPermission.setText(R.string.a11y_permission_on);
-            tvA11yPermission.setTextColor(getColorCompat(R.color.brand_primary));
+            tvA11yPermission.setTextColor(getColorCompat(R.color.v21_brand));
         } else if (systemOn) {
             // 用户可能绕过 App 直接在系统设置里勾了「小账本」；这时系统权限已经给了，
             // 但还差 App 内这一次确认，不能直接显示为已开启。
             tvA11yPermission.setText(R.string.a11y_permission_pending);
-            tvA11yPermission.setTextColor(getColorCompat(R.color.brand_primary));
+            tvA11yPermission.setTextColor(getColorCompat(R.color.v21_brand));
         } else if (enabled) {
             // 用户在 App 里开过，系统权限却没了：这不是「没开」，而是被系统关掉/拦截了。
             // 状态必须说清楚，否则用户会以为自己没点到。
             tvA11yPermission.setText(R.string.a11y_permission_closed);
-            tvA11yPermission.setTextColor(getColorCompat(R.color.expense_red));
+            tvA11yPermission.setTextColor(getColorCompat(R.color.v21_expense));
         } else {
             tvA11yPermission.setText(R.string.a11y_permission_off);
-            tvA11yPermission.setTextColor(getColorCompat(R.color.expense_red));
+            tvA11yPermission.setTextColor(getColorCompat(R.color.v21_expense));
         }
 
         // 只有「用户想开、系统却没授权」才解释原因；用户自己没开时不打扰。
@@ -642,9 +642,9 @@ public class AutoAccountingActivity extends AppCompatActivity {
         tvStateWechat.setText(onRes);
         tvStateAlipay.setText(onRes);
         tvStateWechat.setTextColor(getColorCompat(enabled
-                ? R.color.brand_primary : R.color.expense_red));
+                ? R.color.v21_brand : R.color.v21_expense));
         tvStateAlipay.setTextColor(getColorCompat(enabled
-                ? R.color.brand_primary : R.color.expense_red));
+                ? R.color.v21_brand : R.color.v21_expense));
         // 已授权还留着「去开启」按钮只会让人怀疑状态是不是真的，授权后直接收起
         findViewById(R.id.btn_open_settings).setVisibility(
                 enabled ? View.GONE : View.VISIBLE);
@@ -680,9 +680,9 @@ public class AutoAccountingActivity extends AppCompatActivity {
         }
         if (failed == null || staleFailure) {
             tvLastFailed.setText(R.string.auto_status_none);
-            tvLastFailed.setTextColor(getColorCompat(R.color.text_sub));
+            tvLastFailed.setTextColor(getColorCompat(R.color.v21_text_sub));
         } else {
-            tvLastFailed.setTextColor(getColorCompat(R.color.expense_red));
+            tvLastFailed.setTextColor(getColorCompat(R.color.v21_expense));
             tvLastFailed.setText(formatTime(failed.receivedAt) + " · "
                     + (failed.reason == null ? getString(R.string.auto_status_none) : failed.reason)
                     + "\n" + shorten(failed.title + " " + failed.text));
@@ -705,6 +705,7 @@ public class AutoAccountingActivity extends AppCompatActivity {
             View row = getLayoutInflater().inflate(R.layout.item_auto_pending, llPending, false);
             ImageView icon = row.findViewById(R.id.iv_cat);
             icon.setImageResource(Category.iconOf(bill.type, bill.category));
+            // 分类图标是彩色位图（lux_cat_*），不参与 tint；着色会把插画染成色块
             icon.setImageTintList(null);
 
             TextView merchant = row.findViewById(R.id.tv_merchant);
@@ -730,7 +731,7 @@ public class AutoAccountingActivity extends AppCompatActivity {
                 reasonView.setVisibility(View.VISIBLE);
                 reasonView.setText(getString(R.string.auto_pending_reason, reason));
                 reasonView.setTextColor(getColorCompat(duplicate
-                        ? R.color.expense_red : R.color.text_sub));
+                        ? R.color.v21_expense : R.color.v21_text_sub));
             }
 
             TextView repeatTag = row.findViewById(R.id.tv_repeat_tag);
@@ -747,27 +748,27 @@ public class AutoAccountingActivity extends AppCompatActivity {
             TextView amount = row.findViewById(R.id.tv_amount);
             amount.setText(MoneyUtil.formatWithSign(bill.amount, bill.type));
             amount.setTextColor(getColorCompat(bill.isExpense()
-                    ? R.color.expense_red : R.color.income_green));
+                    ? R.color.v21_expense : R.color.v21_income));
 
             LinearLayout actions = row.findViewById(R.id.ll_actions);
             final MaterialButton btnConfirm;
             final MaterialButton btnIgnore;
             if (duplicate) {
                 // 疑似重复：按钮移到下方独立一行，避免挤掉商户和时间；
-                // 忽略在前（黄底黑字），确认在后（红底黑字）。
+                // 忽略是次操作（描边），确认是主操作（主色实心），不再用红黄实心抢注意力。
                 actions.setVisibility(View.GONE);
                 btnIgnore = row.findViewById(R.id.btn_ignore_bottom);
                 btnConfirm = row.findViewById(R.id.btn_confirm_bottom);
-                styleOutline(btnIgnore, R.color.brand_primary);
-                styleSolid(btnConfirm, R.color.expense_red);
+                styleOutline(btnIgnore, R.color.v21_text_sub);
+                styleSolid(btnConfirm, R.color.v21_brand);
             } else {
                 actions.setVisibility(View.VISIBLE);
                 btnConfirm = row.findViewById(R.id.btn_confirm);
                 btnIgnore = row.findViewById(R.id.btn_ignore);
                 actions.removeView(btnConfirm);
                 actions.addView(btnConfirm, 0);
-                styleText(btnConfirm, R.color.brand_primary);
-                styleText(btnIgnore, R.color.text_sub);
+                styleText(btnConfirm, R.color.v21_brand);
+                styleText(btnIgnore, R.color.v21_text_sub);
             }
 
             btnConfirm.setOnClickListener(v -> changeStatus(bill.id,
@@ -778,10 +779,10 @@ public class AutoAccountingActivity extends AppCompatActivity {
         }
     }
 
-    /** 重复账单的实心按钮：红底，统一黑字 */
+    /** 重复账单的主操作：主色实心 + 反白字 */
     private void styleSolid(MaterialButton button, int bgColorRes) {
         button.setBackgroundTintList(ColorStateList.valueOf(getColorCompat(bgColorRes)));
-        button.setTextColor(getColorCompat(R.color.pending_action_text));
+        button.setTextColor(getColorCompat(R.color.v21_on_brand));
         button.setStrokeWidth(0);
         button.setCornerRadius(dp(10));
         button.setInsetTop(0);
@@ -789,12 +790,12 @@ public class AutoAccountingActivity extends AppCompatActivity {
         button.setPadding(dp(14), 0, dp(14), 0);
     }
 
-    /** 重复账单的描边按钮：透明底、金色细边、金色文字 */
+    /** 重复账单的次操作：透明底 + 细描边，文字用次级色，不和主操作抢注意力 */
     private void styleOutline(MaterialButton button, int colorRes) {
-        button.setBackgroundTintList(ColorStateList.valueOf(Color.argb(18, 232, 197, 106)));
+        button.setBackgroundTintList(ColorStateList.valueOf(Color.TRANSPARENT));
         button.setTextColor(getColorCompat(colorRes));
         button.setStrokeWidth(dp(1));
-        button.setStrokeColor(ColorStateList.valueOf(getColorCompat(colorRes)));
+        button.setStrokeColor(ColorStateList.valueOf(getColorCompat(R.color.v21_card_stroke)));
         button.setCornerRadius(dp(10));
         button.setInsetTop(0);
         button.setInsetBottom(0);
@@ -882,18 +883,18 @@ public class AutoAccountingActivity extends AppCompatActivity {
             TextView amount = row.findViewById(R.id.tv_candidate_amount);
             amount.setText(MoneyUtil.formatWithSign(b.amount, b.type));
             amount.setTextColor(getColorCompat(b.isExpense()
-                    ? R.color.expense_red : R.color.income_green));
+                    ? R.color.v21_expense : R.color.v21_income));
 
             TextView status = row.findViewById(R.id.tv_candidate_status);
             if (b.status == Bill.STATUS_CONFIRMED) {
                 status.setText(R.string.auto_pending_repeat_status_confirmed);
-                status.setTextColor(getColorCompat(R.color.income_green));
+                status.setTextColor(getColorCompat(R.color.v21_income));
             } else if (b.status == Bill.STATUS_PENDING) {
                 status.setText(R.string.auto_pending_repeat_status_pending);
-                status.setTextColor(getColorCompat(R.color.brand_primary));
+                status.setTextColor(getColorCompat(R.color.v21_brand));
             } else {
                 status.setText(R.string.auto_pending_repeat_status_ignored);
-                status.setTextColor(getColorCompat(R.color.text_sub));
+                status.setTextColor(getColorCompat(R.color.v21_text_sub));
             }
             list.addView(row);
         }

@@ -28,3 +28,6 @@ keystore.properties
 /*.jar
 /latest.json
 /security-fixes-review.patch
+
+# UI 重构设计稿：47MB 的 AI 生成母版只在本地保留（App 内已用压缩副本）
+docs/ui/重构-2026/assets/
