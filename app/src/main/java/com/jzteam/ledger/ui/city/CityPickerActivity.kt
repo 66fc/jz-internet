@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -62,10 +63,15 @@ class CityPickerActivity : ComponentActivity() {
                     if (q.isEmpty()) all else all.filter { it.name.contains(q) }
                 }
 
+                // 用 Surface 托底：Column + background 不提供 LocalContentColor，
+                // 没写 color 的 Text 会回落成黑色，深色模式下整页看不见
+                Surface(
+                    color = MaterialTheme.colorScheme.background,
+                    modifier = Modifier.fillMaxSize()
+                ) {
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(MaterialTheme.colorScheme.background)
                         .padding(16.dp)
                 ) {
                     Row(
@@ -142,6 +148,7 @@ class CityPickerActivity : ComponentActivity() {
                             }
                         }
                     }
+                }
                 }
             }
         }

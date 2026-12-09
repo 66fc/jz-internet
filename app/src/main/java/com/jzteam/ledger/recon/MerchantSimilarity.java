@@ -1,5 +1,7 @@
 package com.jzteam.ledger.recon;
 
+import java.util.Locale;
+
 /**
  * 商户名相似度。
  * <p>
@@ -55,7 +57,7 @@ public final class MerchantSimilarity {
         if (raw == null) {
             return "";
         }
-        String s = toHalfWidth(raw).toLowerCase();
+        String s = toHalfWidth(raw).toLowerCase(Locale.ROOT);
         s = s.replaceAll(BRACKET, "");
         s = s.replaceAll("[\\s\\p{Punct}，。、；：！？“”‘’（）【】《》]", "");
         boolean changed = true;

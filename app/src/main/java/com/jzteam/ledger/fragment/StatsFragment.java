@@ -241,7 +241,7 @@ public class StatsFragment extends Fragment {
         String ym = (getActivity() instanceof MainActivity)
                 ? ((MainActivity) getActivity()).getCurrentMonth()
                 : DateUtil.currentMonth();
-        tvSubtitle.setText(DateFormat.month(requireContext(), ym).toUpperCase());
+        tvSubtitle.setText(DateFormat.month(requireContext(), ym).toUpperCase(Locale.getDefault()));
         setupBudget(ym);
         setupPieAndLegend(ym);
         setupRank(ym);

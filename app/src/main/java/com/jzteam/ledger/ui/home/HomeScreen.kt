@@ -252,7 +252,8 @@ private fun GreetingRow(state: HomeUiState, mood: Mood) {
         val greeting = MoodEngine.greeting(mood.timeSlot)
         Text(
             text = if (state.userName.isBlank()) greeting else greeting + "，" + state.userName,
-            style = MaterialTheme.typography.titleLarge
+            style = MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.colorScheme.onBackground
         )
         Surface(
             shape = RoundedCornerShape(999.dp),
@@ -751,7 +752,7 @@ private fun BillRowItem(row: BillRow) {
         }
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
-            Text(text = row.category, style = MaterialTheme.typography.bodyLarge)
+            Text(text = row.category, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
             Text(
                 text = if (row.merchant.isBlank()) row.source else row.merchant + " · " + row.source,
                 style = MaterialTheme.typography.labelMedium,

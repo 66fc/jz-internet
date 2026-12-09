@@ -185,7 +185,7 @@ public class NotifyRouter {
     private String scope() {
         try {
             String name = new Prefs(context).getUsername();
-            return name == null ? "" : name.trim().toLowerCase();
+            return name == null ? "" : name.trim().toLowerCase(Locale.ROOT);
         } catch (RuntimeException e) {
             return "";
         }

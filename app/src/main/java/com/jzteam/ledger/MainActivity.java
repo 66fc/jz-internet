@@ -119,6 +119,8 @@ public class MainActivity extends AppCompatActivity {
     private View homeHeader;
     private View fabWrap;
     private View headerDivider;
+    /** 悬浮加号的无限浮动动画：退到后台必须暂停，否则一直在空跑耗电 */
+    private ObjectAnimator coinFloat;
     private View homeSegment;
     private TextView btnFeedExpense;
     private TextView btnFeedIncome;
@@ -1665,6 +1667,10 @@ public class MainActivity extends AppCompatActivity {
             updateCheckTried = true;
             UpdatePrompt.check(this, false);
         }
+        // 悬浮加号的浮动动画在后台被暂停，回前台接着跑
+        if (coinFloat != null && coinFloat.isPaused()) {
+            coinFloat.resume();
+        }
     }
 
     @Override
@@ -1674,6 +1680,10 @@ public class MainActivity extends AppCompatActivity {
         // 截图/通知可能在后台继续入账；页面已经不可见，必须注销，
         // 否则 BillEvents 会在已销毁的 Activity 上 refreshAll，直接闪退。
         BillEvents.unregister(billsChanged);
+        // 页面不可见时停掉无限动画：后台空跑只耗电不产生任何画面
+        if (coinFloat != null && coinFloat.isRunning()) {
+            coinFloat.pause();
+        }
     }
 
     public String getCurrentMonth() {
@@ -1880,14 +1890,14 @@ public class MainActivity extends AppCompatActivity {
 
         ((TextView) view.findViewById(R.id.tv_cat_bills_name)).setText(category);
 
-        int color = Category.colorOf(type, category);
+        // 图标现在是水彩贴纸位图，染色会把它压成单色剪影；底板改走主题 token
         ImageView icon = view.findViewById(R.id.iv_cat_bills_icon);
         icon.setImageResource(Category.iconOf(type, category));
-        icon.setColorFilter(color);
+        icon.setColorFilter(null);
         GradientDrawable iconBox = new GradientDrawable();
         iconBox.setShape(GradientDrawable.RECTANGLE);
         iconBox.setCornerRadius(dp(14));
-        iconBox.setColor((color & 0x00FFFFFF) | 0x2E000000);
+        iconBox.setColor(ContextCompat.getColor(this, R.color.chip_bg));
         view.findViewById(R.id.box_cat_bills_icon).setBackground(iconBox);
 
         categorySheetAdapter = new BillAdapter();
@@ -2187,11 +2197,14 @@ public class MainActivity extends AppCompatActivity {
         if (fab == null) {
             return;
         }
-        ObjectAnimator floatAnim = ObjectAnimator.ofFloat(fab, "translationY", 0f, -dp(4), 0f);
-        floatAnim.setDuration(2600);
-        floatAnim.setRepeatCount(ObjectAnimator.INFINITE);
-        floatAnim.setInterpolator(new AccelerateDecelerateInterpolator());
-        floatAnim.start();
+        if (coinFloat != null) {
+            coinFloat.cancel();
+        }
+        coinFloat = ObjectAnimator.ofFloat(fab, "translationY", 0f, -dp(4), 0f);
+        coinFloat.setDuration(2600);
+        coinFloat.setRepeatCount(ObjectAnimator.INFINITE);
+        coinFloat.setInterpolator(new AccelerateDecelerateInterpolator());
+        coinFloat.start();
     }
 
     private int dp(int value) {
