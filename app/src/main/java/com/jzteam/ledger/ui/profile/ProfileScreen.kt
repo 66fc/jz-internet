@@ -63,7 +63,7 @@ fun ProfileScreen(
         modifier = modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp)
+            .padding(start = 16.dp, end = 16.dp, bottom = 96.dp)
     ) {
         Spacer(Modifier.height(12.dp))
         MemberCard(state)

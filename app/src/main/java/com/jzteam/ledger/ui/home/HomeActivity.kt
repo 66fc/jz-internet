@@ -212,7 +212,6 @@ class HomeActivity : ComponentActivity() {
 
             LedgerBottomNav(
                 selected = tab,
-                showAdd = tab == LedgerTab.HOME,
                 onSelect = { next ->
                     tab = next
                     refreshTab()

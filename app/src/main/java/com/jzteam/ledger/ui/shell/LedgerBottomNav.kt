@@ -38,13 +38,12 @@ enum class LedgerTab(val title: String, val icon: Int) {
 /**
  * 四个页面共用的底部导航。
  *
- * 中间的「记一笔」不属于任何 tab：统计页/我的页里它没有归属，
- * 而且会压住排行金额，所以只在首页显示。
+ * 中间的「记一笔」不属于任何 tab，但四个页面都常驻显示：
+ * 它是全局入口，任何页面都能一步开始记账。
  */
 @Composable
 fun LedgerBottomNav(
     selected: LedgerTab,
-    showAdd: Boolean,
     onSelect: (LedgerTab) -> Unit,
     onAddClick: () -> Unit,
     modifier: Modifier = Modifier
@@ -62,19 +61,17 @@ fun LedgerBottomNav(
         ) {
             NavCell(LedgerTab.HOME, selected) { onSelect(LedgerTab.HOME) }
             NavCell(LedgerTab.STATS, selected) { onSelect(LedgerTab.STATS) }
-            // 占位：让「记一笔」永远在正中，隐藏时也占住位置，tab 不会左右跳
+            // 正中常驻「记一笔」，四个页面一致
             Box(modifier = Modifier.size(54.dp), contentAlignment = Alignment.Center) {
-                if (showAdd) {
-                    Box(
-                        modifier = Modifier
-                            .size(54.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.primary)
-                            .clickable { onAddClick() },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(text = "＋", fontSize = 24.sp, color = MaterialTheme.colorScheme.onPrimary)
-                    }
+                Box(
+                    modifier = Modifier
+                        .size(54.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primary)
+                        .clickable { onAddClick() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(text = "＋", fontSize = 24.sp, color = MaterialTheme.colorScheme.onPrimary)
                 }
             }
             NavCell(LedgerTab.BILLS, selected) { onSelect(LedgerTab.BILLS) }
