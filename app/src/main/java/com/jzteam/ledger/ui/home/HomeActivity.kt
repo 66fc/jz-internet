@@ -53,6 +53,9 @@ import com.jzteam.ledger.ui.bills.SortDialog
 import com.jzteam.ledger.ui.bills.sortLabelOf
 import com.jzteam.ledger.ui.city.CityPickerActivity
 import com.jzteam.ledger.ui.mood.MascotBrain
+import com.jzteam.ledger.ui.profile.ProfileController
+import com.jzteam.ledger.ui.profile.ProfileScreen
+import com.jzteam.ledger.ui.profile.ProfileUiState
 import com.jzteam.ledger.ui.shell.LedgerBottomNav
 import com.jzteam.ledger.ui.shell.LedgerTab
 import com.jzteam.ledger.ui.stats.MonthPickerDialog
@@ -69,12 +72,15 @@ import java.util.concurrent.Executors
  * 水彩版主壳：首页 / 统计 / 账单 / 我的 四个 tab 共用一个底部导航。
  *
  * 数据都在子线程加载；回到前台（记完一笔返回）会自动刷新当前 tab。
- * 「我的」还在旧版 XML 里，点它先回旧主界面，等 Compose 版写完再换。
  */
 class HomeActivity : ComponentActivity() {
 
     private val io = Executors.newSingleThreadExecutor()
     private val prefs by lazy { Prefs(applicationContext) }
+
+    /** 我的页的动作层；含 SAF launcher，必须在 onCreate 里构造 */
+    private lateinit var profileCtl: ProfileController
+    private val profileState: ProfileUiState? get() = profileCtl.state
 
     private var tab by mutableStateOf(LedgerTab.HOME)
     private var homeState by mutableStateOf<HomeUiState?>(null)
@@ -102,6 +108,7 @@ class HomeActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        profileCtl = ProfileController(this)
         setContent {
             LedgerTheme(darkTheme = isSystemInDarkTheme()) {
                 Shell()
@@ -173,13 +180,31 @@ class HomeActivity : ComponentActivity() {
                     }
                 }
 
-                // 我的页还是旧版 XML：先回旧主界面，Compose 版写完再换
                 LedgerTab.PROFILE -> {
-                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text(
-                            text = "正在回到旧版「我的」…",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                    val profile = profileState
+                    if (profile == null) {
+                        com.jzteam.ledger.ui.stats.StatsLoading()
+                    } else {
+                        ProfileScreen(
+                            state = profile,
+                            onBudgetClick = { showBudgetDialog = true },
+                            onCategoryClick = { profileCtl.openCategory() },
+                            onSyncClick = { profileCtl.syncNow() },
+                            onBindPhoneClick = { profileCtl.openBindPhone() },
+                            onChangePasswordClick = { profileCtl.openChangePassword() },
+                            onImportClick = { profileCtl.openImport() },
+                            onExportClick = { profileCtl.openExport() },
+                            onNotifyClick = { profileCtl.openNotifyDialog() },
+                            onAutoClick = { profileCtl.openAutoAccounting() },
+                            onCityClick = { profileCtl.openCityPicker() },
+                            onMascotToggle = { on -> profileCtl.setMascotTalk(on) },
+                            onReminderClick = { profileCtl.openReminder() },
+                            onMonthlyJobToggle = { on -> profileCtl.setMonthlyJob(on) },
+                            onAboutClick = { profileCtl.openAbout() },
+                            onPrivacyClick = { profileCtl.openPrivacy() },
+                            onClearClick = { profileCtl.openClearConfirm() },
+                            onLogoutClick = { profileCtl.openLogoutConfirm() },
+                            onTipClick = { profileCtl.openTip() }
                         )
                     }
                 }
@@ -189,10 +214,6 @@ class HomeActivity : ComponentActivity() {
                 selected = tab,
                 showAdd = tab == LedgerTab.HOME,
                 onSelect = { next ->
-                    if (next == LedgerTab.PROFILE) {
-                        finish()
-                        return@LedgerBottomNav
-                    }
                     tab = next
                     refreshTab()
                 },
@@ -226,8 +247,7 @@ class HomeActivity : ComponentActivity() {
             }
         }
 
-        categorySheet?.let { sheet ->
-            CategoryBillsSheet(
+        categorySheet?.let { sheet ->            CategoryBillsSheet(
                 state = sheet,
                 sortLabel = sortLabelOf(this@HomeActivity, prefs.billOrder),
                 onClose = { categorySheet = null },
@@ -277,6 +297,9 @@ class HomeActivity : ComponentActivity() {
                 onDismiss = { showSortDialog = false }
             )
         }
+
+        // 我的页的弹层：改密 / 重置 / 绑手机 / 提醒 / 导出 / 导入预览 / 关于 / 隐私 / 清数据 / 退出
+        profileCtl.Dialogs()
     }
 
     override fun onResume() {
@@ -286,6 +309,7 @@ class HomeActivity : ComponentActivity() {
 
     override fun onDestroy() {
         io.shutdown()
+        profileCtl.shutdown()
         super.onDestroy()
     }
 
@@ -294,7 +318,7 @@ class HomeActivity : ComponentActivity() {
             LedgerTab.HOME -> reloadHome()
             LedgerTab.STATS -> reloadStats()
             LedgerTab.BILLS -> reloadBills()
-            LedgerTab.PROFILE -> Unit
+            LedgerTab.PROFILE -> profileCtl.reload()
         }
     }
 

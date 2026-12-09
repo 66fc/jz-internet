@@ -530,7 +530,9 @@ public class LoginActivity extends AppCompatActivity {
                     .show();
             return;
         }
-        startActivity(new Intent(this, MainActivity.class));
+        // v2.1 起主界面换成 Compose 四 tab 外壳；旧 MainActivity（XML 版）不再作为入口，
+        // 留作回滚备用，manifest 里仍是 exported=false，没有任何跳转指向它。
+        startActivity(new Intent(this, com.jzteam.ledger.ui.home.HomeActivity.class));
         finish();
     }
 }

@@ -322,11 +322,8 @@ public class MainActivity extends AppCompatActivity {
         profilePage.findViewById(R.id.row_profile_auto)
                 .setOnClickListener(v -> startActivity(
                         new Intent(MainActivity.this, AutoAccountingActivity.class)));
-        // 水彩版首页（真实数据）：阶段 2 起替换阶段 1 的样板
-        profilePage.findViewById(R.id.row_profile_ui_sample)
-                .setOnClickListener(v -> startActivity(
-                        new Intent(MainActivity.this,
-                                com.jzteam.ledger.ui.home.HomeActivity.class)));
+        // 「新版首页预览」入口已撤：v2.1 起 Compose 四 tab 外壳就是主界面，
+        // 旧 MainActivity 不再是任何入口，留着这个开发入口只会让人误以为还有两套首页。
         // 天气城市：手动选，不申请定位；城市写进 settings，跟着云同步走
         profilePage.findViewById(R.id.row_profile_weather_city)
                 .setOnClickListener(v -> startActivity(
