@@ -92,7 +92,7 @@ fun StatsScreen(
         TrendCard(state = state, ramp = ramp)
         Spacer(Modifier.height(12.dp))
         ServiceCard(state = state, onRun = onRunService, running = serviceRunning)
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(96.dp))
     }
 }
 

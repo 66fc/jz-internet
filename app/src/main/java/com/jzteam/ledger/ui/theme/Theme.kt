@@ -37,6 +37,9 @@ object LedgerColors {
 
     /** 陶土红：支出与超支 */
     val Clay = Color(0xFFE88B6F)
+
+    /** 账目金额文字：比 Clay 更深，保证浅色纸底上的可读性 */
+    val ExpenseText = Color(0xFFC9563F)
 }
 
 private val LightScheme = lightColorScheme(

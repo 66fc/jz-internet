@@ -14,12 +14,15 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -28,6 +31,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Divider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -51,8 +56,12 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -65,6 +74,7 @@ import com.jzteam.ledger.ui.mood.TimeSlot
 import com.jzteam.ledger.ui.mood.WeatherKind
 import com.jzteam.ledger.ui.theme.LedgerColors
 import com.jzteam.ledger.ui.theme.LocalSpacing
+import java.util.Locale
 import kotlinx.coroutines.delay
 import kotlin.math.abs
 import kotlin.math.sin
@@ -120,8 +130,16 @@ private fun formatYuan(cents: Long): String {
     return sign + "¥" + (value / 100) + "." + (value % 100).toString().padStart(2, '0')
 }
 
-/** 场景图比例 4:3（1080x810）；场景里所有叠层都按这个比例取分数定位 */
-private const val SCENE_ASPECT = 1080f / 810f
+/** 首页大金额：千分位；其它页面仍用 [formatYuan] 保持原格式 */
+private fun formatYuanGrouped(cents: Long): String {
+    val sign = if (cents < 0) "-" else ""
+    val value = abs(cents)
+    val yuan = String.format(Locale.CHINA, "%,d", value / 100)
+    return sign + "¥" + yuan + "." + (value % 100).toString().padStart(2, '0')
+}
+
+/** 场景图比例 3:2；场景里所有叠层都按这个比例取分数定位 */
+private const val SCENE_ASPECT = 1.5f
 
 /**
  * 头图选择：超支强制下雨（行为优先），其次才是真实天气与时段。
@@ -224,7 +242,16 @@ fun HomeScreen(
                 EmptyBills()
             } else {
                 DayHeader(state)
-                for (row in state.bills) { BillRowItem(row) }
+                state.bills.forEachIndexed { index, row ->
+                    BillRowItem(row)
+                    if (index != state.bills.lastIndex) {
+                        Divider(
+                            modifier = Modifier.padding(start = 51.dp),
+                            thickness = 0.6.dp,
+                            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)
+                        )
+                    }
+                }
             }
             // 给底部导航留出空间，避免最后一条被压住
             Spacer(Modifier.height(96.dp))
@@ -294,7 +321,7 @@ private fun SceneHero(
     Surface(
         shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.surface,
-        shadowElevation = 6.dp,
+        shadowElevation = 8.dp,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column {
@@ -324,15 +351,6 @@ private fun SceneHero(
                     colorFilter = dim,
                     onClick = onMascotClick
                 )
-                SceneTag(
-                    text = plantTag(state),
-                    boxW = boxW,
-                    boxH = boxH,
-                    centerX = 0.40f,
-                    topY = 0.34f,
-                    maxWidthFraction = 0.46f,
-                    onClick = onMascotClick
-                )
 
                 SceneSprite(
                     res = cupRes(state.budgetCents, state.budgetRatio),
@@ -343,15 +361,6 @@ private fun SceneHero(
                     centerX = 0.56f,
                     baseY = 0.74f,
                     colorFilter = dim,
-                    onClick = onBudgetClick
-                )
-                SceneTag(
-                    text = budgetTag(state),
-                    boxW = boxW,
-                    boxH = boxH,
-                    centerX = 0.56f,
-                    topY = 0.77f,
-                    maxWidthFraction = 0.30f,
                     onClick = onBudgetClick
                 )
 
@@ -366,32 +375,25 @@ private fun SceneHero(
                     colorFilter = dim,
                     onClick = onMascotClick
                 )
-                if (state.mascotLine.isNotBlank()) {
-                    SceneBubble(
-                        text = state.mascotLine,
-                        boxW = boxW,
-                        boxH = boxH,
-                        leftFraction = 0.03f,
-                        topFraction = 0.03f,
-                        widthFraction = 0.50f,
-                        tailFraction = 0.42f,
-                        onClick = onMascotClick
+
+                // 连续天数：从场景里收回到左上角，避免和茶杯、小挑战标签打架
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.78f),
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(10.dp)
+                        .clickable { onMascotClick() }
+                ) {
+                    Text(
+                        text = plantTag(state),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
                     )
                 }
-
-                SceneBadges(
-                    codes = state.badgeCodes,
-                    boxW = boxW,
-                    boxH = boxH,
-                    onClick = onBadgeClick
-                )
-
-                SceneNote(
-                    challenges = state.challenges,
-                    boxW = boxW,
-                    boxH = boxH,
-                    onClick = onChallengeClick
-                )
 
                 // 城市入口：天气是手动选的，点这里去换城市
                 Surface(
@@ -403,33 +405,200 @@ private fun SceneHero(
                         .clickable { onCityClick() }
                 ) {
                     Text(
-                        text = if (state.cityLabel.isBlank()) "选择城市" else "📍 " + state.cityLabel,
+                        text = if (state.cityLabel.isBlank()) "选择城市" else state.cityLabel,
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                     )
                 }
             }
+
             Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp)) {
                 Text(
                     text = "本月支出",
-                    style = MaterialTheme.typography.labelMedium,
+                    fontSize = 10.sp,
+                    letterSpacing = 2.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Text(
-                    text = formatYuan(state.expenseCents),
-                    fontSize = 34.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
+                Spacer(Modifier.height(2.dp))
+                AmountText(state.expenseCents)
                 Spacer(Modifier.height(6.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                    SummaryCell("收入", formatYuan(state.incomeCents), LedgerColors.Leaf)
-                    SummaryCell("结余", formatYuan(state.balanceCents), MaterialTheme.colorScheme.onSurface)
+                    SummaryCell("收入", formatYuanGrouped(state.incomeCents), LedgerColors.Leaf)
+                    SummaryCell(
+                        "结余",
+                        formatYuanGrouped(state.balanceCents),
+                        MaterialTheme.colorScheme.onSurface
+                    )
                 }
             }
+
+            Divider(
+                thickness = 0.6.dp,
+                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)
+            )
+            HeroStatusRail(
+                state = state,
+                onBudgetClick = onBudgetClick,
+                onChallengeClick = onChallengeClick,
+                onBadgeClick = onBadgeClick
+            )
         }
     }
+}
+
+/**
+ * 首页大金额：衬线数字 + 缩小的小数和货币符号。
+ * 不使用全局 TextAppearance，避免影响记一笔、统计页的金额排版。
+ */
+@Composable
+private fun AmountText(cents: Long) {
+    val sign = if (cents < 0) "-" else ""
+    val value = abs(cents)
+    val yuan = String.format(Locale.CHINA, "%,d", value / 100)
+    val fen = (value % 100).toString().padStart(2, '0')
+    Text(
+        text = buildAnnotatedString {
+            withStyle(
+                SpanStyle(
+                    fontSize = 23.sp,
+                    fontWeight = FontWeight.Medium,
+                    fontFamily = FontFamily.Serif
+                )
+            ) {
+                append(sign)
+                append("¥")
+            }
+            withStyle(
+                SpanStyle(
+                    fontSize = 39.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    fontFamily = FontFamily.Serif,
+                    letterSpacing = (-0.5).sp
+                )
+            ) {
+                append(yuan)
+            }
+            withStyle(
+                SpanStyle(
+                    fontSize = 25.sp,
+                    fontWeight = FontWeight.Medium,
+                    fontFamily = FontFamily.Serif
+                )
+            ) {
+                append(".")
+                append(fen)
+            }
+        },
+        color = MaterialTheme.colorScheme.onSurface,
+        lineHeight = 44.sp,
+        maxLines = 1
+    )
+}
+
+/** 头图底部三段状态栏：预算 / 小挑战 / 徽章，替代原来压在图片上的三个胶囊 */
+@Composable
+private fun HeroStatusRail(
+    state: HomeUiState,
+    onBudgetClick: () -> Unit,
+    onChallengeClick: () -> Unit,
+    onBadgeClick: () -> Unit
+) {
+    val badgeCount = state.badgeCodes.count { !it.startsWith("stage_") }
+    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val railBg = if (dark) MaterialTheme.colorScheme.surfaceVariant else Color(0xFFFBF5E9)
+    val budgetColor = if (state.budgetCents > 0L && state.budgetRatio > 1.0) {
+        if (dark) LedgerColors.Clay else LedgerColors.ExpenseText
+    } else {
+        MaterialTheme.colorScheme.onSurface
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(IntrinsicSize.Min)
+            .background(railBg),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        HeroRailItem(
+            icon = R.drawable.ic_rail_budget,
+            label = "预算",
+            value = budgetTag(state),
+            valueColor = budgetColor,
+            modifier = Modifier.weight(1f),
+            onClick = onBudgetClick
+        )
+        RailDivider()
+        HeroRailItem(
+            icon = R.drawable.ic_rail_challenge,
+            label = "小挑战",
+            value = state.challenges.firstOrNull()?.title ?: "去立一个",
+            valueColor = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f),
+            onClick = onChallengeClick
+        )
+        RailDivider()
+        HeroRailItem(
+            icon = R.drawable.ic_rail_badge,
+            label = "徽章",
+            value = badgeCount.toString() + " 枚",
+            valueColor = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f),
+            onClick = onBadgeClick
+        )
+    }
+}
+
+@Composable
+private fun HeroRailItem(
+    icon: Int,
+    label: String,
+    value: String,
+    valueColor: Color,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = modifier
+            .heightIn(min = 48.dp)
+            .clickable { onClick() }
+            .padding(horizontal = 10.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            painter = painterResource(icon),
+            contentDescription = label,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.82f),
+            modifier = Modifier.size(15.dp)
+        )
+        Spacer(Modifier.width(6.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = label,
+                fontSize = 9.sp,
+                letterSpacing = 0.6.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1
+            )
+            Text(
+                text = value,
+                fontSize = 10.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = valueColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+private fun RailDivider() {
+    Box(
+        modifier = Modifier
+            .width(1.dp)
+            .fillMaxHeight()
+            .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.55f))
+    )
 }
 
 @Composable
@@ -437,10 +606,16 @@ private fun SummaryCell(label: String, value: String, valueColor: Color) {
     Column {
         Text(
             text = label,
-            style = MaterialTheme.typography.labelMedium,
+            fontSize = 10.sp,
+            letterSpacing = 0.8.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        Text(text = value, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = valueColor)
+        Text(
+            text = value,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = valueColor
+        )
     }
 }
 
@@ -707,17 +882,21 @@ private fun challengeValue(row: ChallengeUi, value: Long): String {
 @Composable
 private fun DayHeader(state: HomeUiState) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 6.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 2.dp, end = 2.dp, top = 14.dp, bottom = 6.dp),
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Text(
             text = state.dayLabel,
-            style = MaterialTheme.typography.labelMedium,
+            fontSize = 10.5.sp,
+            letterSpacing = 1.2.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Text(
             text = "支出 " + formatYuan(state.dayTotalCents),
-            style = MaterialTheme.typography.labelMedium,
+            fontSize = 10.5.sp,
+            letterSpacing = 0.3.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
@@ -725,14 +904,18 @@ private fun DayHeader(state: HomeUiState) {
 
 @Composable
 private fun BillRowItem(row: BillRow) {
+    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = LocalSpacing.current.item),
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 60.dp)
+            .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
             modifier = Modifier
-                .size(42.dp)
-                .clip(RoundedCornerShape(16.dp))
+                .size(39.dp)
+                .clip(RoundedCornerShape(14.dp))
                 .background(MaterialTheme.colorScheme.surfaceVariant),
             contentAlignment = Alignment.Center
         ) {
@@ -743,20 +926,27 @@ private fun BillRowItem(row: BillRow) {
                 modifier = Modifier.size(30.dp)
             )
         }
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(11.dp))
         Column(modifier = Modifier.weight(1f)) {
-            Text(text = row.category, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+            Text(
+                text = row.category,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurface
+            )
             Text(
                 text = if (row.merchant.isBlank()) row.source else row.merchant + " · " + row.source,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                fontSize = 11.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
         Text(
             text = formatYuan(-row.amountCents),
-            fontSize = 16.sp,
-            fontWeight = FontWeight.Medium,
-            color = MaterialTheme.colorScheme.error
+            fontSize = 15.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = if (dark) LedgerColors.Clay else LedgerColors.ExpenseText
         )
     }
 }

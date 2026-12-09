@@ -3,7 +3,6 @@ package com.jzteam.ledger.ui.shell
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -12,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -21,8 +21,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jzteam.ledger.R
@@ -38,8 +40,8 @@ enum class LedgerTab(val title: String, val icon: Int) {
 /**
  * 四个页面共用的底部导航。
  *
- * 中间的「记一笔」不属于任何 tab，但四个页面都常驻显示：
- * 它是全局入口，任何页面都能一步开始记账。
+ * v2.2：从贴底的整条栏改成悬浮胶囊 —— 左右留 12dp、底部留 10dp，
+ * 当前 tab 用短下划线标记；中间的「记一笔」仍是全局入口。
  */
 @Composable
 fun LedgerBottomNav(
@@ -49,59 +51,82 @@ fun LedgerBottomNav(
     modifier: Modifier = Modifier
 ) {
     Surface(
-        shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp),
+        shape = RoundedCornerShape(26.dp),
         color = MaterialTheme.colorScheme.surface,
-        shadowElevation = 10.dp,
-        modifier = modifier.fillMaxWidth()
+        shadowElevation = 12.dp,
+        modifier = modifier
+            .padding(start = 12.dp, end = 12.dp, bottom = 10.dp)
+            .fillMaxWidth()
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
-            horizontalArrangement = Arrangement.SpaceAround,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(68.dp)
+                .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            NavCell(LedgerTab.HOME, selected) { onSelect(LedgerTab.HOME) }
-            NavCell(LedgerTab.STATS, selected) { onSelect(LedgerTab.STATS) }
+            NavCell(LedgerTab.HOME, selected, Modifier.weight(1f)) { onSelect(LedgerTab.HOME) }
+            NavCell(LedgerTab.STATS, selected, Modifier.weight(1f)) { onSelect(LedgerTab.STATS) }
             // 正中常驻「记一笔」，四个页面一致
-            Box(modifier = Modifier.size(54.dp), contentAlignment = Alignment.Center) {
-                Box(
-                    modifier = Modifier
-                        .size(54.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primary)
-                        .clickable { onAddClick() },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(text = "＋", fontSize = 24.sp, color = MaterialTheme.colorScheme.onPrimary)
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.primary,
+                shadowElevation = 8.dp,
+                modifier = Modifier
+                    .size(54.dp)
+                    .clickable { onAddClick() }
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text(
+                        text = "＋",
+                        fontSize = 24.sp,
+                        color = MaterialTheme.colorScheme.onPrimary
+                    )
                 }
             }
-            NavCell(LedgerTab.BILLS, selected) { onSelect(LedgerTab.BILLS) }
-            NavCell(LedgerTab.PROFILE, selected) { onSelect(LedgerTab.PROFILE) }
+            NavCell(LedgerTab.BILLS, selected, Modifier.weight(1f)) { onSelect(LedgerTab.BILLS) }
+            NavCell(LedgerTab.PROFILE, selected, Modifier.weight(1f)) { onSelect(LedgerTab.PROFILE) }
         }
     }
 }
 
 @Composable
-private fun NavCell(tab: LedgerTab, selected: LedgerTab, onClick: () -> Unit) {
+private fun NavCell(
+    tab: LedgerTab,
+    selected: LedgerTab,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
     val active = tab == selected
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier.clickable { onClick() }
+        modifier = modifier.clickable { onClick() }
     ) {
         Image(
             painter = painterResource(tab.icon),
             contentDescription = tab.title,
             contentScale = ContentScale.Fit,
-            modifier = Modifier.size(26.dp)
+            modifier = Modifier.size(23.dp)
         )
-        Spacer(Modifier.height(2.dp))
+        Spacer(Modifier.height(1.dp))
         Text(
             text = tab.title,
-            style = MaterialTheme.typography.labelMedium,
+            fontSize = 9.5.sp,
+            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
             color = if (active) {
-                MaterialTheme.colorScheme.primary
+                MaterialTheme.colorScheme.onSurface
             } else {
                 MaterialTheme.colorScheme.onSurfaceVariant
             }
+        )
+        // 无论选中与否都占 4dp，切换 tab 时文字不会上下跳
+        Box(
+            modifier = Modifier
+                .padding(top = 2.dp)
+                .width(13.dp)
+                .height(2.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(if (active) MaterialTheme.colorScheme.primary else Color.Transparent)
         )
     }
 }
