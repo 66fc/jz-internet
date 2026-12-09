@@ -39,10 +39,26 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.jzteam.ledger.AddBillActivity
 import com.jzteam.ledger.db.Bill
+import com.jzteam.ledger.db.BillDao
 import com.jzteam.ledger.gamify.GamifyEngine
+import com.jzteam.ledger.service.StatsService
 import com.jzteam.ledger.sync.SyncManager
+import com.jzteam.ledger.ui.bills.AllBillsRepository
+import com.jzteam.ledger.ui.bills.AllBillsScreen
+import com.jzteam.ledger.ui.bills.AllBillsUi
+import com.jzteam.ledger.ui.bills.CategoryBillsRepository
+import com.jzteam.ledger.ui.bills.CategoryBillsSheet
+import com.jzteam.ledger.ui.bills.CategoryBillsUi
+import com.jzteam.ledger.ui.bills.SortDialog
+import com.jzteam.ledger.ui.bills.sortLabelOf
 import com.jzteam.ledger.ui.city.CityPickerActivity
 import com.jzteam.ledger.ui.mood.MascotBrain
+import com.jzteam.ledger.ui.shell.LedgerBottomNav
+import com.jzteam.ledger.ui.shell.LedgerTab
+import com.jzteam.ledger.ui.stats.MonthPickerDialog
+import com.jzteam.ledger.ui.stats.StatsRepository
+import com.jzteam.ledger.ui.stats.StatsScreen
+import com.jzteam.ledger.ui.stats.StatsUiState
 import com.jzteam.ledger.ui.theme.LedgerTheme
 import com.jzteam.ledger.util.Category
 import com.jzteam.ledger.util.DateUtil
@@ -50,68 +66,222 @@ import com.jzteam.ledger.util.Prefs
 import java.util.concurrent.Executors
 
 /**
- * 水彩版首页（真实数据）。
+ * 水彩版主壳：首页 / 统计 / 账单 / 我的 四个 tab 共用一个底部导航。
  *
- * 样板 Activity 只用来验收版式；这里读的是真账单、真预算、真打卡、真天气。
- * 数据在子线程加载，回到前台（记完一笔返回）会自动刷新。
+ * 数据都在子线程加载；回到前台（记完一笔返回）会自动刷新当前 tab。
+ * 「我的」还在旧版 XML 里，点它先回旧主界面，等 Compose 版写完再换。
  */
 class HomeActivity : ComponentActivity() {
 
     private val io = Executors.newSingleThreadExecutor()
-    private var state by mutableStateOf<HomeUiState?>(null)
+    private val prefs by lazy { Prefs(applicationContext) }
+
+    private var tab by mutableStateOf(LedgerTab.HOME)
+    private var homeState by mutableStateOf<HomeUiState?>(null)
+    private var statsState by mutableStateOf<StatsUiState?>(null)
+    private var billsState by mutableStateOf<AllBillsUi?>(null)
+    private var categorySheet by mutableStateOf<CategoryBillsUi?>(null)
+
+    private var statsYm by mutableStateOf(DateUtil.currentMonth())
+    private var statsType by mutableStateOf(Bill.TYPE_EXPENSE)
+    private var billsYm by mutableStateOf(DateUtil.currentMonth())
+    private var billsMonthOnly by mutableStateOf(true)
+    private var billsType by mutableStateOf(Bill.TYPE_EXPENSE)
+    private var serviceRunning by mutableStateOf(false)
+
     private var showChallengeDialog by mutableStateOf(false)
     private var showBudgetDialog by mutableStateOf(false)
     private var showBadgeDialog by mutableStateOf(false)
+    private var showMonthPicker by mutableStateOf(false)
+    private var showSortDialog by mutableStateOf(false)
+
+    /** 分类账单弹层的当前筛选条件，重查时要用 */
+    private var sheetType = Bill.TYPE_EXPENSE
+    private var sheetCategory = ""
+    private var sheetMonthOnly = true
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
             LedgerTheme(darkTheme = isSystemInDarkTheme()) {
-                val current = state
-                if (current == null) {
-                    LoadingHome()
-                } else {
-                    HomeScreen(
-                        state = current,
-                        onAddClick = { startActivity(Intent(this, AddBillActivity::class.java)) },
-                        onCityClick = { startActivity(Intent(this, CityPickerActivity::class.java)) },
-                        onMascotClick = { say(MascotBrain.easterEgg(System.currentTimeMillis()).text) },
-                        // 其余 Tab 还在旧版 XML 里，先回主界面，阶段 2 后续把主界面也换成 Compose
-                        onNavClick = { finish() },
-                        onChallengeClick = { showChallengeDialog = true },
-                        onBudgetClick = { showBudgetDialog = true },
-                        onBadgeClick = { showBadgeDialog = true },
-                        onDismissCelebration = { state = current.copy(celebration = null) }
-                    )
-                    if (showChallengeDialog) {
-                        ChallengeDialog(
-                            challenges = current.challenges,
-                            onDismiss = { showChallengeDialog = false },
-                            onCreate = { code, title, target -> createChallenge(code, title, target) },
-                            onGiveUp = { uuid -> giveUp(uuid) }
+                Shell()
+            }
+        }
+    }
+
+    @Composable
+    private fun Shell() {
+        val current = homeState
+        Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+            when (tab) {
+                LedgerTab.HOME -> {
+                    if (current == null) {
+                        LoadingHome()
+                    } else {
+                        HomeScreen(
+                            state = current,
+                            onCityClick = { startActivity(Intent(this@HomeActivity, CityPickerActivity::class.java)) },
+                            onMascotClick = { say(MascotBrain.easterEgg(System.currentTimeMillis()).text) },
+                            onChallengeClick = { showChallengeDialog = true },
+                            onBudgetClick = { showBudgetDialog = true },
+                            onBadgeClick = { showBadgeDialog = true },
+                            onDismissCelebration = { homeState = current.copy(celebration = null) }
                         )
                     }
-                    if (showBudgetDialog) {
-                        BudgetDialog(
-                            currentCents = current.budgetCents,
-                            onDismiss = { showBudgetDialog = false },
-                            onSave = { cents -> saveBudget(cents) }
+                }
+
+                LedgerTab.STATS -> {
+                    val stats = statsState
+                    if (stats == null) {
+                        com.jzteam.ledger.ui.stats.StatsLoading()
+                    } else {
+                        StatsScreen(
+                            state = stats,
+                            onTypeChange = { type ->
+                                statsType = type
+                                reloadStats()
+                            },
+                            onBudgetClick = { showBudgetDialog = true },
+                            onCategoryClick = { category -> openCategorySheet(statsType, category) },
+                            onMonthClick = { showMonthPicker = true },
+                            onRunService = { runStatsService() },
+                            serviceRunning = serviceRunning
                         )
                     }
-                    if (showBadgeDialog) {
-                        BadgeDialog(
-                            earnedCodes = current.badgeCodes,
-                            onDismiss = { showBadgeDialog = false }
+                }
+
+                LedgerTab.BILLS -> {
+                    val bills = billsState
+                    if (bills == null) {
+                        com.jzteam.ledger.ui.stats.StatsLoading()
+                    } else {
+                        AllBillsScreen(
+                            state = bills,
+                            sortLabel = sortLabelOf(this@HomeActivity, prefs.billOrder),
+                            onScopeChange = { monthOnly ->
+                                billsMonthOnly = monthOnly
+                                reloadBills()
+                            },
+                            onTypeChange = { type ->
+                                billsType = type
+                                reloadBills()
+                            },
+                            onSortClick = { showSortDialog = true },
+                            onMonthClick = { showMonthPicker = true },
+                            onBillClick = { id -> openBill(id) }
+                        )
+                    }
+                }
+
+                // 我的页还是旧版 XML：先回旧主界面，Compose 版写完再换
+                LedgerTab.PROFILE -> {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text(
+                            text = "正在回到旧版「我的」…",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
             }
+
+            LedgerBottomNav(
+                selected = tab,
+                showAdd = tab == LedgerTab.HOME,
+                onSelect = { next ->
+                    if (next == LedgerTab.PROFILE) {
+                        finish()
+                        return@LedgerBottomNav
+                    }
+                    tab = next
+                    refreshTab()
+                },
+                onAddClick = { startActivity(Intent(this@HomeActivity, AddBillActivity::class.java)) },
+                modifier = Modifier.align(Alignment.BottomCenter)
+            )
+        }
+
+        val current2 = homeState
+        if (current2 != null) {
+            if (showChallengeDialog) {
+                ChallengeDialog(
+                    challenges = current2.challenges,
+                    onDismiss = { showChallengeDialog = false },
+                    onCreate = { code, title, target -> createChallenge(code, title, target) },
+                    onGiveUp = { uuid -> giveUp(uuid) }
+                )
+            }
+            if (showBudgetDialog) {
+                BudgetDialog(
+                    currentCents = current2.budgetCents,
+                    onDismiss = { showBudgetDialog = false },
+                    onSave = { cents -> saveBudget(cents) }
+                )
+            }
+            if (showBadgeDialog) {
+                BadgeDialog(
+                    earnedCodes = current2.badgeCodes,
+                    onDismiss = { showBadgeDialog = false }
+                )
+            }
+        }
+
+        categorySheet?.let { sheet ->
+            CategoryBillsSheet(
+                state = sheet,
+                sortLabel = sortLabelOf(this@HomeActivity, prefs.billOrder),
+                onClose = { categorySheet = null },
+                onScopeChange = { monthOnly ->
+                    sheetMonthOnly = monthOnly
+                    reloadCategorySheet()
+                },
+                onSortClick = { showSortDialog = true },
+                onBillClick = { id -> openBill(id) }
+            )
+        }
+
+        if (showMonthPicker) {
+            MonthPickerDialog(
+                initialYm = if (tab == LedgerTab.STATS) statsYm else billsYm,
+                currentYm = DateUtil.currentMonth(),
+                onPick = { ym ->
+                    showMonthPicker = false
+                    if (tab == LedgerTab.STATS) {
+                        statsYm = ym
+                        reloadStats()
+                    } else {
+                        billsYm = ym
+                        billsMonthOnly = true
+                        reloadBills()
+                    }
+                },
+                onDismiss = { showMonthPicker = false }
+            )
+        }
+
+        if (showSortDialog) {
+            SortDialog(
+                current = prefs.billOrder,
+                labelOf = { order -> sortLabelOf(this@HomeActivity, order) },
+                onPick = { order ->
+                    showSortDialog = false
+                    prefs.billOrder = order
+                    SyncManager.get(applicationContext).requestSync()
+                    // 首页列表、账单 tab、分类弹层都跟着同一个排序键走
+                    reloadHome()
+                    reloadBills()
+                    if (categorySheet != null) {
+                        reloadCategorySheet()
+                    }
+                },
+                onDismiss = { showSortDialog = false }
+            )
         }
     }
 
     override fun onResume() {
         super.onResume()
-        reload()
+        refreshTab()
     }
 
     override fun onDestroy() {
@@ -119,11 +289,71 @@ class HomeActivity : ComponentActivity() {
         super.onDestroy()
     }
 
-    private fun reload() {
+    private fun refreshTab() {
+        when (tab) {
+            LedgerTab.HOME -> reloadHome()
+            LedgerTab.STATS -> reloadStats()
+            LedgerTab.BILLS -> reloadBills()
+            LedgerTab.PROFILE -> Unit
+        }
+    }
+
+    private fun reloadHome() {
         io.execute {
             val loaded = HomeRepository(applicationContext).load()
-            runOnUiThread { state = loaded }
+            runOnUiThread { homeState = loaded }
         }
+    }
+
+    private fun reloadStats() {
+        io.execute {
+            try {
+                val loaded = StatsRepository(applicationContext).load(statsYm, statsType)
+                runOnUiThread { statsState = loaded }
+            } catch (t: Throwable) {
+                android.util.Log.e("LedgerShell", "reloadStats failed", t)
+            }
+        }
+    }
+
+    private fun reloadBills() {
+        io.execute {
+            val loaded = AllBillsRepository(applicationContext)
+                .load(billsYm, billsMonthOnly, billsType, prefs.billOrder)
+            runOnUiThread { billsState = loaded }
+        }
+    }
+
+    private fun openCategorySheet(type: Int, category: String) {
+        sheetType = type
+        sheetCategory = category
+        sheetMonthOnly = true
+        reloadCategorySheet()
+    }
+
+    private fun reloadCategorySheet() {
+        io.execute {
+            val loaded = CategoryBillsRepository(applicationContext)
+                .load(statsYm, sheetMonthOnly, sheetType, sheetCategory, prefs.billOrder)
+            runOnUiThread { categorySheet = loaded }
+        }
+    }
+
+    private fun openBill(id: Long) {
+        val intent = Intent(this, AddBillActivity::class.java)
+        intent.putExtra(AddBillActivity.EXTRA_BILL_ID, id)
+        startActivity(intent)
+    }
+
+    /** 后台重算本月与上月对比；算完页面自己会收到广播，这里只负责发起 */
+    private fun runStatsService() {
+        StatsService.start(applicationContext, statsYm)
+        say("正在后台计算…")
+        serviceRunning = true
+        window.decorView.postDelayed({
+            serviceRunning = false
+            reloadStats()
+        }, 2500)
     }
 
     private fun say(text: String) {
@@ -136,7 +366,7 @@ class HomeActivity : ComponentActivity() {
             SyncManager.get(applicationContext).requestSync()
             val loaded = HomeRepository(applicationContext).load()
             runOnUiThread {
-                state = loaded
+                homeState = loaded
                 say("挑战立好了，一起加油～")
             }
         }
@@ -147,7 +377,7 @@ class HomeActivity : ComponentActivity() {
             GamifyEngine.giveUpChallenge(applicationContext, uuid)
             SyncManager.get(applicationContext).requestSync()
             val loaded = HomeRepository(applicationContext).load()
-            runOnUiThread { state = loaded }
+            runOnUiThread { homeState = loaded }
         }
     }
 
@@ -157,8 +387,10 @@ class HomeActivity : ComponentActivity() {
             Prefs(applicationContext).setBudget(DateUtil.currentMonth(), cents)
             SyncManager.get(applicationContext).requestSync()
             val loaded = HomeRepository(applicationContext).load()
+            val stats = StatsRepository(applicationContext).load(statsYm, statsType)
             runOnUiThread {
-                state = loaded
+                homeState = loaded
+                statsState = stats
                 say(if (cents > 0L) "预算设好了，茶杯满上～" else "预算已清空")
             }
         }

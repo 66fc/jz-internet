@@ -190,10 +190,8 @@ internal fun badgeEmoji(code: String): String = when (code) {
 fun HomeScreen(
     state: HomeUiState,
     modifier: Modifier = Modifier,
-    onAddClick: () -> Unit = {},
     onCityClick: () -> Unit = {},
     onMascotClick: () -> Unit = {},
-    onNavClick: (Int) -> Unit = {},
     onChallengeClick: () -> Unit = {},
     onBudgetClick: () -> Unit = {},
     onBadgeClick: () -> Unit = {},
@@ -231,11 +229,6 @@ fun HomeScreen(
             // 给底部导航留出空间，避免最后一条被压住
             Spacer(Modifier.height(96.dp))
         }
-        BottomNav(
-            modifier = Modifier.align(Alignment.BottomCenter),
-            onAddClick = onAddClick,
-            onNavClick = onNavClick
-        )
         state.celebration?.let { celebration ->
             CelebrationOverlay(celebration, onDismissCelebration)
         }
@@ -788,62 +781,6 @@ private fun EmptyBills() {
             text = "还没有账单，小满等你记第一笔～",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-    }
-}
-
-@Composable
-private fun BottomNav(
-    modifier: Modifier = Modifier,
-    onAddClick: () -> Unit,
-    onNavClick: (Int) -> Unit
-) {
-    Surface(
-        shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp),
-        color = MaterialTheme.colorScheme.surface,
-        shadowElevation = 10.dp,
-        modifier = modifier.fillMaxWidth()
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
-            horizontalArrangement = Arrangement.SpaceAround,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            NavItem(R.drawable.ic_piggy_bank, "首页", true) {}
-            NavItem(R.drawable.ic_nav_stats_medal, "统计", false) { onNavClick(1) }
-            Box(
-                modifier = Modifier
-                    .size(54.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primary)
-                    .clickable { onAddClick() },
-                contentAlignment = Alignment.Center
-            ) {
-                Text(text = "＋", fontSize = 24.sp, color = MaterialTheme.colorScheme.onPrimary)
-            }
-            NavItem(R.drawable.lux_nav_list, "账单", false) { onNavClick(2) }
-            NavItem(R.drawable.ic_nav_profile_medal, "我的", false) { onNavClick(3) }
-        }
-    }
-}
-
-@Composable
-private fun NavItem(icon: Int, label: String, selected: Boolean, onClick: () -> Unit) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier.clickable { onClick() }
-    ) {
-        Image(
-            painter = painterResource(icon),
-            contentDescription = label,
-            contentScale = ContentScale.Fit,
-            modifier = Modifier.size(26.dp)
-        )
-        Spacer(Modifier.height(2.dp))
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
 }
