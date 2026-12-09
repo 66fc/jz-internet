@@ -28,9 +28,9 @@
         android:allowBackup="true"
         android:fullBackupContent="@xml/backup_rules"
         android:dataExtractionRules="@xml/data_extraction_rules"
-        android:icon="@mipmap/ic_launcher_vault"
+        android:icon="@mipmap/ic_launcher_wc"
         android:label="@string/app_name"
-        android:roundIcon="@mipmap/ic_launcher_vault_round"
+        android:roundIcon="@mipmap/ic_launcher_wc_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.MyApplication">
 

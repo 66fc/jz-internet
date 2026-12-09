@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v2.1 水彩版图标：背景是天空蓝渐变，前景是透明底的水彩小满（抱账本挂金币）。
+     前景层按 108dp 画布出图，小满落在中间 72dp 安全区内，系统圆形裁切不会切到主体。 -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@drawable/ic_launcher_wc_bg" />
+    <foreground android:drawable="@mipmap/ic_launcher_wc_foreground" />
+</adaptive-icon>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 水彩版图标背景层：自上而下的天空蓝渐变。
+     与 mipmap-*/ic_launcher_wc*.png 里 PIL 合成的渐变同色同方向，
+     保证 API 21-25 的 legacy 图标和 API 26+ 的自适应图标看起来是同一套。 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <gradient
+        android:angle="270"
+        android:startColor="#B4DCF0"
+        android:endColor="#6FAFD6"
+        android:type="linear" />
+</shape>
