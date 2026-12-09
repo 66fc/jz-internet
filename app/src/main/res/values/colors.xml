@@ -117,6 +117,8 @@
     <color name="v21_brand">#3F86B0</color>         <!-- 天空蓝加深一档，白底可读 -->
     <color name="v21_brand_soft">#1A3F86B0</color>
     <color name="v21_on_brand">#FFFFFF</color>
+    <color name="v21_switch_thumb_on">#FFFFFF</color>  <!-- 开关拇指（开）：两套主题都用白，压在蓝轨上清晰 -->
+    <color name="v21_switch_track_off">#E3D8C4</color> <!-- 开关轨道（关）：比发丝线深一点，白卡上能看出是个开关 -->
     <color name="v21_expense">#D4503C</color>       <!-- 支出：陶土红加深 -->
     <color name="v21_income">#2E8F56</color>        <!-- 收入：叶绿加深 -->
     <color name="v21_icon_plate">#EEF4F8</color>     <!-- 图标底板：极浅蓝，不上色 -->

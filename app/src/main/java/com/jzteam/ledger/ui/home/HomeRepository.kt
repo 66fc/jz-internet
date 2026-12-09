@@ -132,7 +132,10 @@ class HomeRepository(private val context: Context) {
             hour = hour,
             weather = weather,
             dayLabel = dayLabel(latestDate, today),
-            dayTotalCents = dayBills.sumOf { it.amount },
+            // 退款按负数抵消，与 BillDao.AMOUNT_SIGNED / 账单页日头口径保持一致
+            dayTotalCents = dayBills.sumOf {
+                if (it.kind == Bill.KIND_REFUND) -it.amount else it.amount
+            },
             bills = rows,
             challenges = challenges,
             celebration = celebration,

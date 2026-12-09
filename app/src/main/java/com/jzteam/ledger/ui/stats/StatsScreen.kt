@@ -96,29 +96,32 @@ fun StatsScreen(
     }
 }
 
-/** 水彩蓝阶：从浅天蓝到深墨蓝，浅色主题用 */
+/**
+ * 支出分类配色：五支水彩颜料（天蓝 / 陶土 / 叶绿 / 姜黄 / 藕紫）。
+ * 之前是一整套蓝阶，五个分类只能靠明暗区分，小环上几乎看不出边界。
+ */
 private fun expenseRamp(dark: Boolean): List<Color> = if (dark) {
     listOf(
-        Color(0xFFBBDCEE), Color(0xFF93C4E0), Color(0xFF7FB8DC),
-        Color(0xFF5A93B8), Color(0xFF4A7C9B)
+        Color(0xFF8CC4E3), Color(0xFFE8A177), Color(0xFF8FCB8E),
+        Color(0xFFF6C56B), Color(0xFFB7A6D9)
     )
 } else {
     listOf(
-        Color(0xFF9CC6E0), Color(0xFF6FA8CC), Color(0xFF3F86B0),
-        Color(0xFF2C6B90), Color(0xFF1E4A66)
+        Color(0xFF5B93BC), Color(0xFFD98E5F), Color(0xFF6E9E6B),
+        Color(0xFFD9AE4E), Color(0xFF9B86BE)
     )
 }
 
-/** 收入用叶绿阶 */
+/** 收入分类配色：同一套颜料，叶绿打头（收入的本色） */
 private fun incomeRamp(dark: Boolean): List<Color> = if (dark) {
     listOf(
-        Color(0xFFC4E8CE), Color(0xFFA5DDB8), Color(0xFF7FD3A8),
-        Color(0xFF5FB886), Color(0xFF4A9A6E)
+        Color(0xFF8FCB8E), Color(0xFF8CC4E3), Color(0xFFF6C56B),
+        Color(0xFFE8A177), Color(0xFFB7A6D9)
     )
 } else {
     listOf(
-        Color(0xFFA8DDB5), Color(0xFF7FD3A8), Color(0xFF2E8F56),
-        Color(0xFF237043), Color(0xFF185434)
+        Color(0xFF4E9C6B), Color(0xFF5B93BC), Color(0xFFD9AE4E),
+        Color(0xFFD98E5F), Color(0xFF9B86BE)
     )
 }
 

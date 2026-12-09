@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:color="@color/v21_on_brand" android:state_checked="true" />
-    <item android:color="@color/v21_card" />
+    <!-- 打开：白拇指压蓝轨；关闭：灰拇指压浅轨，深色主题下才不会糊成月牙 -->
+    <item android:color="@color/v21_switch_thumb_on" android:state_checked="true" />
+    <item android:color="@color/v21_text_sub" />
 </selector>

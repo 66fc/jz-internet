@@ -106,6 +106,8 @@
     <color name="v21_brand">#7FB8DC</color>
     <color name="v21_brand_soft">#267FB8DC</color>
     <color name="v21_on_brand">#10202C</color>
+    <color name="v21_switch_thumb_on">#FFFFFF</color>  <!-- 深色主题拇指也用白：原 on_brand 是深墨蓝，压在蓝轨上像块缺口 -->
+    <color name="v21_switch_track_off">#39434F</color> <!-- 深色轨道（关）：原来的 divider 和卡片几乎同色 -->
     <color name="v21_expense">#EE9A80</color>
     <color name="v21_income">#7FD3A8</color>
     <color name="v21_icon_plate">#1E2630</color>

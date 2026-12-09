@@ -156,7 +156,26 @@ public final class MerchantExtractor {
         if (s.matches("[0-9\\p{Punct}\\s]+")) {
             return false;
         }
+        // 截图里的时间戳常被当成商户名（「2O:2」其实是 20:2x 被 OCR 认错），一律丢掉
+        if (isTimeLike(s)) {
+            return false;
+        }
         return true;
+    }
+
+    /**
+     * 形如 12:09 / 2O:2 / 09.30 的时间串。先按图形相近的字符还原成数字，再判断，
+     * 免得 OCR 把 0 认成 O、1 认成 l 就漏过去。
+     */
+    private static boolean isTimeLike(String s) {
+        String t = s.replace('O', '0').replace('o', '0')
+                .replace('I', '1').replace('l', '1')
+                .replace('Z', '2').replace('z', '2')
+                .replace('S', '5').replace('s', '5')
+                .replace('B', '8')
+                .replace('：', ':').replace('．', '.')
+                .trim();
+        return t.matches("^[0-9]{1,2}[:.][0-9]{1,2}$");
     }
 
     /** 截图免责声明里的词，绝不能出现在商户里（「请勿向他人泄露」曾被「向」规则误提取） */
