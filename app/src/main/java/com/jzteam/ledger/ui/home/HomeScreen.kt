@@ -345,9 +345,9 @@ private fun SceneHero(
                     label = "小满成长",
                     boxW = boxW,
                     boxH = boxH,
-                    widthFraction = 0.13f,
-                    centerX = 0.66f,
-                    baseY = 0.60f,
+                    widthFraction = 0.12f,
+                    centerX = 0.70f,
+                    baseY = 0.72f,
                     colorFilter = dim,
                     onClick = onMascotClick
                 )
@@ -357,9 +357,9 @@ private fun SceneHero(
                     label = "本月预算",
                     boxW = boxW,
                     boxH = boxH,
-                    widthFraction = 0.145f,
-                    centerX = 0.56f,
-                    baseY = 0.74f,
+                    widthFraction = 0.135f,
+                    centerX = 0.66f,
+                    baseY = 0.83f,
                     colorFilter = dim,
                     onClick = onBudgetClick
                 )

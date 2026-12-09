@@ -1,14 +1,18 @@
 package com.jzteam.ledger.ui.profile
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -25,8 +29,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.jzteam.ledger.R
 
@@ -565,21 +576,89 @@ fun ImportPreviewDialog(
     }
 }
 
-/** 打赏：收款码 + 说明，单独弹层 */
+/** 打赏：两张收款码 + 说明 */
 @Composable
 fun TipDialog(onDismiss: () -> Unit, onIssueClick: () -> Unit) {
     SheetDialog(
-        title = androidx.compose.ui.res.stringResource(R.string.profile_tip),
+        title = stringResource(R.string.tip_sheet_title),
         onDismiss = onDismiss,
         primaryText = "知道了",
         onPrimary = onDismiss,
         secondaryText = "提问题",
         onSecondary = onIssueClick
     ) {
-        Text(
-            text = androidx.compose.ui.res.stringResource(R.string.profile_tip_sub),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurface
-        )
+        Column {
+            Text(
+                text = stringResource(R.string.tip_sheet_body),
+                fontSize = 12.5.sp,
+                lineHeight = 19.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(14.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                TipQrCard(
+                    imageRes = R.drawable.tip_qr_card,
+                    name = stringResource(R.string.tip_qr_dev_a),
+                    modifier = Modifier.weight(1f)
+                )
+                TipQrCard(
+                    imageRes = R.drawable.tip_qr2_card,
+                    name = stringResource(R.string.tip_qr_dev_b),
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+            Text(
+                text = stringResource(R.string.tip_sheet_hint),
+                fontSize = 11.sp,
+                color = MaterialTheme.colorScheme.primary,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+    }
+}
+
+/** 收款码卡片始终是白底，保证扫码识别；文字因此用固定深色，不跟随深色主题 */
+@Composable
+private fun TipQrCard(
+    imageRes: Int,
+    name: String,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(14.dp),
+        color = Color.White,
+        border = BorderStroke(0.6.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f))
+    ) {
+        Column(
+            modifier = Modifier.padding(8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Image(
+                painter = painterResource(imageRes),
+                contentDescription = name + "的微信收款码",
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.fillMaxWidth().aspectRatio(1f)
+            )
+            Spacer(Modifier.height(3.dp))
+            Text(
+                text = name,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = Color(0xFF4A4038),
+                maxLines = 1
+            )
+            Text(
+                text = stringResource(R.string.tip_qr_scan),
+                fontSize = 9.sp,
+                color = Color(0xFF8C8075),
+                maxLines = 1
+            )
+        }
     }
 }

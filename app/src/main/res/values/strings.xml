@@ -129,8 +129,9 @@
     <string name="tip_sheet_title">请我们喝杯咖啡</string>
     <string name="tip_sheet_body">小账本是由我和另一位开发者一起做的，服务器、域名和每次更新都是一起扛。如果它帮你省下了一点记账时间，可以扫码请我们喝杯咖啡，两个码任选一个，金额随意。打赏完全自愿，不影响任何功能。有问题欢迎在 Gitee Issues 里提，我们会看。</string>
     <string name="tip_sheet_hint">微信扫一扫 · 两个码任选</string>
-    <string name="tip_qr_dev_a">开发者 A</string>
-    <string name="tip_qr_dev_b">开发者 B</string>
+    <string name="tip_qr_dev_a">Leoplod</string>
+    <string name="tip_qr_dev_b">讨厌坏天气</string>
+    <string name="tip_qr_scan">微信扫码 · 金额随意</string>
     <string name="tip_sheet_issue">遇到问题？去 Gitee 提 Issue ›</string>
     <string name="tip_sheet_issue_error">没有找到可打开网页的应用</string>
     <string name="tip_sheet_close">知道了</string>
