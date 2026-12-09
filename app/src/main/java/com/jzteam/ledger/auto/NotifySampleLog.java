@@ -33,7 +33,7 @@ import java.util.Locale;
  * </p>
  * <ul>
  *   <li>默认<b>关闭</b>，必须在「自动记账」页手动打开；</li>
- *   <li>只记录微信 / 支付宝两个包的通知，其它应用一条都不碰；</li>
+ *   <li>只记录微信 / 支付宝 / 云闪付三个包的通知，其它应用一条都不碰；</li>
  *   <li>只写本应用私有目录 {@code getExternalFilesDir}，不联网、不上传、不写 logcat；</li>
  *   <li>文件随卸载删除，页面提供一键清空；</li>
  *   <li>release 包不启用（调用点由 {@code BuildConfig.DEBUG} 门控）。</li>
@@ -177,8 +177,10 @@ public final class NotifySampleLog {
         Collections.sort(keys);
         sb.append("extras:\n");
         for (String k : keys) {
+            // extras 里同样可能有订单号/手机号；样本是给人看的调试材料，
+            // 结构化信息保留，标识类字段统一过脱敏，避免样本文件本身成为隐私副本
             sb.append("  ").append(k).append(" = ")
-                    .append(stringify(extras.get(k))).append('\n');
+                    .append(TextMasker.mask(stringify(extras.get(k)))).append('\n');
         }
         sb.append('\n');
         return sb.toString();

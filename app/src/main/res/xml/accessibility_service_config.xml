@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  无障碍服务配置：只订阅三个支付 App 的窗口变化事件。
+  packageNames 写死在系统配置里，其他应用的事件根本不会送到本服务；
+  canRetrieveWindowContent 只用于读取文字，不做任何手势操作。
+-->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityFlags="flagReportViewIds"
+    android:canRetrieveWindowContent="true"
+    android:description="@string/a11y_service_description"
+    android:notificationTimeout="300"
+    android:packageNames="com.tencent.mm,com.eg.android.AlipayGphone,com.unionpay"
+    android:settingsActivity="com.jzteam.ledger.AutoAccountingActivity" />

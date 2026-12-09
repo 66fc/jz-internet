@@ -21,6 +21,10 @@ import androidx.annotation.Nullable;
  * v8 补建删除墓碑表（v7 那一版漏建，已升到 v7 的设备必须在这里补上）；
  * v9 自动记账：bill 加来源/性质/商户/交易时间/状态/对账/退款关联 8 列，
  *    新增 notify_event（通知事件）与 merchant_rule（商户分类规则）两张表。
+ * v10 多实体云同步 + 游戏化：新增三张同步影子表（sync_category / sync_budget /
+ *    sync_setting，带 updated_at + dirty）与三张游戏化权威表（streak_day / badge /
+ *    challenge）。影子表只记「同步状态」，界面仍读 Prefs；升级时从 Prefs 播种并全部标脏，
+ *    保证老设备升级后第一次同步就能把预算、自定义分类、白名单设置推上云。
  * <p>
  * 注意：!17 与 !21 都动了 DB_VERSION，合入顺序上 !17 先合（v4）、!21 后合（v5）。
  * 本合流分支已把各段迁移逻辑都保留，v1→v9 一次升级到位。
@@ -28,7 +32,9 @@ import androidx.annotation.Nullable;
 public class DbHelper extends SQLiteOpenHelper {
 
     private static final String DB_NAME = "xiaozhangben.db";
-    private static final int DB_VERSION = 9;
+    private static final String DB_PREFIX = "xiaozhangben_";
+    /** v10：游戏化三表（打卡日 / 徽章 / 挑战）。分类、预算、设置的同步由 Prefs 承担，不再建影子表。 */
+    private static final int DB_VERSION = 10;
 
     public static final String TABLE_BILL = "bill";
     public static final String COL_ID = "id";
@@ -219,17 +225,101 @@ public class DbHelper extends SQLiteOpenHelper {
     private static final String SQL_CREATE_INDEX_BILL_TXN_TIME =
             "CREATE INDEX IF NOT EXISTS idx_bill_txn_time ON " + TABLE_BILL + "(" + COL_TXN_TIME + ")";
 
-    private static DbHelper instance;
+    // ---------------- v10：多实体云同步影子表 + 游戏化表 ----------------
+    /** 打卡日：与账单解耦，删掉某天的账单不会让打卡消失 */
+    public static final String TABLE_STREAK_DAY = "streak_day";
+    public static final String COL_SD_DATE = "date";
+    public static final String COL_SD_UPDATED_AT = "updated_at";
+    public static final String COL_SD_DIRTY = "dirty";
 
+    /** 徽章 / 成长阶段：只升不降 */
+    public static final String TABLE_BADGE = "badge";
+    public static final String COL_BG_CODE = "code";
+    public static final String COL_BG_ACHIEVED_AT = "achieved_at";
+    public static final String COL_BG_UPDATED_AT = "updated_at";
+    public static final String COL_BG_DIRTY = "dirty";
+
+    /** 挑战：uuid 做业务唯一键，删除打墓碑 */
+    public static final String TABLE_CHALLENGE = "challenge";
+    public static final String COL_CH_UUID = "uuid";
+    public static final String COL_CH_CODE = "code";
+    public static final String COL_CH_TITLE = "title";
+    public static final String COL_CH_TARGET = "target";
+    public static final String COL_CH_PROGRESS = "progress";
+    public static final String COL_CH_STATUS = "status";
+    public static final String COL_CH_CREATED_AT = "created_at";
+    public static final String COL_CH_UPDATED_AT = "updated_at";
+    public static final String COL_CH_DIRTY = "dirty";
+    public static final String COL_CH_DELETED = "deleted";
+
+    private static final String SQL_CREATE_STREAK_DAY =
+            "CREATE TABLE IF NOT EXISTS " + TABLE_STREAK_DAY + " (" +
+                    COL_SD_DATE + " TEXT PRIMARY KEY, " +
+                    COL_SD_UPDATED_AT + " INTEGER NOT NULL, " +
+                    COL_SD_DIRTY + " INTEGER NOT NULL DEFAULT 0)";
+
+    private static final String SQL_CREATE_BADGE =
+            "CREATE TABLE IF NOT EXISTS " + TABLE_BADGE + " (" +
+                    COL_BG_CODE + " TEXT PRIMARY KEY, " +
+                    COL_BG_ACHIEVED_AT + " INTEGER NOT NULL, " +
+                    COL_BG_UPDATED_AT + " INTEGER NOT NULL, " +
+                    COL_BG_DIRTY + " INTEGER NOT NULL DEFAULT 0)";
+
+    private static final String SQL_CREATE_CHALLENGE =
+            "CREATE TABLE IF NOT EXISTS " + TABLE_CHALLENGE + " (" +
+                    COL_CH_UUID + " TEXT PRIMARY KEY, " +
+                    COL_CH_CODE + " TEXT NOT NULL, " +
+                    COL_CH_TITLE + " TEXT, " +
+                    COL_CH_TARGET + " INTEGER NOT NULL DEFAULT 0, " +
+                    COL_CH_PROGRESS + " INTEGER NOT NULL DEFAULT 0, " +
+                    COL_CH_STATUS + " INTEGER NOT NULL DEFAULT 0, " +
+                    COL_CH_CREATED_AT + " INTEGER NOT NULL, " +
+                    COL_CH_UPDATED_AT + " INTEGER NOT NULL, " +
+                    COL_CH_DIRTY + " INTEGER NOT NULL DEFAULT 0, " +
+                    COL_CH_DELETED + " INTEGER NOT NULL DEFAULT 0)";
+
+    private static DbHelper instance;
+    /** 当前实例对应的数据库文件名；账号切换时用来判断是否需要关旧库、开新库。 */
+    private final String dbName;
+
+    /**
+     * 按当前登录账号返回独立的 SQLite 库。
+     *
+     * <p>旧版只有一个 xiaozhangben.db。升级后第一个登录的账号领取它，
+     * 其他账号使用 xiaozhangben_&lt;hash&gt;.db；这样 B 登录不会再看到 A 的账单。
+     * 作用域只依赖用户名，不依赖云端 userId：同一个账号先离线后联网仍是同一个库。</p>
+     */
     public static synchronized DbHelper get(Context context) {
-        if (instance == null) {
-            instance = new DbHelper(context.getApplicationContext());
+        Context app = context.getApplicationContext();
+        com.jzteam.ledger.util.Prefs prefs = new com.jzteam.ledger.util.Prefs(app);
+        String scope = prefs.getDbScopeKey();
+        if (scope.isEmpty()) {
+            // 未登录时不要碰旧库，避免退出后残留的界面或后台任务读到上一个账号的数据。
+            scope = "guest";
+        }
+        String primary = prefs.getPrimaryDbScope();
+        if (primary.isEmpty() && !"guest".equals(scope)
+                && !prefs.isLegacyLedgerOwnedByOther()) {
+            // 升级后第一次访问：当前账号接管旧库，存量账单不需要搬家。
+            // 如果旧库明确属于另一个账号，B 不能认领，直接走自己的分库。
+            prefs.claimPrimaryDbScope(scope);
+            primary = scope;
+        }
+        String name = scope.equals(primary)
+                ? DB_NAME
+                : DB_PREFIX + LedgerDbScope.shortHash(scope) + ".db";
+        if (instance == null || !name.equals(instance.dbName)) {
+            if (instance != null) {
+                instance.close();
+            }
+            instance = new DbHelper(app, name);
         }
         return instance;
     }
 
-    private DbHelper(@Nullable Context context) {
-        super(context, DB_NAME, null, DB_VERSION);
+    private DbHelper(@Nullable Context context, String dbName) {
+        super(context, dbName, null, DB_VERSION);
+        this.dbName = dbName;
     }
 
     /**
@@ -260,6 +350,9 @@ public class DbHelper extends SQLiteOpenHelper {
         db.execSQL(SQL_CREATE_MERCHANT_RULE);
         db.execSQL(SQL_CREATE_INDEX_BILL_STATUS);
         db.execSQL(SQL_CREATE_INDEX_BILL_TXN_TIME);
+        db.execSQL(SQL_CREATE_STREAK_DAY);
+        db.execSQL(SQL_CREATE_BADGE);
+        db.execSQL(SQL_CREATE_CHALLENGE);
     }
 
     @Override
@@ -359,6 +452,13 @@ public class DbHelper extends SQLiteOpenHelper {
             db.execSQL(SQL_CREATE_MERCHANT_RULE);
             db.execSQL(SQL_CREATE_INDEX_BILL_STATUS);
             db.execSQL(SQL_CREATE_INDEX_BILL_TXN_TIME);
+        }
+        if (oldVersion < 10) {
+            // v2.1 游戏化三表。分类 / 预算 / 设置的同步改由 Prefs 自己带时间戳完成，
+            // 不再需要影子表，也就没有播种这一步。
+            db.execSQL(SQL_CREATE_STREAK_DAY);
+            db.execSQL(SQL_CREATE_BADGE);
+            db.execSQL(SQL_CREATE_CHALLENGE);
         }
     }
 

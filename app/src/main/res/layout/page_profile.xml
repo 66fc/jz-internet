@@ -68,7 +68,7 @@
                     android:background="@drawable/bg_avatar_ring"
                     android:fontFamily="serif"
                     android:gravity="center"
-                    android:textColor="@color/gold_hi"
+                    android:textColor="#FFFFFF"
                     android:textSize="26sp"
                     tools:text="L" />
 
@@ -107,7 +107,7 @@
                     android:paddingStart="12dp"
                     android:paddingEnd="12dp"
                     android:text="@string/profile_tier"
-                    android:textColor="@color/gold_hi"
+                    android:textColor="@color/gold"
                     android:textSize="10sp" />
             </LinearLayout>
 
@@ -706,6 +706,120 @@
                 android:layout_marginEnd="14dp"
                 android:background="@color/divider" />
 
+            <!-- 「新版首页（水彩）预览」入口已撤：v2.1 起 Compose 四 tab 外壳就是主界面 -->
+
+            <!-- 天气城市：手动选，不申请定位；城市跟着云同步走 -->
+            <LinearLayout
+                android:id="@+id/row_profile_weather_city"
+                android:layout_width="match_parent"
+                android:layout_height="58dp"
+                android:background="?attr/selectableItemBackground"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="14dp"
+                android:paddingEnd="14dp">
+
+                <FrameLayout
+                    android:layout_width="30dp"
+                    android:layout_height="30dp">
+
+                    <ImageView
+                        android:layout_width="26dp"
+                        android:layout_height="26dp"
+                        android:layout_gravity="center"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_row_cloud" />
+                </FrameLayout>
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp"
+                    android:layout_weight="1"
+                    android:text="天气城市"
+                    android:textColor="@color/text_main"
+                    android:textSize="14.5sp" />
+
+                <TextView
+                    android:id="@+id/tv_profile_city"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="未设置"
+                    android:textColor="@color/gold"
+                    android:textSize="12.5sp" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="6dp"
+                    android:text="›"
+                    android:textColor="@color/gold_dk"
+                    android:textSize="18sp" />
+            </LinearLayout>
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_marginStart="58dp"
+                android:layout_marginEnd="14dp"
+                android:background="@color/divider" />
+
+            <!-- 小满的话：关掉后首页不再主动冒泡（跟着云同步走） -->
+            <LinearLayout
+                android:id="@+id/row_profile_mascot"
+                android:layout_width="match_parent"
+                android:layout_height="58dp"
+                android:background="?attr/selectableItemBackground"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="14dp"
+                android:paddingEnd="14dp">
+
+                <FrameLayout
+                    android:layout_width="30dp"
+                    android:layout_height="30dp">
+
+                    <ImageView
+                        android:layout_width="26dp"
+                        android:layout_height="26dp"
+                        android:layout_gravity="center"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_row_notify" />
+                </FrameLayout>
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp"
+                    android:layout_weight="1"
+                    android:text="小满的话"
+                    android:textColor="@color/text_main"
+                    android:textSize="14.5sp" />
+
+                <TextView
+                    android:id="@+id/tv_profile_mascot"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="开"
+                    android:textColor="@color/gold"
+                    android:textSize="12.5sp" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="6dp"
+                    android:text="›"
+                    android:textColor="@color/gold_dk"
+                    android:textSize="18sp" />
+            </LinearLayout>
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_marginStart="58dp"
+                android:layout_marginEnd="14dp"
+                android:background="@color/divider" />
+
             <LinearLayout
                 android:id="@+id/row_profile_reminder"
                 android:layout_width="match_parent"
@@ -781,7 +895,7 @@
                         android:layout_gravity="center"
                         android:contentDescription="@null"
                         android:src="@drawable/ic_nav_stats"
-                        app:tint="@color/gold_hi" />
+                        app:tint="@color/gold" />
                 </FrameLayout>
 
                 <TextView
@@ -797,7 +911,7 @@
                     android:id="@+id/sw_monthly_job"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    app:thumbTint="@color/gold_hi"
+                    app:thumbTint="@color/gold"
                     app:trackTint="@color/gold_dk"
                     app:useMaterialThemeColors="false" />
             </LinearLayout>
@@ -1079,7 +1193,7 @@
                         android:layout_gravity="center"
                         android:contentDescription="@null"
                         android:src="@drawable/ic_more_card_giftcard"
-                        android:tint="@color/gold" />
+                        app:tint="@color/gold" />
                 </FrameLayout>
 
                 <LinearLayout

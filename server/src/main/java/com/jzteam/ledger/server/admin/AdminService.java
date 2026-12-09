@@ -1,10 +1,13 @@
 package com.jzteam.ledger.server.admin;
 
 import com.jzteam.ledger.server.entity.UserEntity;
+import com.jzteam.ledger.server.repo.BadgeRepository;
 import com.jzteam.ledger.server.repo.BillRepository;
 import com.jzteam.ledger.server.repo.BudgetRepository;
 import com.jzteam.ledger.server.repo.CategoryRepository;
+import com.jzteam.ledger.server.repo.ChallengeRepository;
 import com.jzteam.ledger.server.repo.SettingRepository;
+import com.jzteam.ledger.server.repo.StreakDayRepository;
 import com.jzteam.ledger.server.repo.UserRepository;
 import com.jzteam.ledger.server.repo.UserTokenRepository;
 import com.jzteam.ledger.server.security.SecretBox;
@@ -46,6 +49,9 @@ public class AdminService {
     private final CategoryRepository categories;
     private final BudgetRepository budgets;
     private final SettingRepository settings;
+    private final StreakDayRepository streakDays;
+    private final BadgeRepository badges;
+    private final ChallengeRepository challenges;
     private final IpLocationService locations;
 
     @Value("${ledger.admin.token:}")
@@ -54,6 +60,8 @@ public class AdminService {
     public AdminService(UserRepository users, UserTokenRepository tokens,
                         BillRepository bills, CategoryRepository categories,
                         BudgetRepository budgets, SettingRepository settings,
+                        StreakDayRepository streakDays, BadgeRepository badges,
+                        ChallengeRepository challenges,
                         IpLocationService locations) {
         this.users = users;
         this.tokens = tokens;
@@ -61,6 +69,9 @@ public class AdminService {
         this.categories = categories;
         this.budgets = budgets;
         this.settings = settings;
+        this.streakDays = streakDays;
+        this.badges = badges;
+        this.challenges = challenges;
         this.locations = locations;
     }
 
@@ -175,6 +186,9 @@ public class AdminService {
         int categoriesRemoved = categories.deleteByUserId(userId);
         int budgetsRemoved = budgets.deleteByUserId(userId);
         int settingsRemoved = settings.deleteByUserId(userId);
+        int streakDaysRemoved = streakDays.deleteByUserId(userId);
+        int badgesRemoved = badges.deleteByUserId(userId);
+        int challengesRemoved = challenges.deleteByUserId(userId);
         int tokensRemoved = tokens.deleteAllOfUser(userId);
         users.delete(user);
 
@@ -186,6 +200,9 @@ public class AdminService {
         body.put("categoriesRemoved", categoriesRemoved);
         body.put("budgetsRemoved", budgetsRemoved);
         body.put("settingsRemoved", settingsRemoved);
+        body.put("streakDaysRemoved", streakDaysRemoved);
+        body.put("badgesRemoved", badgesRemoved);
+        body.put("challengesRemoved", challengesRemoved);
         body.put("tokensRemoved", tokensRemoved);
         return body;
     }

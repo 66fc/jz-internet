@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>风格样张 B · 治愈手账</title>
+<style>
+:root{
+  --paper:#F7F1E3; --page:#EFE7D6; --card:#FFFDF7;
+  --ink:#5C554E; --ink2:#8E867C; --ink3:#B8AF9F;
+  --blue:#5B7A9C; --matcha:#A8C99B; --pink:#F2B8B5; --mark:#FCE38A; --kraft:#EADBC0;
+  --line:#DDD0B8;
+  --shadow:0 6px 16px rgba(120,100,70,.14);
+}
+.phone.dark{
+  --paper:#2A2520; --card:#363029; --ink:#F1E8D8; --ink2:#A79E90; --ink3:#7A7267;
+  --blue:#8FA9C6; --matcha:#A8C99B; --pink:#E3A9A6; --mark:#D9C176; --kraft:#4A4138;
+  --line:#4B4239; --shadow:0 6px 16px rgba(0,0,0,.4);
+}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);
+  background-color:var(--page);
+  background-image:radial-gradient(#DCD0B6 1.1px,transparent 1.3px);
+  background-size:18px 18px;
+  font-family:"PingFang SC","HarmonyOS Sans SC","Microsoft YaHei UI","Microsoft YaHei",sans-serif;
+  -webkit-font-smoothing:antialiased}
+.hand{font-family:"Ink Free","Segoe Print","KaiTi","STKaiti","楷体",sans-serif}
+.num{font-family:"Ink Free","Segoe Print","Bahnschrift",sans-serif;font-weight:600}
+.wrap{max-width:1460px;margin:0 auto;padding:44px 36px 90px}
+header{display:flex;gap:28px;align-items:center;background:var(--card);border:1.5px dashed var(--line);border-radius:18px;padding:30px 34px;box-shadow:var(--shadow);position:relative}
+header img.m{width:150px;height:150px;object-fit:contain}
+header h1{margin:0 0 8px;font-size:32px}
+header p{margin:0;color:var(--ink2);line-height:1.8;font-size:15px}
+.tag{display:inline-block;background:var(--mark);color:#6B5A1E;border-radius:6px;padding:3px 12px;font-size:13px;margin-right:8px}
+h2{font-size:22px;margin:52px 0 18px;display:inline-block;background:linear-gradient(transparent 62%,var(--mark) 62%);padding:0 8px 2px 0}
+.note{color:var(--ink2);font-size:14px;line-height:1.9;margin:0 0 18px;max-width:1100px}
+.grid4{display:grid;grid-template-columns:repeat(4,320px);gap:26px}
+.grid2{display:grid;grid-template-columns:320px 320px 1fr;gap:26px;align-items:start}
+.phone{width:320px;height:700px;border-radius:34px;background:var(--paper);color:var(--ink);box-shadow:0 14px 34px rgba(120,100,75,.22);
+  overflow:hidden;display:flex;flex-direction:column;position:relative;border:6px solid #fff}
+.phone.dark .hero img{filter:brightness(.72) saturate(.85)}
+.phone.dark{border-color:#3D362E}
+.cap{font-size:13px;color:var(--ink2);margin:10px 0 0;text-align:center}
+.bar{height:30px;display:flex;align-items:center;justify-content:space-between;padding:0 18px;font-size:12px;color:var(--ink2)}
+.body{flex:1;overflow:hidden;padding:4px 16px 0}
+.hello{display:flex;align-items:baseline;justify-content:space-between;margin:6px 0 14px}
+.hello b{font-size:22px}
+.pill{background:var(--card);border:1.5px dashed var(--line);border-radius:8px;padding:4px 10px;font-size:12px;color:var(--ink2)}
+.card{background:var(--card);border:1.5px dashed var(--line);border-radius:14px;padding:16px 14px 14px;box-shadow:var(--shadow);margin-top:16px;position:relative}
+.tape{position:absolute;top:-9px;left:50%;width:84px;height:20px;margin-left:-42px;transform:rotate(-3deg);
+  background:repeating-linear-gradient(45deg,rgba(242,184,181,.85) 0 8px,rgba(255,255,255,.5) 8px 16px);border-radius:2px}
+.tape.g{background:repeating-linear-gradient(45deg,rgba(168,201,155,.85) 0 8px,rgba(255,255,255,.5) 8px 16px)}
+.tape.y{background:repeating-linear-gradient(45deg,rgba(252,227,138,.9) 0 8px,rgba(255,255,255,.5) 8px 16px)}
+.hero{background:var(--card);border:1.5px dashed var(--line);border-radius:14px;overflow:hidden;box-shadow:var(--shadow);position:relative;transform:rotate(-.6deg)}
+.hero img{display:block;width:100%;height:94px;object-fit:cover}
+.hero .in{padding:10px 16px 14px}
+.lbl{font-size:12px;color:var(--ink2)}
+.big{font-size:34px;line-height:1.15;margin:2px 0 8px}
+.sub{display:flex;gap:22px;font-size:13px;color:var(--ink2)}
+.sub b{display:block;font-size:15px;color:var(--ink);margin-top:2px}
+.row{display:flex;justify-content:space-between;align-items:center;font-size:13px}
+.track{height:12px;border-radius:4px;background:#EFE6D2;margin:10px 0 8px;overflow:hidden;border:1px solid var(--line)}
+.phone.dark .track{background:#40382F}
+.fill{height:100%;background:repeating-linear-gradient(45deg,var(--mark) 0 10px,#F7D774 10px 20px)}
+.stamp{display:inline-block;border:2px solid var(--blue);color:var(--blue);border-radius:8px;padding:1px 8px;font-size:12px;transform:rotate(-4deg)}
+.day{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--ink2);margin:18px 2px 6px}
+.item{display:flex;align-items:center;gap:12px;padding:7px 4px;border-bottom:1px dotted var(--line)}
+.item:last-child{border-bottom:none}
+.ico{width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:18px;flex:none;background:var(--kraft)}
+.item .t{flex:1;min-width:0}
+.item .t b{display:block;font-size:15px;font-weight:600}
+.item .t span{font-size:12px;color:var(--ink2)}
+.amt{font-size:16px;color:#C97B63}
+.amt.in{color:#6E9A62}
+.nav{height:66px;background:var(--card);display:flex;align-items:center;justify-content:space-around;
+  border-top:1.5px dashed var(--line);padding-bottom:6px}
+.nav div{font-size:11px;color:var(--ink3);text-align:center;line-height:1.6}
+.nav div.on{color:var(--blue)}
+.nav i{display:block;font-style:normal;font-size:19px}
+.fab{width:54px;height:54px;border-radius:50%;background:var(--blue);color:#fff;
+  display:flex;align-items:center;justify-content:center;font-size:26px;margin-top:-22px;box-shadow:0 6px 14px rgba(91,122,156,.4);border:3px solid #fff}
+.amount-box{text-align:center;padding:14px 0 4px}
+.amount-box .big{font-size:44px}
+.chips{display:grid;grid-template-columns:repeat(4,1fr);gap:12px 8px;margin-top:12px}
+.chip{text-align:center;font-size:12px;color:var(--ink2)}
+.chip i{display:flex;width:50px;height:50px;margin:0 auto 5px;border-radius:50%;align-items:center;justify-content:center;font-style:normal;font-size:21px;background:var(--kraft)}
+.chip.on i{outline:2.5px dashed var(--blue);outline-offset:3px}
+.chip.on{color:var(--ink);font-weight:600}
+.field{background:var(--card);border:1.5px dashed var(--line);border-radius:10px;padding:11px 12px;font-size:14px;color:var(--ink2);margin-top:10px;display:flex;justify-content:space-between}
+.btn{background:var(--blue);color:#fff;border-radius:12px;padding:14px;text-align:center;font-size:16px;font-weight:600;box-shadow:0 6px 14px rgba(91,122,156,.35);margin:14px 0 12px}
+.donut{width:150px;height:150px;border-radius:50%;margin:8px auto 4px;
+  background:conic-gradient(#C97B63 0 38%,var(--mark) 38% 62%,var(--matcha) 62% 82%,var(--blue) 82% 100%);
+  display:flex;align-items:center;justify-content:center}
+.donut span{width:96px;height:96px;border-radius:50%;background:var(--card);display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--ink2);text-align:center;line-height:1.5}
+.rank{display:flex;align-items:center;gap:10px;font-size:13px;padding:7px 0}
+.rank .dot{width:10px;height:10px;border-radius:3px}
+.rank .bar2{flex:1;height:7px;border-radius:3px;background:#EFE6D2;overflow:hidden}
+.phone.dark .rank .bar2{background:#40382F}
+.rank .bar2 i{display:block;height:100%}
+.me{background:var(--card);border:1.5px dashed var(--line);border-radius:14px;padding:16px;box-shadow:var(--shadow);display:flex;gap:14px;align-items:center;position:relative;margin-top:16px}
+.me img{width:62px;height:62px;border-radius:50%;object-fit:cover;border:3px solid #fff;box-shadow:var(--shadow)}
+.me b{font-size:19px;display:block}
+.me span{font-size:12px;color:var(--ink2)}
+.list{background:var(--card);border:1.5px dashed var(--line);border-radius:14px;box-shadow:var(--shadow);margin-top:16px;padding:2px 14px;position:relative}
+.li{display:flex;align-items:center;gap:12px;padding:12px 0;font-size:14px;border-bottom:1px dotted var(--line)}
+.li:last-child{border-bottom:none}
+.li i{font-style:normal;font-size:17px;width:24px;text-align:center}
+.li em{margin-left:auto;font-style:normal;color:var(--ink2);font-size:13px}
+.sw{display:flex;gap:14px;flex-wrap:wrap}
+.sw div{width:120px;border-radius:12px;padding:12px;font-size:12px;color:#fff;box-shadow:var(--shadow)}
+.sw div b{display:block;font-size:13px;margin-bottom:4px}
+.sw div small{opacity:.9;font-family:Consolas,monospace}
+.panel{background:var(--card);border:1.5px dashed var(--line);border-radius:16px;padding:24px;box-shadow:var(--shadow);position:relative}
+.panel h3{margin:0 0 12px;font-size:18px}
+.kv{display:grid;grid-template-columns:96px 1fr;gap:8px 14px;font-size:13px;color:var(--ink2);line-height:1.7}
+.kv b{color:var(--ink);font-weight:600}
+.comp{display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin-top:14px}
+.ghost{border:1.5px dashed var(--blue);color:var(--blue);border-radius:12px;padding:11px 22px;font-size:14px}
+.empty{text-align:center;padding:10px;font-size:13px;color:var(--ink2)}
+.empty img{width:72px;height:72px;object-fit:contain;display:block;margin:0 auto 4px}
+.badge{display:inline-block;background:var(--mark);color:#6B5A1E;border-radius:6px;padding:2px 9px;font-size:11px}
+.mask{background:var(--card);border:1.5px dashed var(--line);border-radius:12px;padding:10px 12px;font-size:12px;color:var(--ink2);box-shadow:var(--shadow);text-align:center;margin-top:10px}
+.sticker{position:absolute;right:10px;top:96px;width:58px;height:58px;object-fit:contain;transform:rotate(8deg)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="tape" style="left:60px;margin-left:0"></div>
+  <img class="m" src="assets/mascot-b.png" alt="吉祥物">
+  <div>
+    <h1 class="hand">风格样张 B · 治愈手账</h1>
+    <p><span class="tag">简约</span><span class="tag">手账贴纸</span><span class="tag">温馨</span><span class="tag">视觉舒缓</span></p>
+    <p>气质来源：一本摊开的记账手账——纸纹底、胶带、贴纸、荧光笔和手写体。<br>
+    与黑金版的根本差别：<b>不靠贵金属质感，靠手作的亲近感</b>；线框改成虚线，图标改成贴纸，信息像写在纸上。</p>
+  </div>
+</header>
+
+<h2 class="hand">一、吉祥物与标志</h2>
+<p class="note">吉祥物提案名「小满」——同一只奶油团子，换成贴纸画法：均匀描边 + 平涂低饱和 + 白色贴纸边，可以直接当贴纸贴在任何卡片上。
+后续延展状态：记一笔成功（贴一张「已记」贴纸）、预算超支（叶子耷拉）、空态（抱着账本打盹）、深夜模式（提小夜灯）。</p>
+<div class="grid2">
+  <div class="panel" style="text-align:center">
+    <div class="tape y"></div>
+    <img src="assets/icon-b.png" alt="图标" style="width:150px;height:150px;border-radius:34px;object-fit:cover">
+    <div class="hand" style="margin-top:12px;font-size:22px">小账本</div>
+    <div style="font-size:12px;color:var(--ink2);margin-top:4px">和小满一起，慢慢记账</div>
+  </div>
+  <div class="panel" style="text-align:center">
+    <div class="tape g"></div>
+    <img src="assets/mascot-b.png" alt="吉祥物" style="width:190px;height:190px;object-fit:contain">
+    <div style="font-size:13px;color:var(--ink2);margin-top:8px">全身贴纸 · 白边已带，可直接叠放</div>
+  </div>
+  <div class="panel">
+    <div class="tape"></div>
+    <h3 class="hand">标志组合用法</h3>
+    <div class="kv">
+      <b>启动页</b><span>手账场景图铺底 + 小满贴纸 + 手写字标</span>
+      <b>App 图标</b><span>小满头像，米白纸底，适配圆/方/水滴遮罩</span>
+      <b>首页</b><span>右上角贴一张小满贴纸，轻微倾斜，不抢信息</span>
+      <b>空态</b><span>小满打盹贴纸 + 一句温和提示</span>
+      <b>成就</b><span>盖一个「小满印章」</span>
+    </div>
+  </div>
+</div>
+
+<h2 class="hand">二、色彩与字体</h2>
+<div class="panel">
+  <div class="tape y"></div>
+  <div class="sw">
+    <div style="background:#5B7A9C"><b>墨水蓝</b><small>#5B7A9C</small></div>
+    <div style="background:#A8C99B"><b>抹茶绿</b><small>#A8C99B</small></div>
+    <div style="background:#F2B8B5"><b>胶带粉</b><small>#F2B8B5</small></div>
+    <div style="background:#FCE38A;color:#5C554E"><b>荧光黄</b><small>#FCE38A</small></div>
+    <div style="background:#EADBC0;color:#5C554E"><b>牛皮纸</b><small>#EADBC0</small></div>
+    <div style="background:#5C554E"><b>铅笔灰</b><small>#5C554E</small></div>
+    <div style="background:#2A2520"><b>夜灯底</b><small>#2A2520</small></div>
+  </div>
+  <div class="kv" style="margin-top:18px">
+    <b>标题</b><span>楷体 / 手写体（原型用系统楷体，正式版建议打包一款可商用手写体）</span>
+    <b>正文</b><span>苹方 / 鸿蒙黑体，14px 起，行距 1.7</span>
+    <b>数字</b><span>手写感数字字体，金额不做加粗强调，避免紧张感</span>
+    <b>卡片</b><span>纸白底 + 1.5px 虚线边 + 顶部一条胶带，可轻微倾斜 0.5°</span>
+    <b>图标</b><span>圆形牛皮纸底 + 贴纸式图形，取消 3D 与金属反光</span>
+    <b>深色</b><span>暖棕夜灯底，不是纯黑；对比度降到舒适区</span>
+  </div>
+</div>
+
+<h2 class="hand">三、四个主页面样机（浅色）</h2>
+<p class="note">结构上做的调整：首页把「本月概览」做成一张带头图的手账页，支出数字像写在纸上；
+预算条改成荧光笔涂满；账单列表用点状虚线分隔；「记一笔」从悬浮按钮改为底部居中圆形按钮，拇指可达。</p>
+<div class="grid4">
+  <div>
+    <div class="phone">
+      <div class="bar"><span>9:41</span><span>5G · 86%</span></div>
+      <div class="body">
+        <div class="hello"><b class="hand">下午好，genuis</b><span class="pill">2026年12月 ▾</span></div>
+        <div class="hero">
+          <div class="tape"></div>
+          <img src="assets/scene-b.png" alt="">
+          <div class="in">
+            <div class="lbl">本月支出</div>
+            <div class="big num">¥808.80</div>
+            <div class="sub"><span>收入<b class="num" style="color:#6E9A62">¥500.00</b></span><span>结余<b class="num">-¥308.80</b></span></div>
+          </div>
+        </div>
+        <img class="sticker" src="assets/mascot-b.png" alt="">
+        <div class="card">
+          <div class="tape g"></div>
+          <div class="row"><span>本月预算 <b class="num">¥1000.00</b></span><span class="stamp hand">调整</span></div>
+          <div class="track"><div class="fill" style="width:80.8%"></div></div>
+          <div class="row" style="color:var(--ink2)"><span>已用 80.8%</span><span>剩余 <b class="num" style="color:var(--ink)">¥191.20</b></span></div>
+        </div>
+        <div class="day"><span class="hand" style="font-size:14px">12月07日</span><span>支出 ¥324.80</span></div>
+        <div class="item"><div class="ico">🛍️</div><div class="t"><b>购物</b><span>罗森便利店 · 截图</span></div><div class="amt num">-¥58.80</div></div>
+        <div class="item"><div class="ico">🍜</div><div class="t"><b>餐饮</b><span>肯德基 · 截图</span></div><div class="amt num">-¥18.80</div></div>
+        <div class="item"><div class="ico">🎁</div><div class="t"><b>其他</b><span>永旺超市 · 截图</span></div><div class="amt num">-¥72.60</div></div>
+      </div>
+      <div class="nav">
+        <div class="on"><i>🏠</i>首页</div><div><i>📊</i>统计</div><div class="fab">＋</div><div><i>📒</i>账单</div><div><i>🙂</i>我的</div>
+      </div>
+    </div>
+    <div class="cap">首页</div>
+  </div>
+
+  <div>
+    <div class="phone">
+      <div class="bar"><span>9:41</span><span>5G · 86%</span></div>
+      <div class="body">
+        <div class="hello"><b class="hand">记一笔</b><span class="pill">支出 ▾</span></div>
+        <div class="amount-box">
+          <div class="lbl">金额</div>
+          <div class="big num">¥58.80</div>
+        </div>
+        <div class="chips">
+          <div class="chip on"><i>🛍️</i>购物</div>
+          <div class="chip"><i>🍜</i>餐饮</div>
+          <div class="chip"><i>🏠</i>居家</div>
+          <div class="chip"><i>🚇</i>交通</div>
+          <div class="chip"><i>🎮</i>娱乐</div>
+          <div class="chip"><i>📚</i>学习</div>
+          <div class="chip"><i>💊</i>医疗</div>
+          <div class="chip"><i>⋯</i>更多</div>
+        </div>
+        <div class="field"><span>备注</span><span style="color:var(--ink)">罗森便利店</span></div>
+        <div class="field"><span>日期</span><span style="color:var(--ink)">12月07日 18:20</span></div>
+        <div class="field"><span>账户</span><span style="color:var(--ink)">微信支付 ›</span></div>
+        <div class="mask">小满：已自动识别为「购物」，改分类点上面图标就行～</div>
+        <div class="btn">保存</div>
+      </div>
+      <div class="nav">
+        <div><i>🏠</i>首页</div><div><i>📊</i>统计</div><div class="fab">＋</div><div><i>📒</i>账单</div><div><i>🙂</i>我的</div>
+      </div>
+    </div>
+    <div class="cap">记一笔（贴纸分类 + 小满便签）</div>
+  </div>
+
+  <div>
+    <div class="phone">
+      <div class="bar"><span>9:41</span><span>5G · 86%</span></div>
+      <div class="body">
+        <div class="hello"><b class="hand">统计</b><span class="pill">本月 ▾</span></div>
+        <div class="card" style="margin-top:16px">
+          <div class="tape y"></div>
+          <div class="lbl" style="text-align:center">支出构成</div>
+          <div class="donut"><span>合计<br><b class="num" style="font-size:16px;color:var(--ink)">¥808.80</b></span></div>
+          <div class="rank"><span class="dot" style="background:#C97B63"></span>餐饮<span class="bar2"><i style="width:38%;background:#C97B63"></i></span><b class="num">38%</b></div>
+          <div class="rank"><span class="dot" style="background:var(--mark)"></span>购物<span class="bar2"><i style="width:24%;background:var(--mark)"></i></span><b class="num">24%</b></div>
+          <div class="rank"><span class="dot" style="background:var(--matcha)"></span>居家<span class="bar2"><i style="width:20%;background:var(--matcha)"></i></span><b class="num">20%</b></div>
+          <div class="rank"><span class="dot" style="background:var(--blue)"></span>交通<span class="bar2"><i style="width:18%;background:var(--blue)"></i></span><b class="num">18%</b></div>
+        </div>
+        <div class="card">
+          <div class="tape g"></div>
+          <div class="row"><b class="hand" style="font-size:16px">本月小结</b><span class="badge">小满说</span></div>
+          <p style="margin:8px 0 0;font-size:13px;color:var(--ink2);line-height:1.7">餐饮比上月少花了 ¥46，节奏很稳。周末可以给自己留点预算～</p>
+        </div>
+      </div>
+      <div class="nav">
+        <div><i>🏠</i>首页</div><div class="on"><i>📊</i>统计</div><div class="fab">＋</div><div><i>📒</i>账单</div><div><i>🙂</i>我的</div>
+      </div>
+    </div>
+    <div class="cap">统计（环形图 + 小满小结）</div>
+  </div>
+
+  <div>
+    <div class="phone">
+      <div class="bar"><span>9:41</span><span>5G · 86%</span></div>
+      <div class="body">
+        <div class="hello"><b class="hand">我的</b><span class="pill">浅色 ▾</span></div>
+        <div class="me">
+          <div class="tape"></div>
+          <img src="assets/icon-b.png" alt="">
+          <div><b class="hand">genuis</b><span>和小满一起记账的第 32 天</span></div>
+        </div>
+        <div class="list">
+          <div class="li"><i>🎯</i>本月预算<em class="num">¥1000.00 ›</em></div>
+          <div class="li"><i>🏷️</i>分类管理<em>内置分类 ›</em></div>
+          <div class="li"><i>⚡</i>自动记账<em style="color:#6E9A62">已开启 ›</em></div>
+          <div class="li"><i>🖼️</i>截图记账<em style="color:#6E9A62">已开启 ›</em></div>
+          <div class="li"><i>☁️</i>云同步<em>03:33 已同步 ›</em></div>
+          <div class="li"><i>🔔</i>提醒<em>每天 21:00 ›</em></div>
+          <div class="li"><i>🌙</i>深色模式<em>跟随系统 ›</em></div>
+          <div class="li"><i>ℹ️</i>关于<em>v2.0 ›</em></div>
+        </div>
+      </div>
+      <div class="nav">
+        <div><i>🏠</i>首页</div><div><i>📊</i>统计</div><div class="fab">＋</div><div><i>📒</i>账单</div><div class="on"><i>🙂</i>我的</div>
+      </div>
+    </div>
+    <div class="cap">我的（手账清单）</div>
+  </div>
+</div>
+
+<h2 class="hand">四、深色主题 + 组件样片</h2>
+<div class="grid2">
+  <div>
+    <div class="phone dark">
+      <div class="bar"><span>9:41</span><span>5G · 86%</span></div>
+      <div class="body">
+        <div class="hello"><b class="hand">晚上好，genuis</b><span class="pill">2026年12月 ▾</span></div>
+        <div class="hero">
+          <div class="tape"></div>
+          <img src="assets/scene-b.png" alt="">
+          <div class="in">
+            <div class="lbl">本月支出</div>
+            <div class="big num">¥808.80</div>
+            <div class="sub"><span>收入<b class="num" style="color:#A8C99B">¥500.00</b></span><span>结余<b class="num">-¥308.80</b></span></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="tape g"></div>
+          <div class="row"><span>本月预算 <b class="num">¥1000.00</b></span><span class="stamp hand">调整</span></div>
+          <div class="track"><div class="fill" style="width:80.8%"></div></div>
+          <div class="row" style="color:var(--ink2)"><span>已用 80.8%</span><span>剩余 <b class="num" style="color:var(--ink)">¥191.20</b></span></div>
+        </div>
+        <div class="day"><span class="hand" style="font-size:14px">12月07日</span><span>支出 ¥324.80</span></div>
+        <div class="item"><div class="ico">🛍️</div><div class="t"><b>购物</b><span>罗森便利店 · 截图</span></div><div class="amt num">-¥58.80</div></div>
+        <div class="item"><div class="ico">🍜</div><div class="t"><b>餐饮</b><span>肯德基 · 截图</span></div><div class="amt num">-¥18.80</div></div>
+        <div class="item"><div class="ico">🎁</div><div class="t"><b>其他</b><span>永旺超市 · 截图</span></div><div class="amt num">-¥72.60</div></div>
+      </div>
+      <div class="nav">
+        <div class="on"><i>🏠</i>首页</div><div><i>📊</i>统计</div><div class="fab">＋</div><div><i>📒</i>账单</div><div><i>🙂</i>我的</div>
+      </div>
+    </div>
+    <div class="cap">深色首页（暖棕夜灯底）</div>
+  </div>
+  <div>
+    <div class="phone dark">
+      <div class="bar"><span>9:41</span><span>5G · 86%</span></div>
+      <div class="body">
+        <div class="hello"><b class="hand">我的</b><span class="pill">深色 ▾</span></div>
+        <div class="me">
+          <div class="tape"></div>
+          <img src="assets/icon-b.png" alt="">
+          <div><b class="hand">genuis</b><span>和小满一起记账的第 32 天</span></div>
+        </div>
+        <div class="list">
+          <div class="li"><i>🎯</i>本月预算<em class="num">¥1000.00 ›</em></div>
+          <div class="li"><i>🏷️</i>分类管理<em>内置分类 ›</em></div>
+          <div class="li"><i>⚡</i>自动记账<em style="color:#A8C99B">已开启 ›</em></div>
+          <div class="li"><i>🖼️</i>截图记账<em style="color:#A8C99B">已开启 ›</em></div>
+          <div class="li"><i>☁️</i>云同步<em>03:33 已同步 ›</em></div>
+          <div class="li"><i>🌙</i>深色模式<em>已开启 ›</em></div>
+        </div>
+        <div class="empty"><img src="assets/mascot-b.png" alt="">小满已经睡了，剩下的明天再说</div>
+      </div>
+      <div class="nav">
+        <div><i>🏠</i>首页</div><div><i>📊</i>统计</div><div class="fab">＋</div><div><i>📒</i>账单</div><div class="on"><i>🙂</i>我的</div>
+      </div>
+    </div>
+    <div class="cap">深色我的（夜间空态）</div>
+  </div>
+  <div>
+    <div class="panel">
+      <div class="tape y"></div>
+      <h3 class="hand">组件样片</h3>
+      <div class="comp">
+        <div class="btn" style="margin:0;padding:12px 30px">主要按钮</div>
+        <div class="ghost">次要按钮</div>
+        <span class="badge">小满说</span>
+        <span class="stamp hand">印章标签</span>
+      </div>
+      <div class="card">
+        <div class="tape"></div>
+        <div class="row"><b class="hand" style="font-size:16px">底部弹层</b><span style="color:var(--ink2)">✕</span></div>
+        <p style="margin:8px 0 0;font-size:13px;color:var(--ink2);line-height:1.7">做成一张从下方滑入的手账页，顶部一条胶带代替拖拽条；背景压暗 35%。</p>
+      </div>
+      <div class="card">
+        <div class="tape g"></div>
+        <div class="row"><b class="hand" style="font-size:16px">空态</b><span class="badge">贴纸</span></div>
+        <div class="empty"><img src="assets/mascot-b.png" alt="">还没有账单，小满等你记第一笔～</div>
+      </div>
+      <div class="card">
+        <div class="tape y"></div>
+        <div class="row"><b class="hand" style="font-size:16px">动效原则</b><span class="badge">舒缓</span></div>
+        <p style="margin:8px 0 0;font-size:13px;color:var(--ink2);line-height:1.8">
+        ① 页面切换像翻页：320ms 轻微缩放 + 淡入；<br>
+        ② 金额变化用 400ms 手写体逐位滚动；<br>
+        ③ 保存成功时盖一个「已记」印章，替代金币炸开；<br>
+        ④ 卡片入场带 0.5° 回弹，胶带贴上时轻按一下；<br>
+        ⑤ 全局禁用闪烁与高对比动效，照顾视觉舒适。</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+</div>
+</body>
+</html>

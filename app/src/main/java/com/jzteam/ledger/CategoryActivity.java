@@ -23,6 +23,7 @@ import com.google.android.material.tabs.TabLayout;
 import com.google.android.material.textfield.TextInputEditText;
 import com.jzteam.ledger.db.Bill;
 import com.jzteam.ledger.db.BillDao;
+import com.jzteam.ledger.sync.SyncManager;
 import com.jzteam.ledger.util.Category;
 import com.jzteam.ledger.util.Prefs;
 
@@ -145,6 +146,7 @@ public class CategoryActivity extends AppCompatActivity {
             custom.add(trimmed);
         }
         prefs.setCustomCategories(type, custom);
+        SyncManager.get(this).requestSync();
         // 重命名要把历史账单一起迁过去，否则统计页会同时冒出「旧名」和「新名」
         // 两个分类，旧账单的图标还会回落成「其他」。
         // 删除分类时不迁移（那是刻意的：保留历史分类名，数据不丢）。
@@ -177,6 +179,7 @@ public class CategoryActivity extends AppCompatActivity {
             List<String> custom = prefs.getCustomCategories(type);
             custom.remove(name);
             prefs.setCustomCategories(type, custom);
+        SyncManager.get(this).requestSync();
             reload();
         });
         dialog.show();

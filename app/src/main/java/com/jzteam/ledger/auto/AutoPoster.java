@@ -25,16 +25,24 @@ import java.util.Locale;
  */
 public class AutoPoster {
 
-    /** 自动入账的置信度门槛 */
-    public static final int AUTO_THRESHOLD = 70;
+    /** 自动入账的置信度门槛（数值集中在 {@link AutoConfig}，这里只做别名） */
+    public static final int AUTO_THRESHOLD = AutoConfig.AUTO_POST_CONFIDENCE;
     /** 截图识别门槛更高：截图里没有订单号时，宁可让用户确认一次 */
-    public static final int SCREENSHOT_AUTO_THRESHOLD = 85;
+    public static final int SCREENSHOT_AUTO_THRESHOLD = AutoConfig.SCREENSHOT_AUTO_CONFIDENCE;
     /** 候选匹配窗口：只用来找「可能是同一笔」的账单，不是合并依据 */
-    public static final long MATCH_WINDOW_MS = 90_000L;
+    public static final long MATCH_WINDOW_MS = AutoConfig.MATCH_WINDOW_MS;
     /** 通知与截图互相找候选时放宽到 2 分钟：用户截屏通常会比支付晚几秒到几十秒 */
-    public static final long CROSS_SOURCE_WINDOW_MS = 120_000L;
+    public static final long CROSS_SOURCE_WINDOW_MS = AutoConfig.CROSS_SOURCE_WINDOW_MS;
     /** 退款可以关联多久以内的原交易 */
-    public static final long REFUND_MAX_AGE_MS = 30L * 24 * 3600 * 1000;
+    public static final long REFUND_MAX_AGE_MS = AutoConfig.REFUND_MAX_AGE_MS;
+    /**
+     * 退款页没有商户时的强时间约束：只认退款前 15 分钟内的同金额消费。
+     * <p>
+     * 微信退款详情页会保留原支付的「支付时间」，但 OCR 经常读不出商户；
+     * 此时如果同金额的消费只有一笔且就发生在退款前，基本可以确定是原交易。
+     * 超过这个窗口或同金额有多笔，一律进待确认，不能靠猜。
+     */
+    private static final long REFUND_NEAR_MS = 15L * 60 * 1000;
 
     private final BillDao dao;
     private final MerchantRules rules;
@@ -138,21 +146,28 @@ public class AutoPoster {
 
         List<Bill> targets = dao.findRefundTargets(txn.merchant, txn.amountFen, txn.txnTime,
                 REFUND_MAX_AGE_MS);
-        // 商户识别不出来时不硬关联：退款最容易「张冠李戴」，宁可让用户点一下
-        if (targets.size() != 1 || txn.merchant == null) {
+        // 商户对得上且只有一笔 → 直接关联。
+        // 商户识别不出来（微信退款页常见）时不能直接拿 30 天内的同金额账单硬配，
+        // 退回「退款前 15 分钟内、同金额、唯一」这条更强的时间约束。
+        Bill origin = (targets.size() == 1 && txn.merchant != null) ? targets.get(0) : null;
+        if (origin == null) {
+            origin = singleNearbyRefundTarget(txn);
+        }
+        if (origin == null) {
             Bill pending = save(txn, CategoryRules.OTHER, Bill.STATUS_PENDING);
-            String reason = txn.merchant == null
-                    ? "退款未识别到商户，无法关联原交易"
-                    : (targets.isEmpty() ? "未找到可关联的原交易"
-                    : "有 " + targets.size() + " 笔可能原交易");
+            String reason;
+            if (targets.size() > 1) {
+                reason = "有 " + targets.size() + " 笔可能原交易";
+            } else if (txn.merchant == null) {
+                reason = "退款未识别到商户，无法关联原交易";
+            } else {
+                reason = "未找到可关联的原交易";
+            }
             return Result.of(DbHelper.NE_STATE_PENDING, pending == null ? null : pending.syncUuid,
                     reason);
         }
 
-        Bill origin = targets.get(0);
-        String category = CategoryRules.isKnownCategory(Bill.TYPE_EXPENSE, origin.category)
-                ? origin.category : CategoryRules.OTHER;
-        Bill refund = save(txn, category, Bill.STATUS_CONFIRMED);
+        Bill refund = save(txn, categoryOf(origin), Bill.STATUS_CONFIRMED);
         if (refund == null) {
             return Result.of(DbHelper.NE_STATE_FAILED, null, "写入退款账单失败");
         }
@@ -161,6 +176,35 @@ public class AutoPoster {
         dao.addRefunded(origin.syncUuid, txn.amountFen);
         updateRefundLink(refund, origin.syncUuid);
         return Result.of(DbHelper.NE_STATE_POSTED, refund.syncUuid, "已关联原交易退款");
+    }
+
+    /**
+     * 没有可靠商户时的退款关联：同金额、发生在退款前 15 分钟内、且只有一笔。
+     * 微信退款页通常保留原支付的「支付时间」，所以这个窗口是可靠的；
+     * 超过窗口或同金额有多笔就返回 null，让调用方进待确认。
+     */
+    private Bill singleNearbyRefundTarget(ParsedTxn txn) {
+        List<Bill> candidates = dao.findRefundTargets(null, txn.amountFen, txn.txnTime,
+                REFUND_NEAR_MS);
+        long from = txn.txnTime - REFUND_NEAR_MS;
+        long to = txn.txnTime + 60_000L;
+        Bill only = null;
+        for (Bill b : candidates) {
+            long t = b.txnTime > 0 ? b.txnTime : b.createdAt;
+            if (t < from || t > to) {
+                continue;
+            }
+            if (only != null) {
+                return null;
+            }
+            only = b;
+        }
+        return only;
+    }
+
+    private static String categoryOf(Bill origin) {
+        return CategoryRules.isKnownCategory(Bill.TYPE_EXPENSE, origin.category)
+                ? origin.category : CategoryRules.OTHER;
     }
 
     private void updateRefundLink(Bill refund, String originUuid) {

@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v2.1 水彩：drawable 表面/描边/品牌色 token，夜间由 values-night 覆盖 -->
+<resources>
+    <color name="wc_brand">#FF3F86B0</color>
+    <color name="wc_brand_a00">#003F86B0</color>
+    <color name="wc_brand_a26">#263F86B0</color>
+    <color name="wc_brand_a2e">#2E3F86B0</color>
+    <color name="wc_brand_a33">#333F86B0</color>
+    <color name="wc_brand_a4d">#4D3F86B0</color>
+    <color name="wc_brand_a59">#593F86B0</color>
+    <color name="wc_brand_a66">#663F86B0</color>
+    <color name="wc_brand_a73">#733F86B0</color>
+    <color name="wc_brand_a99">#993F86B0</color>
+    <color name="wc_brand_acc">#CC3F86B0</color>
+    <color name="wc_brand_ddk">#FF1F4F6B</color>
+    <color name="wc_brand_dk">#FF2C6B90</color>
+    <color name="wc_brand_dk_a59">#592C6B90</color>
+    <color name="wc_brand_ink">#FF1E3A4C</color>
+    <color name="wc_card">#FFFFFFFF</color>
+    <color name="wc_danger">#FFD4503C</color>
+    <color name="wc_danger_a24">#24D4503C</color>
+    <color name="wc_danger_a80">#80D4503C</color>
+    <color name="wc_danger_dk">#FFB03A2C</color>
+    <color name="wc_danger_s1">#FFFBE3DC</color>
+    <color name="wc_danger_s2">#FFF5C9BC</color>
+    <color name="wc_danger_s3">#FFF1C7B8</color>
+    <color name="wc_hair">#FFE3D9C6</color>
+    <color name="wc_page">#FFFCF8EF</color>
+    <color name="wc_page_a00">#00FCF8EF</color>
+    <color name="wc_soft">#FFF7F2E7</color>
+    <color name="wc_tint1_a1a">#1AF4F9FD</color>
+    <color name="wc_tint2">#FFEAF3F9</color>
+    <color name="wc_tint3">#FFF1F6FA</color>
+    <color name="wc_tint4">#FFE8F1F7</color>
+    <color name="wc_tint4_a1f">#1FE8F1F7</color>
+    <color name="wc_tint4_a26">#26E8F1F7</color>
+    <color name="wc_tint4_a33">#33E8F1F7</color>
+    <color name="wc_tint4_a66">#66E8F1F7</color>
+    <color name="wc_tint5">#FFCFE3F1</color>
+    <color name="wc_tint5_a00">#00CFE3F1</color>
+    <color name="wc_tint5_a33">#33CFE3F1</color>
+    <color name="wc_tint5_a40">#40CFE3F1</color>
+    <color name="wc_tint5_a4d">#4DCFE3F1</color>
+    <color name="wc_tint5_a5c">#5CCFE3F1</color>
+    <color name="wc_tint5_a66">#66CFE3F1</color>
+    <color name="wc_tint5_a8c">#8CCFE3F1</color>
+</resources>

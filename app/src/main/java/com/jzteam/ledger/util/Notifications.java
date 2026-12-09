@@ -11,7 +11,6 @@ import android.os.Build;
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
 
-import com.jzteam.ledger.MainActivity;
 import com.jzteam.ledger.R;
 import com.jzteam.ledger.db.Bill;
 import com.jzteam.ledger.db.BillDao;
@@ -71,9 +70,9 @@ public final class Notifications {
         nm.createNotificationChannel(stats);
     }
 
-    /** 点通知回首页 */
+    /** 点通知回首页：v2.1 起首页是 Compose 四 tab 外壳 */
     private static PendingIntent homeIntent(Context context) {
-        Intent intent = new Intent(context, MainActivity.class);
+        Intent intent = new Intent(context, com.jzteam.ledger.ui.home.HomeActivity.class);
         intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         int flags = PendingIntent.FLAG_UPDATE_CURRENT;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {

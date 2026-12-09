@@ -4,7 +4,7 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/bg_page"
+    android:background="@color/v21_page"
     android:orientation="vertical">
 
     <LinearLayout
@@ -30,14 +30,14 @@
             android:layout_weight="1"
             android:fontFamily="sans-serif-medium"
             android:text="@string/auto_accounting_title"
-            android:textColor="@color/text_main"
+            android:textColor="@color/v21_text_main"
             android:textSize="18sp" />
     </LinearLayout>
 
     <View
         android:layout_width="match_parent"
         android:layout_height="1dp"
-        android:background="@color/divider" />
+        android:background="@color/v21_divider" />
 
     <ScrollView
         android:layout_width="match_parent"
@@ -59,7 +59,7 @@
                 android:id="@+id/card_screenshot"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:background="@drawable/bg_card_outline"
+                android:background="@drawable/bg_v21_card"
                 android:orientation="vertical"
                 android:padding="@dimen/space_4">
 
@@ -72,14 +72,15 @@
                     <FrameLayout
                         android:layout_width="40dp"
                         android:layout_height="40dp"
-                        android:background="@drawable/bg_screenshot_icon">
+                        android:background="@drawable/bg_v21_row_badge">
 
                         <ImageView
                             android:layout_width="22dp"
                             android:layout_height="22dp"
                             android:layout_gravity="center"
                             android:contentDescription="@null"
-                            android:src="@drawable/ic_screenshot_auto" />
+                            android:src="@drawable/ic_screenshot_auto"
+                            app:tint="@color/v21_brand" />
                     </FrameLayout>
 
                     <LinearLayout
@@ -94,7 +95,7 @@
                             android:layout_height="wrap_content"
                             android:fontFamily="sans-serif-medium"
                             android:text="@string/screenshot_auto_title"
-                            android:textColor="@color/text_main"
+                            android:textColor="@color/v21_text_main"
                             android:textSize="15sp" />
 
                         <TextView
@@ -102,7 +103,7 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="2dp"
                             android:text="@string/screenshot_auto_subtitle"
-                            android:textColor="@color/text_sub"
+                            android:textColor="@color/v21_text_sub"
                             android:textSize="12sp" />
                     </LinearLayout>
 
@@ -111,8 +112,8 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:contentDescription="@string/screenshot_auto_title"
-                        app:thumbTint="@color/switch_thumb_tint"
-                        app:trackTint="@color/switch_track_tint" />
+                        app:thumbTint="@color/v21_switch_thumb"
+                        app:trackTint="@color/v21_switch_track" />
                 </LinearLayout>
 
                 <View
@@ -120,7 +121,7 @@
                     android:layout_height="1dp"
                     android:layout_marginTop="@dimen/space_3"
                     android:layout_marginBottom="@dimen/space_2"
-                    android:background="@color/divider" />
+                    android:background="@color/v21_divider" />
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -135,14 +136,14 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:text="@string/screenshot_permission"
-                        android:textColor="@color/text_sub"
+                        android:textColor="@color/v21_text_sub"
                         android:textSize="13sp" />
 
                     <TextView
                         android:id="@+id/tv_screenshot_permission"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:textColor="@color/text_main"
+                        android:textColor="@color/v21_text_main"
                         android:textSize="13sp"
                         tools:text="已允许" />
                 </LinearLayout>
@@ -160,14 +161,14 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:text="@string/screenshot_last_recognized"
-                        android:textColor="@color/text_sub"
+                        android:textColor="@color/v21_text_sub"
                         android:textSize="13sp" />
 
                     <TextView
                         android:id="@+id/tv_screenshot_last"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:textColor="@color/text_main"
+                        android:textColor="@color/v21_text_main"
                         android:textSize="13sp"
                         tools:text="今天 12:34" />
                 </LinearLayout>
@@ -184,7 +185,7 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:text="@string/screenshot_privacy"
-                        android:textColor="@color/text_sub"
+                        android:textColor="@color/v21_text_sub"
                         android:textSize="12sp" />
 
                     <TextView
@@ -199,7 +200,216 @@
                         android:paddingEnd="0dp"
                         android:paddingBottom="4dp"
                         android:text="@string/screenshot_manual"
-                        android:textColor="@color/brand_primary"
+                        android:textColor="@color/v21_brand"
+                        android:textSize="13sp" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- 无障碍辅助记账：默认关闭，必须先在 App 内同意风险说明再去系统授权 -->
+            <LinearLayout
+                android:id="@+id/card_a11y"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_4"
+                android:background="@drawable/bg_v21_card"
+                android:orientation="vertical"
+                android:padding="@dimen/space_4">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <FrameLayout
+                        android:layout_width="40dp"
+                        android:layout_height="40dp"
+                        android:background="@drawable/bg_v21_row_badge">
+
+                        <ImageView
+                            android:layout_width="22dp"
+                            android:layout_height="22dp"
+                            android:layout_gravity="center"
+                            android:contentDescription="@null"
+                            android:src="@drawable/ic_row_accessibility"
+                            app:tint="@color/v21_brand" />
+                    </FrameLayout>
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="@dimen/space_3"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="sans-serif-medium"
+                            android:text="@string/a11y_auto_title"
+                            android:textColor="@color/v21_text_main"
+                            android:textSize="15sp" />
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:text="@string/a11y_auto_subtitle"
+                            android:textColor="@color/v21_text_sub"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+
+                    <com.google.android.material.switchmaterial.SwitchMaterial
+                        android:id="@+id/sw_a11y"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:contentDescription="@string/a11y_auto_title"
+                        app:thumbTint="@color/v21_switch_thumb"
+                        app:trackTint="@color/v21_switch_track" />
+                </LinearLayout>
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:layout_marginTop="@dimen/space_3"
+                    android:layout_marginBottom="@dimen/space_2"
+                    android:background="@color/v21_divider" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingTop="@dimen/space_1"
+                    android:paddingBottom="@dimen/space_1">
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="@string/a11y_permission"
+                        android:textColor="@color/v21_text_sub"
+                        android:textSize="13sp" />
+
+                    <TextView
+                        android:id="@+id/tv_a11y_permission"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:textColor="@color/v21_text_main"
+                        android:textSize="13sp"
+                        tools:text="未开启" />
+
+                    <TextView
+                        android:id="@+id/tv_a11y_open"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="@dimen/space_2"
+                        android:background="?attr/selectableItemBackground"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:paddingTop="4dp"
+                        android:paddingBottom="4dp"
+                        android:text="@string/a11y_open_settings"
+                        android:textColor="@color/v21_brand"
+                        android:textSize="13sp" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/ll_a11y_reason"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_2"
+                    android:background="@drawable/bg_v21_warning"
+                    android:orientation="horizontal"
+                    android:padding="12dp"
+                    android:visibility="gone">
+
+                    <View
+                        android:layout_width="3dp"
+                        android:layout_height="match_parent"
+                        android:layout_marginEnd="10dp"
+                        android:background="@color/v21_expense" />
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:id="@+id/tv_a11y_reason_title"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="sans-serif-medium"
+                            android:text="@string/a11y_reason_title"
+                            android:textColor="@color/v21_brand"
+                            android:textSize="13sp" />
+
+                        <TextView
+                            android:id="@+id/tv_a11y_reason"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:lineSpacingExtra="2dp"
+                            android:textColor="@color/v21_text_sub"
+                            android:textSize="12sp"
+                            tools:text="部分安卓系统可能在微信/支付宝打开时限制第三方无障碍服务。" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingTop="@dimen/space_1"
+                    android:paddingBottom="@dimen/space_1">
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="@string/a11y_last_recognized"
+                        android:textColor="@color/v21_text_sub"
+                        android:textSize="13sp" />
+
+                    <TextView
+                        android:id="@+id/tv_a11y_last"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:textColor="@color/v21_text_main"
+                        android:textSize="13sp"
+                        tools:text="暂无" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_2"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="@string/a11y_privacy"
+                        android:textColor="@color/v21_text_sub"
+                        android:textSize="12sp" />
+
+                    <TextView
+                        android:id="@+id/tv_a11y_manual"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:background="?attr/selectableItemBackground"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:paddingStart="@dimen/space_2"
+                        android:paddingTop="4dp"
+                        android:paddingEnd="0dp"
+                        android:paddingBottom="4dp"
+                        android:text="@string/a11y_manual"
+                        android:textColor="@color/v21_brand"
                         android:textSize="13sp" />
                 </LinearLayout>
             </LinearLayout>
@@ -209,7 +419,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/space_4"
-                android:background="@drawable/bg_card_outline"
+                android:background="@drawable/bg_v21_card"
                 android:orientation="vertical"
                 android:padding="@dimen/space_4">
 
@@ -217,7 +427,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="@string/auto_status_wechat"
-                    android:textColor="@color/text_sub"
+                    android:textColor="@color/v21_text_sub"
                     android:textSize="13sp" />
 
                 <TextView
@@ -226,7 +436,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
                     android:fontFamily="sans-serif-medium"
-                    android:textColor="@color/text_main"
+                    android:textColor="@color/v21_text_main"
                     android:textSize="15sp"
                     tools:text="已开启" />
 
@@ -235,7 +445,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="@dimen/space_3"
                     android:text="@string/auto_status_alipay"
-                    android:textColor="@color/text_sub"
+                    android:textColor="@color/v21_text_sub"
                     android:textSize="13sp" />
 
                 <TextView
@@ -244,7 +454,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
                     android:fontFamily="sans-serif-medium"
-                    android:textColor="@color/text_main"
+                    android:textColor="@color/v21_text_main"
                     android:textSize="15sp"
                     tools:text="已开启" />
 
@@ -253,13 +463,13 @@
                     android:layout_height="1dp"
                     android:layout_marginTop="@dimen/space_3"
                     android:layout_marginBottom="@dimen/space_3"
-                    android:background="@color/divider" />
+                    android:background="@color/v21_divider" />
 
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="@string/auto_status_last_notify"
-                    android:textColor="@color/text_sub"
+                    android:textColor="@color/v21_text_sub"
                     android:textSize="13sp" />
 
                 <TextView
@@ -267,7 +477,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
-                    android:textColor="@color/text_main"
+                    android:textColor="@color/v21_text_main"
                     android:textSize="15sp"
                     tools:text="2026-12-06 18:30" />
 
@@ -276,7 +486,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="@dimen/space_3"
                     android:text="@string/auto_status_last_posted"
-                    android:textColor="@color/text_sub"
+                    android:textColor="@color/v21_text_sub"
                     android:textSize="13sp" />
 
                 <TextView
@@ -284,7 +494,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
-                    android:textColor="@color/text_main"
+                    android:textColor="@color/v21_text_main"
                     android:textSize="15sp"
                     tools:text="暂无" />
 
@@ -293,7 +503,7 @@
                     android:layout_height="1dp"
                     android:layout_marginTop="@dimen/space_3"
                     android:layout_marginBottom="@dimen/space_3"
-                    android:background="@color/divider" />
+                    android:background="@color/v21_divider" />
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -310,7 +520,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="@string/auto_status_pending"
-                            android:textColor="@color/text_sub"
+                            android:textColor="@color/v21_text_sub"
                             android:textSize="13sp" />
 
                         <TextView
@@ -319,7 +529,7 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="2dp"
                             android:fontFamily="sans-serif-medium"
-                            android:textColor="@color/brand_primary"
+                            android:textColor="@color/v21_brand"
                             android:textSize="18sp"
                             tools:text="0 笔" />
                     </LinearLayout>
@@ -346,7 +556,7 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:text="@string/auto_status_unreconciled"
-                                android:textColor="@color/text_sub"
+                                android:textColor="@color/v21_text_sub"
                                 android:textSize="13sp" />
 
                             <TextView
@@ -355,7 +565,7 @@
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="2dp"
                                 android:fontFamily="sans-serif-medium"
-                                android:textColor="@color/text_main"
+                                android:textColor="@color/v21_text_main"
                                 android:textSize="18sp"
                                 tools:text="0 笔" />
                         </LinearLayout>
@@ -365,7 +575,7 @@
                             android:layout_height="wrap_content"
                             android:contentDescription="@string/auto_unrecon_title"
                             android:text="›"
-                            android:textColor="@color/text_sub"
+                            android:textColor="@color/v21_text_sub"
                             android:textSize="16sp" />
                     </LinearLayout>
                 </LinearLayout>
@@ -375,7 +585,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="@dimen/space_3"
                     android:text="@string/auto_status_failed"
-                    android:textColor="@color/text_sub"
+                    android:textColor="@color/v21_text_sub"
                     android:textSize="13sp" />
 
                 <TextView
@@ -383,7 +593,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
-                    android:textColor="@color/expense_red"
+                    android:textColor="@color/v21_expense"
                     android:textSize="13sp"
                     tools:text="暂无" />
             </LinearLayout>
@@ -395,7 +605,7 @@
                 android:layout_marginTop="@dimen/space_5"
                 android:fontFamily="sans-serif-medium"
                 android:text="@string/auto_pending_title"
-                android:textColor="@color/text_main"
+                android:textColor="@color/v21_text_main"
                 android:textSize="15sp" />
 
             <LinearLayout
@@ -403,7 +613,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/space_2"
-                android:background="@drawable/bg_card_outline"
+                android:background="@drawable/bg_v21_card"
                 android:orientation="vertical"
                 android:paddingTop="@dimen/space_1"
                 android:paddingBottom="@dimen/space_1" />
@@ -413,11 +623,11 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/space_2"
-                android:background="@drawable/bg_card_outline"
+                android:background="@drawable/bg_v21_card"
                 android:gravity="center"
                 android:padding="@dimen/space_5"
                 android:text="@string/auto_pending_empty"
-                android:textColor="@color/text_sub"
+                android:textColor="@color/v21_text_sub"
                 android:textSize="13sp" />
 
             <com.google.android.material.button.MaterialButton
@@ -428,16 +638,16 @@
                 android:layout_marginTop="@dimen/space_5"
                 android:text="@string/auto_open_settings"
                 android:textAllCaps="false"
-                android:textColor="@color/brand_primary"
-                app:cornerRadius="@dimen/radius_button"
-                app:strokeColor="@color/brand_primary" />
+                android:textColor="@color/v21_brand"
+                app:cornerRadius="10dp"
+                app:strokeColor="@color/v21_brand" />
 
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/space_3"
                 android:text="@string/auto_privacy_note"
-                android:textColor="@color/text_sub"
+                android:textColor="@color/v21_text_sub"
                 android:textSize="12sp" />
 
             <!-- 仅 debug 包可见（代码里按 BuildConfig.DEBUG 控制），release 不显示 -->
@@ -446,7 +656,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/space_5"
-                android:background="@drawable/bg_card_outline"
+                android:background="@drawable/bg_v21_card"
                 android:orientation="vertical"
                 android:padding="@dimen/space_4"
                 android:visibility="gone"
@@ -464,7 +674,7 @@
                         android:layout_weight="1"
                         android:fontFamily="sans-serif-medium"
                         android:text="@string/auto_sample_title"
-                        android:textColor="@color/text_main"
+                        android:textColor="@color/v21_text_main"
                         android:textSize="14sp" />
 
                     <com.google.android.material.switchmaterial.SwitchMaterial
@@ -481,7 +691,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
                     android:text="@string/auto_sample_desc"
-                    android:textColor="@color/text_sub"
+                    android:textColor="@color/v21_text_sub"
                     android:textSize="12sp" />
 
                 <com.google.android.material.button.MaterialButton
@@ -492,9 +702,9 @@
                     android:layout_marginTop="@dimen/space_3"
                     android:text="@string/auto_sample_clear"
                     android:textAllCaps="false"
-                    android:textColor="@color/text_sub"
-                    app:cornerRadius="@dimen/radius_button"
-                    app:strokeColor="@color/divider" />
+                    android:textColor="@color/v21_text_sub"
+                    app:cornerRadius="10dp"
+                    app:strokeColor="@color/v21_divider" />
             </LinearLayout>
         </LinearLayout>
     </ScrollView>

@@ -128,7 +128,7 @@
             android:layout_weight="1"
             android:fontFamily="sans-serif-medium"
             android:text="@string/budget_confirm"
-            android:textColor="#1A1206"
+            android:textColor="#FFFFFF"
             app:backgroundTint="@color/brand_primary"
             app:cornerRadius="12dp" />
     </LinearLayout>

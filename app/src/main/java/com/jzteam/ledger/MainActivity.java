@@ -119,6 +119,8 @@ public class MainActivity extends AppCompatActivity {
     private View homeHeader;
     private View fabWrap;
     private View headerDivider;
+    /** 悬浮加号的无限浮动动画：退到后台必须暂停，否则一直在空跑耗电 */
+    private ObjectAnimator coinFloat;
     private View homeSegment;
     private TextView btnFeedExpense;
     private TextView btnFeedIncome;
@@ -181,6 +183,10 @@ public class MainActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
 
         prefs = new Prefs(this);
+        if (!prefs.canAccessLocalLedger()) {
+            showLedgerOwnerBlocked();
+            return;
+        }
         Category.refresh(this);
         // 开机/升级后闹钟会丢，进应用时按 Prefs 恢复一次（幂等）
         ReminderScheduler.applyFromPrefs(this);
@@ -284,7 +290,7 @@ public class MainActivity extends AppCompatActivity {
                 int navTopInHost = navPos[1] - hostPos[1];
                 android.view.ViewGroup.LayoutParams lp = fabWrap.getLayoutParams();
                 if (lp instanceof android.widget.FrameLayout.LayoutParams) {
-                    // 72dp 容器就是币体本身（没有光晕留白），容器底 = 底栏上沿 - 6dp，
+                    // 64dp 容器就是币体本身（没有光晕留白），容器底 = 底栏上沿 - 6dp，
                     // 整枚硬币完整悬浮在导航栏外面，向上浮动 4dp 也不会碰到栏体
                     ((android.widget.FrameLayout.LayoutParams) lp).bottomMargin =
                             host.getHeight() - navTopInHost + dp(6);
@@ -316,6 +322,23 @@ public class MainActivity extends AppCompatActivity {
         profilePage.findViewById(R.id.row_profile_auto)
                 .setOnClickListener(v -> startActivity(
                         new Intent(MainActivity.this, AutoAccountingActivity.class)));
+        // 「新版首页预览」入口已撤：v2.1 起 Compose 四 tab 外壳就是主界面，
+        // 旧 MainActivity 不再是任何入口，留着这个开发入口只会让人误以为还有两套首页。
+        // 天气城市：手动选，不申请定位；城市写进 settings，跟着云同步走
+        profilePage.findViewById(R.id.row_profile_weather_city)
+                .setOnClickListener(v -> startActivity(
+                        new Intent(MainActivity.this,
+                                com.jzteam.ledger.ui.city.CityPickerActivity.class)));
+        // 小满的话：关掉后首页不再主动冒泡（设置跟着云同步走）
+        profilePage.findViewById(R.id.row_profile_mascot)
+                .setOnClickListener(v -> {
+                    prefs.setMascotTalkEnabled(!prefs.isMascotTalkEnabled());
+                    com.jzteam.ledger.sync.SyncManager.get(this).requestSync();
+                    bindProfile();
+                    android.widget.Toast.makeText(this,
+                            prefs.isMascotTalkEnabled() ? "小满会继续和你说话" : "小满先安静一会儿",
+                            android.widget.Toast.LENGTH_SHORT).show();
+                });
         profilePage.findViewById(R.id.row_profile_privacy)
                 .setOnClickListener(v -> showPrivacyPolicy());
         profilePage.findViewById(R.id.row_profile_clear)
@@ -339,6 +362,7 @@ public class MainActivity extends AppCompatActivity {
         swJob.setChecked(prefs.isMonthlyJobEnabled());
         swJob.setOnCheckedChangeListener((button, checked) -> {
             prefs.setMonthlyJobEnabled(checked);
+            SyncManager.get(this).requestSync();
             if (checked) {
                 StatsJobScheduler.scheduleMonthly(this);
                 Toast.makeText(this, R.string.stats_service_scheduled, Toast.LENGTH_SHORT).show();
@@ -377,11 +401,30 @@ public class MainActivity extends AppCompatActivity {
     }
 
     /**
+     * 本机账本已经属于另一个云账号：不能继续加载账单，否则 B 能直接看到 A 的数据。
+     * 退出当前账号并回到登录页，只允许原账号重新登录。
+     */
+    private void showLedgerOwnerBlocked() {
+        prefs.logout();
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.ledger_owner_blocked_title)
+                .setMessage(R.string.ledger_owner_blocked_message)
+                .setCancelable(false)
+                .setPositiveButton(android.R.string.ok, (dialog, which) -> {
+                    Intent intent = new Intent(this, LoginActivity.class);
+                    intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+                    startActivity(intent);
+                    finish();
+                })
+                .show();
+    }
+
+    /**
      * 切换底部导航：三枚写实徽章（金猪存钱罐 / 镶钻统计章 / 镶钻人像章）。
      * 未选中压暗并熄掉金晕，选中点亮金晕并做一次"抬起"回弹，让徽章有被拿起来的分量。
      */
     private void selectSection(int itemId) {
-        int labelOn = ContextCompat.getColor(this, R.color.gold_hi);
+        int labelOn = ContextCompat.getColor(this, R.color.gold);
         int labelOff = ContextCompat.getColor(this, R.color.text_sub);
         for (int i = 0; i < NAV_ITEMS.length; i++) {
             boolean active = NAV_ITEMS[i] == itemId;
@@ -482,6 +525,17 @@ public class MainActivity extends AppCompatActivity {
         tvProfileCategoryCount.setText(customCount == 0
                 ? getString(R.string.category_builtin_only)
                 : getString(R.string.category_custom_count, customCount));
+
+        // 天气城市 / 小满的话：两行都是 v2.1 新增，控件可能还没 inflate 完，判空再写
+        TextView tvCity = profilePage.findViewById(R.id.tv_profile_city);
+        if (tvCity != null) {
+            String city = prefs.getWeatherCityName();
+            tvCity.setText(city == null || city.isEmpty() ? "未设置" : city);
+        }
+        TextView tvMascot = profilePage.findViewById(R.id.tv_profile_mascot);
+        if (tvMascot != null) {
+            tvMascot.setText(prefs.isMascotTalkEnabled() ? "开" : "关");
+        }
 
         boolean notifyOn = isNotificationListenerEnabled();
         tvProfileNotifyState.setText(notifyOn
@@ -1020,6 +1074,19 @@ public class MainActivity extends AppCompatActivity {
                 R.string.account_logout_yes, true, () -> {
                     // 令牌要在 prefs.logout() 清掉之前取出来
                     final String token = prefs.getCloudToken();
+                    // 退出登录必须把每日提醒与月度统计 Job 一起停掉：
+                    // 闹钟只认 isReminderEnabled()，不认登录态——不取消的话，
+                    // 之后每天仍会把「本月还剩 ¥xxx」推到锁屏通知栏，
+                    // 多用户共用设备时等于泄露账单金额，而且此时点通知也进不去首页。
+                    // 注意顺序：先写当前账号的 Prefs，再 logout；分账号后 logout 会切到 guest。
+                    ReminderScheduler.disable(this);
+                    // Job 同理；开关也一起关掉，否则重新登录后 UI 显示「已开启」
+                    // 而 Job 早已被取消，状态对不上
+                    prefs.setMonthlyJobEnabled(false);
+                    SyncManager.get(this).requestSync();
+                    StatsJobScheduler.cancel(this);
+                    // 云同步的周期任务也要停：没令牌时它每次都会立刻失败，白唤醒
+                    SyncJobScheduler.cancel(this);
                     prefs.logout();
                     // 顺带把服务端这条令牌作废：只删本地的话，令牌还能用满 30 天。
                     // 异步执行，失败也不拦退出流程。
@@ -1029,17 +1096,6 @@ public class MainActivity extends AppCompatActivity {
                                         com.jzteam.ledger.net.AuthClient.DEFAULT_BASE_URL)
                                         .logout(token)).start();
                     }
-                    // 退出登录必须把每日提醒与月度统计 Job 一起停掉：
-                    // 闹钟只认 isReminderEnabled()，不认登录态——不取消的话，
-                    // 之后每天仍会把「本月还剩 ¥xxx」推到锁屏通知栏，
-                    // 多用户共用设备时等于泄露账单金额，而且此时点通知也进不去首页。
-                    ReminderScheduler.disable(this);
-                    // Job 同理；开关也一起关掉，否则重新登录后 UI 显示「已开启」
-                    // 而 Job 早已被取消，状态对不上
-                    prefs.setMonthlyJobEnabled(false);
-                    StatsJobScheduler.cancel(this);
-                    // 云同步的周期任务也要停：没令牌时它每次都会立刻失败，白唤醒
-                    SyncJobScheduler.cancel(this);
                     Intent intent = new Intent(MainActivity.this, LoginActivity.class);
                     intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
                     startActivity(intent);
@@ -1608,6 +1664,10 @@ public class MainActivity extends AppCompatActivity {
             updateCheckTried = true;
             UpdatePrompt.check(this, false);
         }
+        // 悬浮加号的浮动动画在后台被暂停，回前台接着跑
+        if (coinFloat != null && coinFloat.isPaused()) {
+            coinFloat.resume();
+        }
     }
 
     @Override
@@ -1617,6 +1677,10 @@ public class MainActivity extends AppCompatActivity {
         // 截图/通知可能在后台继续入账；页面已经不可见，必须注销，
         // 否则 BillEvents 会在已销毁的 Activity 上 refreshAll，直接闪退。
         BillEvents.unregister(billsChanged);
+        // 页面不可见时停掉无限动画：后台空跑只耗电不产生任何画面
+        if (coinFloat != null && coinFloat.isRunning()) {
+            coinFloat.pause();
+        }
     }
 
     public String getCurrentMonth() {
@@ -1823,14 +1887,14 @@ public class MainActivity extends AppCompatActivity {
 
         ((TextView) view.findViewById(R.id.tv_cat_bills_name)).setText(category);
 
-        int color = Category.colorOf(type, category);
+        // 图标现在是水彩贴纸位图，染色会把它压成单色剪影；底板改走主题 token
         ImageView icon = view.findViewById(R.id.iv_cat_bills_icon);
         icon.setImageResource(Category.iconOf(type, category));
-        icon.setColorFilter(color);
+        icon.setColorFilter(null);
         GradientDrawable iconBox = new GradientDrawable();
         iconBox.setShape(GradientDrawable.RECTANGLE);
         iconBox.setCornerRadius(dp(14));
-        iconBox.setColor((color & 0x00FFFFFF) | 0x2E000000);
+        iconBox.setColor(ContextCompat.getColor(this, R.color.chip_bg));
         view.findViewById(R.id.box_cat_bills_icon).setBackground(iconBox);
 
         categorySheetAdapter = new BillAdapter();
@@ -1855,6 +1919,7 @@ public class MainActivity extends AppCompatActivity {
         view.findViewById(R.id.btn_cat_bills_sort).setOnClickListener(v ->
                 SortSheet.show(this, prefs.getBillOrder(), order -> {
                     prefs.setBillOrder(order);
+                    SyncManager.get(this).requestSync();
                     sortLabel.setText(SortSheet.label(this, order));
                     // 首页两个列表也跟随同一个排序
                     refreshAll();
@@ -2019,6 +2084,7 @@ public class MainActivity extends AppCompatActivity {
 
         view.findViewById(R.id.btn_budget_clear).setOnClickListener(v -> {
             prefs.setBudget(currentMonth, 0L);
+            SyncManager.get(this).requestSync();
             Toast.makeText(this, R.string.budget_cleared_toast, Toast.LENGTH_SHORT).show();
             dialog.dismiss();
             refreshAll();
@@ -2032,6 +2098,7 @@ public class MainActivity extends AppCompatActivity {
                 return;
             }
             prefs.setBudget(currentMonth, fen);
+            SyncManager.get(this).requestSync();
             Toast.makeText(this, R.string.budget_saved_toast, Toast.LENGTH_SHORT).show();
             dialog.dismiss();
             refreshAll();
@@ -2127,11 +2194,14 @@ public class MainActivity extends AppCompatActivity {
         if (fab == null) {
             return;
         }
-        ObjectAnimator floatAnim = ObjectAnimator.ofFloat(fab, "translationY", 0f, -dp(4), 0f);
-        floatAnim.setDuration(2600);
-        floatAnim.setRepeatCount(ObjectAnimator.INFINITE);
-        floatAnim.setInterpolator(new AccelerateDecelerateInterpolator());
-        floatAnim.start();
+        if (coinFloat != null) {
+            coinFloat.cancel();
+        }
+        coinFloat = ObjectAnimator.ofFloat(fab, "translationY", 0f, -dp(4), 0f);
+        coinFloat.setDuration(2600);
+        coinFloat.setRepeatCount(ObjectAnimator.INFINITE);
+        coinFloat.setInterpolator(new AccelerateDecelerateInterpolator());
+        coinFloat.start();
     }
 
     private int dp(int value) {

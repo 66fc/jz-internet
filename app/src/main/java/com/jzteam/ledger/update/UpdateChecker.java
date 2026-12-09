@@ -15,6 +15,7 @@ import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.util.Locale;
 
 /**
  * 拉取服务端 latest.json 并转成 {@link UpdateInfo}。
@@ -86,7 +87,7 @@ public final class UpdateChecker {
             throw new JSONException("apkUrl 必须是 https");
         }
 
-        String sha256 = json.optString("sha256", "").trim().toLowerCase();
+        String sha256 = json.optString("sha256", "").trim().toLowerCase(Locale.ROOT);
         if (!sha256.matches("[0-9a-f]{64}")) {
             throw new JSONException("sha256 无效");
         }

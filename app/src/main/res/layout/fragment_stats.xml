@@ -70,7 +70,7 @@
                     android:paddingStart="14dp"
                     android:paddingEnd="14dp"
                     android:text="@string/stats_dim_expense"
-                    android:textColor="#3A2708"
+                    android:textColor="#1E3A4C"
                     android:textSize="12.5sp" />
 
                 <TextView
@@ -136,7 +136,7 @@
                 android:letterSpacing="0.1"
                 android:paddingStart="15dp"
                 android:paddingEnd="15dp"
-                android:textColor="@color/gold_hi"
+                android:textColor="@color/gold"
                 android:textSize="12.5sp"
                 tools:text="81%" />
         </LinearLayout>
@@ -268,7 +268,7 @@
                         android:layout_gravity="center"
                         android:contentDescription="@null"
                         android:src="@drawable/ic_nav_stats"
-                        app:tint="@color/gold_hi" />
+                        app:tint="@color/gold" />
                 </FrameLayout>
 
                 <LinearLayout
@@ -339,7 +339,7 @@
                     android:layout_height="wrap_content"
                     android:fontFamily="sans-serif-medium"
                     android:fontFeatureSettings="tnum"
-                    android:textColor="@color/gold_hi"
+                    android:textColor="@color/gold"
                     android:textSize="24sp"
                     tools:text="¥172.50" />
             </LinearLayout>
@@ -451,7 +451,7 @@
                 android:letterSpacing="0.24"
                 android:stateListAnimator="@null"
                 android:text="@string/stats_service_run"
-                android:textColor="#3A2708"
+                android:textColor="#1E3A4C"
                 android:textSize="13.5sp"
                 app:backgroundTint="@null"
                 app:rippleColor="#33FFF6DC" />

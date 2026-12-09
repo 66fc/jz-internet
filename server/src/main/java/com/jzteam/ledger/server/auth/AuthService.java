@@ -9,6 +9,7 @@ import com.jzteam.ledger.server.entity.UserTokenEntity;
 import com.jzteam.ledger.server.repo.UserRepository;
 import com.jzteam.ledger.server.repo.UserTokenRepository;
 import com.jzteam.ledger.server.security.SecretBox;
+import com.jzteam.ledger.server.security.TokenHash;
 import com.jzteam.ledger.server.web.ApiException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -34,11 +35,13 @@ public class AuthService {
 
     private final UserRepository users;
     private final UserTokenRepository tokens;
+    private final SmsVerifier smsVerifier;
     private final PasswordEncoder encoder = new BCryptPasswordEncoder();
 
-    public AuthService(UserRepository users, UserTokenRepository tokens) {
+    public AuthService(UserRepository users, UserTokenRepository tokens, SmsVerifier smsVerifier) {
         this.users = users;
         this.tokens = tokens;
+        this.smsVerifier = smsVerifier;
     }
 
     @Transactional
@@ -157,11 +160,32 @@ public class AuthService {
     }
 
     /**
+     * 请求短信验证码。未配置短信供应商时明确返回 503，让客户端继续走
+     * 「用户名 + 手机号」兜底，而不是提示“已发送”却永远收不到。
+     */
+    public Map<String, Object> requestSmsCode(PhoneRequest req) {
+        String phone = normalizePhone(req == null ? null : req.phone, true);
+        if (!smsVerifier.isConfigured()) {
+            throw new ApiException(503, "短信服务暂未开通，请使用用户名和手机号找回");
+        }
+        if (!smsVerifier.sendCode(phone)) {
+            throw new ApiException(503, "验证码发送失败，请稍后再试");
+        }
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("ok", true);
+        body.put("sent", true);
+        return body;
+    }
+
+    /**
      * 未登录重置：用户名 + 注册时填的手机号。
      *
      * <p>没有短信通道，所以这里比的是「手机号本身」，不是验证码。
      * 它比验证码弱一档（手机号可能被熟人知道），但对课程项目够用，
      * 且失败原因统一成一句「用户名或手机号不对」，不告诉对方是账号不存在还是号码错。
+     *
+     * <p>如果客户端带了 code，说明已经接入短信通道：先校验 code，再核对手机号；
+     * code 为空才走原来的手机号兜底，保证老客户端和未配置短信的环境仍可用。</p>
      *
      * <p>成功后作废该账号全部令牌：密码都重置了，旧设备的登录态没有再留着的道理。
      */
@@ -170,6 +194,13 @@ public class AuthService {
         String username = normalize(req == null ? null : req.username);
         String phone = normalizePhone(req == null ? null : req.phone, true);
         String newPassword = req == null ? null : req.newPassword;
+        String code = req == null || req.code == null ? "" : req.code.trim();
+
+        if (!code.isEmpty()) {
+            if (!smsVerifier.isConfigured() || !smsVerifier.verify(phone, code)) {
+                throw new ApiException(401, "验证码不对或已过期");
+            }
+        }
 
         UserEntity user = users.findByUsername(username)
                 .orElseThrow(() -> new ApiException(401, "用户名或手机号不对"));
@@ -281,9 +312,9 @@ public class AuthService {
         if (token == null) {
             return;
         }
-        tokens.findByToken(token).ifPresent(tokens::delete);
-        // 迁移前签发的老令牌挂在 user 表上，也一并清掉
-        users.findByToken(token).ifPresent(user -> {
+        tokens.findByToken(TokenHash.hash(token)).ifPresent(tokens::delete);
+        // 迁移前签发的老令牌挂在 user 表上，也一并清掉；新令牌不再写入这里。
+        users.findByToken(TokenHash.hash(token)).ifPresent(user -> {
             user.setToken(null);
             user.setTokenExpires(null);
             users.save(user);
@@ -311,8 +342,10 @@ public class AuthService {
     }
 
     /**
-     * 解析令牌。先查新的 user_token 表；查不到再落到 app_user.token 上兜底，
-     * 让升级前已经登录过的设备不至于全被踢下线（这些老令牌到期后自然消失）。
+     * 解析令牌。数据库里只存 SHA-256，先算摘要再查表。
+     *
+     * <p>不再回退 app_user.token：那一列是明文旧协议，保留回退会让哈希化失去意义。
+     * 升级后旧设备会收到 401，需要重新登录一次。</p>
      */
     private TokenInfo require(String authHeader) {
         String token = extractToken(authHeader);
@@ -320,27 +353,17 @@ public class AuthService {
             throw new ApiException(401, "缺少登录令牌");
         }
         long now = System.currentTimeMillis();
-
-        Optional<UserTokenEntity> hit = tokens.findByToken(token);
-        if (hit.isPresent()) {
-            UserTokenEntity t = hit.get();
-            if (t.getExpiresAt() < now) {
-                throw new ApiException(401, "登录令牌已过期，请重新登录");
-            }
-            UserEntity user = users.findById(t.getUserId())
-                    .orElseThrow(() -> new ApiException(401, "登录令牌无效，请重新登录"));
-            return new TokenInfo(user, t.getDeviceId());
-        }
-
-        UserEntity legacy = users.findByToken(token).orElse(null);
-        if (legacy == null) {
+        Optional<UserTokenEntity> hit = tokens.findByToken(TokenHash.hash(token));
+        if (!hit.isPresent()) {
             throw new ApiException(401, "登录令牌无效，请重新登录");
         }
-        Long expires = legacy.getTokenExpires();
-        if (expires == null || expires < now) {
+        UserTokenEntity t = hit.get();
+        if (t.getExpiresAt() < now) {
             throw new ApiException(401, "登录令牌已过期，请重新登录");
         }
-        return new TokenInfo(legacy, null);
+        UserEntity user = users.findById(t.getUserId())
+                .orElseThrow(() -> new ApiException(401, "登录令牌无效，请重新登录"));
+        return new TokenInfo(user, t.getDeviceId());
     }
 
     /**
@@ -361,15 +384,16 @@ public class AuthService {
         }
         tokens.deleteExpired(now);
 
+        String rawToken = UUID.randomUUID().toString().replace("-", "");
         UserTokenEntity t = new UserTokenEntity();
         t.setUserId(user.getId());
-        t.setToken(UUID.randomUUID().toString().replace("-", ""));
+        t.setToken(TokenHash.hash(rawToken));
         t.setDeviceId(deviceId);
         t.setCreatedAt(now);
         t.setExpiresAt(now + TOKEN_TTL_MS);
         tokens.save(t);
 
-        return new AuthResponse(user.getId(), user.getUsername(), t.getToken(), t.getExpiresAt());
+        return new AuthResponse(user.getId(), user.getUsername(), rawToken, t.getExpiresAt());
     }
 
     private String extractToken(String authHeader) {

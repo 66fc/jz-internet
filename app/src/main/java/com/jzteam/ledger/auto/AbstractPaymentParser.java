@@ -34,6 +34,8 @@ abstract class AbstractPaymentParser implements NotificationParser {
         txn.title = title == null ? "" : title;
         txn.text = text == null ? "" : text;
         txn.txnTime = txnTimeOf(txn.text, postedAt);
+        // 解析器拿不到明确时间时会原样返回 postedAt；1 秒内视为「没有真实交易时间」
+        txn.timeInferred = Math.abs(txn.txnTime - postedAt) < 1000L;
 
         String all = txn.title + " " + txn.text;
 

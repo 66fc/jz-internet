@@ -4,15 +4,15 @@
         <shape android:shape="rectangle">
             <corners android:radius="17dp" />
             <gradient android:angle="315"
-                android:startColor="#FFF0BE" android:centerColor="#DFB75F" android:endColor="#8E6218" />
-            <stroke android:width="1dp" android:color="#FFFFEDB4" />
+                android:startColor="@color/wc_card" android:centerColor="@color/wc_brand" android:endColor="@color/wc_brand_dk" />
+            <stroke android:width="1dp" android:color="#FFFFFFFF" />
         </shape>
     </item>
     <item android:left="6dp" android:top="6dp" android:right="6dp" android:bottom="4dp">
         <shape android:shape="rectangle">
             <corners android:radius="12dp" />
             <solid android:color="#00000000" />
-            <stroke android:width="0.5dp" android:color="#59FFF6DC" />
+            <stroke android:width="0.5dp" android:color="#59FFFFFF" />
         </shape>
     </item>
 </layer-list>

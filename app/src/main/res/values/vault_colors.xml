@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- 金库版图标色板（浅色主题：纸金） -->
-    <color name="vault_gold">#C9A227</color>
-    <color name="vault_gold_hi">#F6E7B0</color>
-    <color name="vault_gold_line">#8A6A1F</color>
-    <color name="vault_paper">#F7F3E8</color>
-    <color name="vault_chip_bg">#F8EFD8</color>
-    <color name="vault_chip_bg_sel">#EFE2BE</color>
-    <color name="vault_chip_stroke">#C9A227</color>
+    <!-- v2.1 图标色板（水彩：纸白 + 天空蓝 + 陶土红） -->
+    <color name="vault_gold">#3F86B0</color>
+    <color name="vault_gold_hi">#CFE3F1</color>
+    <color name="vault_gold_line">#2C6B90</color>
+    <color name="vault_paper">#FCF8EF</color>
+    <color name="vault_chip_bg">#EEF4F8</color>
+    <color name="vault_chip_bg_sel">#DCEBF5</color>
+    <color name="vault_chip_stroke">#3F86B0</color>
     <color name="vault_launcher_bg">#0B0B0C</color>
 </resources>
