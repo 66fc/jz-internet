@@ -129,11 +129,26 @@ class HomeActivity : ComponentActivity() {
                     } else {
                         HomeScreen(
                             state = current,
+                            onMonthClick = {
+                                tab = LedgerTab.BILLS
+                                refreshTab()
+                            },
                             onCityClick = { startActivity(Intent(this@HomeActivity, CityPickerActivity::class.java)) },
-                            onMascotClick = { say(MascotBrain.easterEgg(System.currentTimeMillis()).text) },
+                            onMascotClick = {
+                                val egg = MascotBrain.easterEgg(System.currentTimeMillis())
+                                homeState = current.copy(
+                                    mascotLine = egg.text,
+                                    mascotPose = egg.pose
+                                )
+                            },
                             onChallengeClick = { showChallengeDialog = true },
                             onBudgetClick = { showBudgetDialog = true },
                             onBadgeClick = { showBadgeDialog = true },
+                            onBillClick = { id -> openBill(id) },
+                            onSeeAllClick = {
+                                tab = LedgerTab.BILLS
+                                refreshTab()
+                            },
                             onDismissCelebration = { homeState = current.copy(celebration = null) }
                         )
                     }

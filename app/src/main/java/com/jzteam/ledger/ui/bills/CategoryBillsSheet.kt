@@ -36,6 +36,8 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import com.jzteam.ledger.R
 import com.jzteam.ledger.db.Bill
 import com.jzteam.ledger.db.BillDao
+import com.jzteam.ledger.ui.theme.LedgerColors
+import com.jzteam.ledger.ui.theme.TABULAR_NUMS
 import com.jzteam.ledger.util.Category
 import com.jzteam.ledger.util.DateFormat
 import com.jzteam.ledger.util.MoneyUtil
@@ -72,7 +74,11 @@ class CategoryBillsRepository(context: Context) {
         val scopeYm = if (monthOnly) ym else null
         val bills = dao.queryByCategory(scopeYm, type, category, order)
         val monthTotal = if (monthOnly) dao.sumByMonth(ym, type) else 0L
-        val total = bills.sumOf { it.amount }
+        var total = 0L
+        for (bill in bills) {
+            if (!bill.countsInStats()) continue
+            total += if (bill.kind == Bill.KIND_REFUND) -bill.amount else bill.amount
+        }
         val meta = if (monthOnly) {
             appContext.getString(R.string.cat_bills_meta_month, DateFormat.month(appContext, ym), bills.size)
         } else {
@@ -136,7 +142,7 @@ fun CategoryBillsSheet(
         ) {
             Surface(
                 shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp),
-                color = MaterialTheme.colorScheme.surface,
+                color = MaterialTheme.colorScheme.background,
                 modifier = Modifier.fillMaxWidth().fillMaxHeight(0.92f)
             ) {
                 Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
@@ -195,7 +201,9 @@ fun CategoryBillsSheet(
                     // 合计卡
                     Surface(
                         shape = RoundedCornerShape(22.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        color = MaterialTheme.colorScheme.surface,
+                        border = LedgerColors.cardBorder(),
+                        shadowElevation = 1.dp,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
@@ -213,9 +221,14 @@ fun CategoryBillsSheet(
                                 Text(
                                     text = MoneyUtil.format(state.totalCents),
                                     style = MaterialTheme.typography.titleLarge.copy(
-                                        fontWeight = FontWeight.Medium
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontFeatureSettings = TABULAR_NUMS
                                     ),
-                                    color = MaterialTheme.colorScheme.onSurface
+                                    color = if (state.type == Bill.TYPE_EXPENSE) {
+                                        LedgerColors.expenseInk()
+                                    } else {
+                                        LedgerColors.incomeInk()
+                                    }
                                 )
                             }
                             if (state.sharePercent >= 0) {

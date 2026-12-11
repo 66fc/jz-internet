@@ -6,6 +6,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -47,8 +48,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
@@ -74,6 +77,7 @@ import com.jzteam.ledger.ui.mood.TimeSlot
 import com.jzteam.ledger.ui.mood.WeatherKind
 import com.jzteam.ledger.ui.theme.LedgerColors
 import com.jzteam.ledger.ui.theme.LocalSpacing
+import com.jzteam.ledger.ui.theme.TABULAR_NUMS
 import java.util.Locale
 import kotlinx.coroutines.delay
 import kotlin.math.abs
@@ -85,7 +89,9 @@ data class BillRow(
     val source: String,
     val amountCents: Long,
     /** 分类图标资源 id（水彩贴纸风位图），与记账页、统计页同一套 */
-    val icon: Int
+    val icon: Int,
+    val id: Long = 0L,
+    val isRefund: Boolean = false
 )
 
 /**
@@ -181,7 +187,7 @@ private fun cupRes(budgetCents: Long, ratio: Double): Int = when {
 private fun budgetTag(state: HomeUiState): String = when {
     state.budgetCents <= 0L -> "设个预算 ›"
     state.budgetRatio > 1.0 -> "超支 " + formatYuan(state.expenseCents - state.budgetCents)
-    else -> "预算 " + (state.budgetRatio * 100).toInt() + "%"
+    else -> "预算 " + (state.budgetRatio * 100).toInt().coerceAtLeast(0) + "%"
 }
 
 private fun plantTag(state: HomeUiState): String =
@@ -208,11 +214,14 @@ internal fun badgeEmoji(code: String): String = when (code) {
 fun HomeScreen(
     state: HomeUiState,
     modifier: Modifier = Modifier,
+    onMonthClick: () -> Unit = {},
     onCityClick: () -> Unit = {},
     onMascotClick: () -> Unit = {},
     onChallengeClick: () -> Unit = {},
     onBudgetClick: () -> Unit = {},
     onBadgeClick: () -> Unit = {},
+    onBillClick: (Long) -> Unit = {},
+    onSeeAllClick: () -> Unit = {},
     onDismissCelebration: () -> Unit = {}
 ) {
     val spacing = LocalSpacing.current
@@ -225,8 +234,8 @@ fun HomeScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = spacing.page)
         ) {
-            Spacer(Modifier.height(12.dp))
-            GreetingRow(state, mood)
+            Spacer(Modifier.height(14.dp))
+            GreetingRow(state, mood, onMonthClick)
             Spacer(Modifier.height(spacing.card))
             SceneHero(
                 state = state,
@@ -241,20 +250,31 @@ fun HomeScreen(
             if (state.bills.isEmpty()) {
                 EmptyBills()
             } else {
-                DayHeader(state)
-                state.bills.forEachIndexed { index, row ->
-                    BillRowItem(row)
-                    if (index != state.bills.lastIndex) {
-                        Divider(
-                            modifier = Modifier.padding(start = 51.dp),
-                            thickness = 0.6.dp,
-                            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)
-                        )
+                DayHeader(state, onSeeAllClick)
+                Spacer(Modifier.height(6.dp))
+                Surface(
+                    shape = RoundedCornerShape(22.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = LedgerColors.cardBorder(),
+                    shadowElevation = 1.dp,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column {
+                        state.bills.forEachIndexed { index, row ->
+                            BillRowItem(row, onBillClick)
+                            if (index != state.bills.lastIndex) {
+                                Divider(
+                                    modifier = Modifier.padding(start = 66.dp, end = 14.dp),
+                                    thickness = 0.6.dp,
+                                    color = LedgerColors.hairline()
+                                )
+                            }
+                        }
                     }
                 }
             }
             // 给底部导航留出空间，避免最后一条被压住
-            Spacer(Modifier.height(96.dp))
+            Spacer(Modifier.height(104.dp))
         }
         state.celebration?.let { celebration ->
             CelebrationOverlay(celebration, onDismissCelebration)
@@ -263,7 +283,7 @@ fun HomeScreen(
 }
 
 @Composable
-private fun GreetingRow(state: HomeUiState, mood: Mood) {
+private fun GreetingRow(state: HomeUiState, mood: Mood, onMonthClick: () -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -273,18 +293,25 @@ private fun GreetingRow(state: HomeUiState, mood: Mood) {
         Text(
             text = if (state.userName.isBlank()) greeting else greeting + "，" + state.userName,
             style = MaterialTheme.typography.titleLarge,
-            color = MaterialTheme.colorScheme.onBackground
+            color = MaterialTheme.colorScheme.onBackground,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f).padding(end = 12.dp)
         )
         Surface(
             shape = RoundedCornerShape(999.dp),
             color = MaterialTheme.colorScheme.surface,
-            shadowElevation = 2.dp
+            border = LedgerColors.cardBorder(),
+            shadowElevation = 1.dp,
+            modifier = Modifier
+                .clip(RoundedCornerShape(999.dp))
+                .clickable { onMonthClick() }
         ) {
             Text(
                 text = state.monthLabel + " ▾",
-                style = MaterialTheme.typography.labelMedium,
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                modifier = Modifier.padding(horizontal = 13.dp, vertical = 6.dp)
             )
         }
     }
@@ -311,17 +338,22 @@ private fun SceneHero(
     onChallengeClick: () -> Unit,
     onBadgeClick: () -> Unit
 ) {
-    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val dark = LedgerColors.isDarkTheme()
     // 深色模式不另出图：同一套图压暗，避免两套资源
     val dim = if (dark) {
         ColorFilter.colorMatrix(ColorMatrix().apply { setToScale(0.72f, 0.72f, 0.72f, 1f) })
     } else {
         null
     }
+    val pillBorder = BorderStroke(
+        width = 0.6.dp,
+        color = if (dark) Color.White.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.65f)
+    )
     Surface(
         shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.surface,
-        shadowElevation = 8.dp,
+        border = LedgerColors.cardBorder(),
+        shadowElevation = 6.dp,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column {
@@ -337,6 +369,19 @@ private fun SceneHero(
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize(),
                     colorFilter = dim
+                )
+
+                // 顶部与底部极轻暗角：让角落胶囊更清晰，同时柔和衔接下方白卡
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .height(32.dp)
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(Color.Transparent, Color.Black.copy(alpha = 0.18f))
+                            )
+                        )
                 )
 
                 // 盆栽在窗台上，离镜头远，先画；茶杯在桌上，后画压住它
@@ -376,13 +421,29 @@ private fun SceneHero(
                     onClick = onMascotClick
                 )
 
+                // 小满头顶气泡：开启「小满的话」或点小满互动时柔和浮现
+                if (state.mascotLine.isNotBlank()) {
+                    SceneBubble(
+                        text = state.mascotLine,
+                        boxW = boxW,
+                        boxH = boxH,
+                        leftFraction = 0.045f,
+                        topFraction = 0.21f,
+                        widthFraction = 0.56f,
+                        tailFraction = 0.34f,
+                        onClick = onMascotClick
+                    )
+                }
+
                 // 连续天数：从场景里收回到左上角，避免和茶杯、小挑战标签打架
                 Surface(
                     shape = RoundedCornerShape(999.dp),
-                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.78f),
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.84f),
+                    border = pillBorder,
                     modifier = Modifier
                         .align(Alignment.TopStart)
                         .padding(10.dp)
+                        .clip(RoundedCornerShape(999.dp))
                         .clickable { onMascotClick() }
                 ) {
                     Text(
@@ -391,7 +452,7 @@ private fun SceneHero(
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.5.dp)
                     )
                 }
 
@@ -399,16 +460,18 @@ private fun SceneHero(
                 Surface(
                     shape = RoundedCornerShape(999.dp),
                     color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
+                    border = pillBorder,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .padding(10.dp)
+                        .clip(RoundedCornerShape(999.dp))
                         .clickable { onCityClick() }
                 ) {
                     Text(
                         text = if (state.cityLabel.isBlank()) "选择城市" else state.cityLabel,
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.5.dp)
                     )
                 }
             }
@@ -416,32 +479,64 @@ private fun SceneHero(
             Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp)) {
                 Text(
                     text = "本月支出",
-                    fontSize = 10.sp,
-                    letterSpacing = 2.sp,
+                    fontSize = 11.sp,
+                    letterSpacing = 1.5.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(Modifier.height(2.dp))
                 AmountText(state.expenseCents)
-                Spacer(Modifier.height(6.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                    SummaryCell("收入", formatYuanGrouped(state.incomeCents), LedgerColors.Leaf)
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
+                    SummaryCell("收入", formatYuanGrouped(state.incomeCents), LedgerColors.incomeInk())
                     SummaryCell(
                         "结余",
                         formatYuanGrouped(state.balanceCents),
                         MaterialTheme.colorScheme.onSurface
                     )
                 }
+                if (state.budgetCents > 0L) {
+                    Spacer(Modifier.height(10.dp))
+                    MiniBudgetStrip(
+                        ratio = state.budgetRatio.toFloat().coerceAtLeast(0f),
+                        over = state.budgetRatio > 1.0
+                    )
+                }
             }
 
             Divider(
                 thickness = 0.6.dp,
-                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)
+                color = LedgerColors.hairline()
             )
             HeroStatusRail(
                 state = state,
                 onBudgetClick = onBudgetClick,
                 onChallengeClick = onChallengeClick,
                 onBadgeClick = onBadgeClick
+            )
+        }
+    }
+}
+
+/** 首页头图卡内的迷你预算水彩进度条 */
+@Composable
+private fun MiniBudgetStrip(ratio: Float, over: Boolean) {
+    val barColor = if (over) LedgerColors.expenseInk() else MaterialTheme.colorScheme.primary
+    val animated by animateFloatAsState(
+        targetValue = ratio.coerceIn(0f, 1f),
+        animationSpec = tween(durationMillis = 450)
+    )
+    Canvas(modifier = Modifier.fillMaxWidth().height(4.dp)) {
+        val r = size.height / 2f
+        drawRoundRect(
+            color = barColor.copy(alpha = 0.14f),
+            cornerRadius = CornerRadius(r, r)
+        )
+        if (animated > 0.01f) {
+            val w = (size.width * animated).coerceAtLeast(size.height)
+            drawRoundRect(
+                color = barColor.copy(alpha = 0.85f),
+                size = Size(w, size.height),
+                cornerRadius = CornerRadius(r, r)
             )
         }
     }
@@ -491,6 +586,7 @@ private fun AmountText(cents: Long) {
             }
         },
         color = MaterialTheme.colorScheme.onSurface,
+        style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = TABULAR_NUMS),
         lineHeight = 44.sp,
         maxLines = 1
     )
@@ -505,10 +601,9 @@ private fun HeroStatusRail(
     onBadgeClick: () -> Unit
 ) {
     val badgeCount = state.badgeCodes.count { !it.startsWith("stage_") }
-    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val railBg = if (dark) MaterialTheme.colorScheme.surfaceVariant else Color(0xFFFBF5E9)
+    val railBg = LedgerColors.railBg()
     val budgetColor = if (state.budgetCents > 0L && state.budgetRatio > 1.0) {
-        if (dark) LedgerColors.Clay else LedgerColors.ExpenseText
+        LedgerColors.expenseInk()
     } else {
         MaterialTheme.colorScheme.onSurface
     }
@@ -574,15 +669,16 @@ private fun HeroRailItem(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = label,
-                fontSize = 9.sp,
-                letterSpacing = 0.6.sp,
+                fontSize = 10.sp,
+                letterSpacing = 0.5.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1
             )
             Text(
                 text = value,
-                fontSize = 10.5.sp,
+                fontSize = 11.5.sp,
                 fontWeight = FontWeight.SemiBold,
+                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = TABULAR_NUMS),
                 color = valueColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -606,14 +702,15 @@ private fun SummaryCell(label: String, value: String, valueColor: Color) {
     Column {
         Text(
             text = label,
-            fontSize = 10.sp,
-            letterSpacing = 0.8.sp,
+            fontSize = 10.5.sp,
+            letterSpacing = 0.6.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Text(
             text = value,
-            fontSize = 13.sp,
+            fontSize = 14.sp,
             fontWeight = FontWeight.SemiBold,
+            style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = TABULAR_NUMS),
             color = valueColor
         )
     }
@@ -705,16 +802,28 @@ private fun SceneBubble(
     tailFraction: Float,
     onClick: () -> Unit
 ) {
-    val bubbleColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)
+    val bubbleColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)
     Box(
         modifier = Modifier
             .offset(x = boxW * leftFraction, y = boxH * topFraction)
             .width(boxW * widthFraction)
     ) {
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .offset(x = boxW * widthFraction * tailFraction, y = 4.dp)
+                .size(10.dp)
+                .rotate(45f)
+                .background(bubbleColor)
+        )
         Surface(
             shape = RoundedCornerShape(14.dp),
             color = bubbleColor,
-            modifier = Modifier.clickable { onClick() }
+            border = LedgerColors.cardBorder(),
+            shadowElevation = 3.dp,
+            modifier = Modifier
+                .clip(RoundedCornerShape(14.dp))
+                .clickable { onClick() }
         ) {
             Text(
                 text = text,
@@ -725,14 +834,6 @@ private fun SceneBubble(
                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
             )
         }
-        Box(
-            modifier = Modifier
-                .align(Alignment.BottomStart)
-                .offset(x = boxW * widthFraction * tailFraction, y = 5.dp)
-                .size(10.dp)
-                .rotate(45f)
-                .background(bubbleColor)
-        )
     }
 }
 
@@ -880,41 +981,66 @@ private fun challengeValue(row: ChallengeUi, value: Long): String {
 }
 
 @Composable
-private fun DayHeader(state: HomeUiState) {
+private fun DayHeader(state: HomeUiState, onSeeAllClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 2.dp, end = 2.dp, top = 14.dp, bottom = 6.dp),
-        horizontalArrangement = Arrangement.SpaceBetween
+            .padding(start = 4.dp, end = 2.dp, top = 4.dp, bottom = 2.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
     ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = state.dayLabel,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+                letterSpacing = 0.6.sp,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = "支出 " + formatYuan(state.dayTotalCents),
+                fontSize = 11.5.sp,
+                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = TABULAR_NUMS),
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
         Text(
-            text = state.dayLabel,
-            fontSize = 10.5.sp,
-            letterSpacing = 1.2.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Text(
-            text = "支出 " + formatYuan(state.dayTotalCents),
-            fontSize = 10.5.sp,
-            letterSpacing = 0.3.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            text = "全部账单 ›",
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier
+                .clip(RoundedCornerShape(999.dp))
+                .clickable { onSeeAllClick() }
+                .padding(horizontal = 8.dp, vertical = 4.dp)
         )
     }
 }
 
 @Composable
-private fun BillRowItem(row: BillRow) {
-    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+private fun BillRowItem(row: BillRow, onBillClick: (Long) -> Unit) {
+    val subText = buildString {
+        if (row.merchant.isNotBlank()) {
+            append(row.merchant)
+            append(" · ")
+        }
+        append(row.source)
+        if (row.isRefund) {
+            append(" · 退款")
+        }
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 60.dp)
-            .padding(vertical = 8.dp),
+            .heightIn(min = 62.dp)
+            .clickable(enabled = row.id > 0L) { onBillClick(row.id) }
+            .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
             modifier = Modifier
-                .size(39.dp)
+                .size(40.dp)
                 .clip(RoundedCornerShape(14.dp))
                 .background(MaterialTheme.colorScheme.surfaceVariant),
             contentAlignment = Alignment.Center
@@ -923,30 +1049,35 @@ private fun BillRowItem(row: BillRow) {
                 painter = painterResource(row.icon),
                 contentDescription = null,
                 contentScale = ContentScale.Fit,
-                modifier = Modifier.size(30.dp)
+                modifier = Modifier.size(29.dp)
             )
         }
-        Spacer(Modifier.width(11.dp))
+        Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = row.category,
-                fontSize = 14.sp,
+                fontSize = 14.5.sp,
                 fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.onSurface
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
+            Spacer(Modifier.height(1.dp))
             Text(
-                text = if (row.merchant.isBlank()) row.source else row.merchant + " · " + row.source,
-                fontSize = 11.sp,
+                text = subText,
+                fontSize = 11.5.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
         }
+        Spacer(Modifier.width(8.dp))
         Text(
-            text = formatYuan(-row.amountCents),
+            text = if (row.isRefund) "+" + formatYuan(row.amountCents) else formatYuan(-row.amountCents),
             fontSize = 15.sp,
             fontWeight = FontWeight.SemiBold,
-            color = if (dark) LedgerColors.Clay else LedgerColors.ExpenseText
+            style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = TABULAR_NUMS),
+            color = if (row.isRefund) LedgerColors.incomeInk() else LedgerColors.expenseInk()
         )
     }
 }

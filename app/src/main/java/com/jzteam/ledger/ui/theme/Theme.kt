@@ -1,5 +1,6 @@
 package com.jzteam.ledger.ui.theme
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -12,6 +13,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -29,17 +31,47 @@ object LedgerColors {
     val Sky = Color(0xFF8CC4E3)
     val SkyDeep = Color(0xFF5FA3CC)
 
-    /** 叶绿：收入与正向 */
+    /** 叶绿：收入与正向（装饰/图标用） */
     val Leaf = Color(0xFF8FCB8E)
+
+    /** 收入金额文字：比 Leaf 更深，保证浅色纸底上的高可读性 */
+    val IncomeText = Color(0xFF3D8B5B)
+    val IncomeTextDark = Color(0xFF93C99A)
 
     /** 暖阳黄：预算与提醒 */
     val Sun = Color(0xFFF6C56B)
 
-    /** 陶土红：支出与超支 */
+    /** 陶土红：支出与超支（装饰/图标用） */
     val Clay = Color(0xFFE88B6F)
 
-    /** 账目金额文字：比 Clay 更深，保证浅色纸底上的可读性 */
+    /** 支出金额文字：比 Clay 更深，保证浅色纸底上的可读性 */
     val ExpenseText = Color(0xFFC9563F)
+    val ExpenseTextDark = Color(0xFFEE9A80)
+
+    /** 统一金额语义色：自动区分深浅主题 */
+    @Composable
+    fun expenseInk(): Color = if (isDarkTheme()) ExpenseTextDark else ExpenseText
+
+    @Composable
+    fun incomeInk(): Color = if (isDarkTheme()) IncomeTextDark else IncomeText
+
+    /** 统一纸片卡片细描边：让白卡与暖米纸底、深色夜底有清晰而不生硬的层次 */
+    @Composable
+    fun cardBorder(): BorderStroke = BorderStroke(
+        width = 0.8.dp,
+        color = if (isDarkTheme()) Color(0xFF334355) else Color(0xFFECE3D2)
+    )
+
+    /** 统一卡内发丝分隔线 */
+    @Composable
+    fun hairline(): Color = if (isDarkTheme()) Color(0xFF324052) else Color(0xFFF0E8DA)
+
+    /** 卡片浅底槽（如首页底部状态轨） */
+    @Composable
+    fun railBg(): Color = if (isDarkTheme()) Color(0xFF202B38) else Color(0xFFFBF5E9)
+
+    @Composable
+    fun isDarkTheme(): Boolean = MaterialTheme.colorScheme.background.luminance() < 0.5f
 }
 
 private val LightScheme = lightColorScheme(
@@ -95,16 +127,19 @@ val LedgerShapes = Shapes(
     large = RoundedCornerShape(26.dp)
 )
 
+/** 等宽数字特性：账单金额、统计占比纵向对齐不晃眼 */
+const val TABULAR_NUMS = "tnum"
+
 /**
  * 字体层级：标题不加粗，靠字号与留白区分；
  * 金额用半粗，弱化金融感。
  */
 val LedgerTypography = Typography(
-    titleLarge = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.Medium),
-    titleMedium = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.Medium),
-    bodyLarge = TextStyle(fontSize = 15.sp),
-    bodyMedium = TextStyle(fontSize = 13.sp),
-    labelMedium = TextStyle(fontSize = 12.sp)
+    titleLarge = TextStyle(fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.Medium),
+    titleMedium = TextStyle(fontSize = 17.sp, lineHeight = 23.sp, fontWeight = FontWeight.Medium),
+    bodyLarge = TextStyle(fontSize = 15.sp, lineHeight = 21.sp),
+    bodyMedium = TextStyle(fontSize = 13.sp, lineHeight = 19.sp),
+    labelMedium = TextStyle(fontSize = 12.sp, lineHeight = 16.sp)
 )
 
 @Composable

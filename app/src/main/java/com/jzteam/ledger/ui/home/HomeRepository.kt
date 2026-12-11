@@ -95,7 +95,10 @@ class HomeRepository(private val context: Context) {
                 merchant = bill.merchant ?: bill.note ?: "",
                 source = sourceLabel(bill.source),
                 amountCents = bill.amount,
-                icon = categoryIcon(bill.category)            )
+                icon = categoryIcon(bill.category),
+                id = bill.id,
+                isRefund = bill.kind == Bill.KIND_REFUND
+            )
         }
 
         // 徽章：庆祝与头图贴纸共用这一份，按达成时间倒序
@@ -105,18 +108,15 @@ class HomeRepository(private val context: Context) {
         // 庆祝：阶段涨了 / 徽章多了才放，放完把游标推上去，保证只庆祝一次
         val celebration = buildCelebration(prefs, badgeCodes, stage, today)
 
-        // 小满主动冒泡：每天最多 2 次，关掉开关后不再主动说话
+        // 小满姿态始终跟着情境走；主动冒泡每天最多 2 次，关掉开关后不再主动弹气泡
         val talkEnabled = prefs.isMascotTalkEnabled
+        val shown = prefs.getBubbleCountToday(today)
+        val moodLine = MascotBrain.line(mood, billCount, today.hashCode().toLong() + shown)
+        val mascotPose = moodLine.pose
         var mascotLine = ""
-        var mascotPose = MascotPose.HAPPY
-        if (talkEnabled) {
-            val shown = prefs.getBubbleCountToday(today)
-            if (shown < 2) {
-                prefs.bumpBubbleCount(today)
-                val line = MascotBrain.line(mood, billCount, today.hashCode().toLong() + shown)
-                mascotLine = line.text
-                mascotPose = line.pose
-            }
+        if (talkEnabled && shown < 2) {
+            prefs.bumpBubbleCount(today)
+            mascotLine = moodLine.text
         }
 
         return HomeUiState(
@@ -218,6 +218,7 @@ class HomeRepository(private val context: Context) {
         Bill.SOURCE_NOTIFY -> "通知"
         Bill.SOURCE_IMPORT -> "导入"
         Bill.SOURCE_SCREENSHOT -> "截图"
+        Bill.SOURCE_A11Y -> "无障碍"
         else -> "手记"
     }
 
