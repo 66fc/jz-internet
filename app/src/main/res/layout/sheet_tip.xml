@@ -71,7 +71,7 @@
                     android:layout_height="match_parent"
                     android:contentDescription="@string/tip_qr_dev_a"
                     android:scaleType="fitCenter"
-                    android:src="@drawable/tip_qr" />
+                    android:src="@drawable/tip_qr2" />
             </com.google.android.material.card.MaterialCardView>
         </LinearLayout>
 
@@ -107,7 +107,7 @@
                     android:layout_height="match_parent"
                     android:contentDescription="@string/tip_qr_dev_b"
                     android:scaleType="fitCenter"
-                    android:src="@drawable/tip_qr2" />
+                    android:src="@drawable/tip_qr" />
             </com.google.android.material.card.MaterialCardView>
         </LinearLayout>
     </LinearLayout>

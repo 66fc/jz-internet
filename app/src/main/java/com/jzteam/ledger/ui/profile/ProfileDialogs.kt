@@ -600,12 +600,12 @@ fun TipDialog(onDismiss: () -> Unit, onIssueClick: () -> Unit) {
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 TipQrCard(
-                    imageRes = R.drawable.tip_qr_card,
+                    imageRes = R.drawable.tip_qr2_card,
                     name = stringResource(R.string.tip_qr_dev_a),
                     modifier = Modifier.weight(1f)
                 )
                 TipQrCard(
-                    imageRes = R.drawable.tip_qr2_card,
+                    imageRes = R.drawable.tip_qr_card,
                     name = stringResource(R.string.tip_qr_dev_b),
                     modifier = Modifier.weight(1f)
                 )
